@@ -1,0 +1,494 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // url is supplied via prisma.config.ts (Prisma 7)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Identity bridge: mirrors Supabase auth.users.id
+// ─────────────────────────────────────────────────────────────
+
+model Profile {
+  id        String   @id @db.Uuid
+  email     String   @unique
+  role      String   @default("customer") // customer | staff | manager | super_admin | read_only
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customer      Customer?
+  staffProfile  StaffProfile?
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+// ─────────────────────────────────────────────────────────────
+// Customer + staff
+// ─────────────────────────────────────────────────────────────
+
+model Customer {
+  id                String    @id @default(cuid())
+  userId            String?   @unique @db.Uuid
+  firstName         String
+  lastName          String
+  phone             String
+  dob               DateTime?
+  licenceNumber     String?
+  licenceCountry    String?   @default("NZ")
+  licenceClass      String?
+  licenceExpiry     DateTime?
+  licenceImageFront String?
+  licenceImageBack  String?
+  address1          String?
+  address2          String?
+  city              String?
+  postcode          String?
+  country           String?   @default("NZ")
+  smsOptIn          Boolean   @default(false)
+  marketingOptIn    Boolean   @default(false)
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user     Profile?  @relation(fields: [userId], references: [id])
+  bookings Booking[]
+  reviews  Review[]
+  leads    Lead[]
+}
+
+model StaffProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique @db.Uuid
+  firstName   String
+  lastName    String
+  role        String
+  locationIds String[] @default([])
+  mfaEnabled  Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user Profile @relation(fields: [userId], references: [id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Locations + fleet
+// ─────────────────────────────────────────────────────────────
+
+model Location {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  address     String?
+  phone       String?
+  hoursJson   Json?
+  shuttleInfo String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vehicles Vehicle[]
+  bookings Booking[] @relation("PickupLocation")
+  returns  Booking[] @relation("ReturnLocation")
+}
+
+model VehicleCategory {
+  id               String   @id @default(cuid())
+  name             String   @unique
+  slug             String   @unique
+  description      String?
+  defaultDailyRate Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  vehicles Vehicle[]
+  bookings Booking[]
+}
+
+model Vehicle {
+  id                 String    @id @default(cuid())
+  rego               String    @unique
+  make               String
+  model              String
+  year               Int
+  categoryId         String
+  type               String
+  colour             String?
+  seats              Int
+  doors              Int
+  transmission       String
+  fuelType           String
+  locationId         String
+  status             String    @default("Available")
+  dailyRate          Int
+  weekendRate        Int?
+  weeklyRate         Int?
+  monthlyRate        Int?
+  deposit            Int       @default(0)
+  oneWayEligible     Boolean   @default(false)
+  insuranceTiers     String[]  @default([])
+  extras             String[]  @default([])
+  photos             String[]  @default([])
+  description        String?
+  features           String[]  @default([])
+  odometer           Int       @default(0)
+  fuelLevel          String    @default("Full")
+  wofExpiry          DateTime?
+  regoExpiry         DateTime?
+  serviceDueDate     DateTime?
+  serviceDueOdometer Int?
+  inspectionExpiry   DateTime?
+  purchaseDate       DateTime?
+  purchasePrice      Int?
+  currentValue       Int?
+  internalNotes      String?
+  archived           Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  category    VehicleCategory     @relation(fields: [categoryId], references: [id])
+  location    Location            @relation(fields: [locationId], references: [id])
+  bookings    Booking[]
+  blocks      VehicleBlock[]
+  maintenance MaintenanceRecord[]
+  compliance  ComplianceRecord[]
+  reviews     Review[]
+
+  @@index([locationId, status])
+}
+
+model VehicleBlock {
+  id        String   @id @default(cuid())
+  vehicleId String
+  startDate DateTime
+  endDate   DateTime
+  reason    String
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Bookings
+// ─────────────────────────────────────────────────────────────
+
+model Booking {
+  id                 String    @id @default(cuid())
+  reference          String    @unique
+  customerId         String
+  vehicleId          String?
+  categoryId         String
+  pickupLocationId   String
+  returnLocationId   String
+  pickupDate         DateTime
+  pickupTime         String
+  returnDate         DateTime
+  returnTime         String
+  status             String    @default("Reserved")
+  insuranceTierId    String?
+  promoCodeId        String?
+  baseAmount         Int       @default(0)
+  lengthDiscount     Int       @default(0)
+  promoDiscount      Int       @default(0)
+  extrasAmount       Int       @default(0)
+  insuranceAmount    Int       @default(0)
+  oneWayFee          Int       @default(0)
+  gstAmount          Int       @default(0)
+  totalAmount        Int       @default(0)
+  depositAmount      Int       @default(0)
+  paidAmount         Int       @default(0)
+  notesInternal      String?
+  notesCustomer      String?
+  createdBy          String?
+  source             String    @default("Web")
+  cancellationReason String?
+  cancelledAt        DateTime?
+  closedAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  customer        Customer         @relation(fields: [customerId], references: [id])
+  vehicle         Vehicle?         @relation(fields: [vehicleId], references: [id])
+  category        VehicleCategory  @relation(fields: [categoryId], references: [id])
+  pickupLocation  Location         @relation("PickupLocation", fields: [pickupLocationId], references: [id])
+  returnLocation  Location         @relation("ReturnLocation", fields: [returnLocationId], references: [id])
+  items           BookingItem[]
+  payments        Payment[]
+  refunds         Refund[]
+  invoice         Invoice?
+  promoRedemption PromoRedemption?
+
+  @@index([pickupDate])
+  @@index([returnDate])
+  @@index([status])
+  @@index([customerId])
+  @@index([vehicleId, pickupDate, returnDate])
+}
+
+model BookingItem {
+  id         String   @id @default(cuid())
+  bookingId  String
+  extraId    String
+  quantity   Int      @default(1)
+  unitPrice  Int
+  totalPrice Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+  extra   Extra   @relation(fields: [extraId], references: [id])
+}
+
+model InsuranceTier {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  pricePerDay Int
+  excess      Int
+  bond        Int
+  inclusions  String[] @default([])
+  popular     Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Extra {
+  id                   String   @id @default(cuid())
+  name                 String   @unique
+  pricePerDay          Int?
+  flatPrice            Int?
+  applicableCategories String[] @default([])
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  bookingItems BookingItem[]
+}
+
+// ─────────────────────────────────────────────────────────────
+// Payments
+// ─────────────────────────────────────────────────────────────
+
+model Payment {
+  id             String   @id @default(cuid())
+  bookingId      String
+  stripeIntentId String?
+  amount         Int
+  currency       String   @default("NZD")
+  status         String
+  method         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  booking Booking  @relation(fields: [bookingId], references: [id])
+  refunds Refund[]
+}
+
+model Refund {
+  id             String   @id @default(cuid())
+  bookingId      String
+  paymentId      String
+  amount         Int
+  reason         String?
+  stripeRefundId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id])
+}
+
+model Invoice {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  number    String   @unique
+  pdfUrl    String?
+  issuedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Discounts
+// ─────────────────────────────────────────────────────────────
+
+model PromoCode {
+  id                 String    @id @default(cuid())
+  code               String    @unique
+  type               String // Fixed | Percent
+  value              Int
+  startDate          DateTime?
+  endDate            DateTime?
+  totalLimit         Int?
+  perCustomerLimit   Int?
+  minDays            Int?
+  minSpend           Int?
+  eligibleLocations  String[]  @default([])
+  eligibleCategories String[]  @default([])
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  redemptions PromoRedemption[]
+}
+
+model PromoRedemption {
+  id             String   @id @default(cuid())
+  promoCodeId    String
+  bookingId      String   @unique
+  customerId     String
+  discountAmount Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  promoCode PromoCode @relation(fields: [promoCodeId], references: [id])
+  booking   Booking   @relation(fields: [bookingId], references: [id])
+}
+
+model DiscountRule {
+  id         String   @id @default(cuid())
+  type       String // Length | EarlyBird | LastMinute | Loyalty
+  configJson Json
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// Leads + reviews
+// ─────────────────────────────────────────────────────────────
+
+model Lead {
+  id                 String   @id @default(cuid())
+  fullName           String
+  phone              String
+  email              String?
+  pickupDate         DateTime
+  returnDate         DateTime
+  location           String
+  vehicleNeed        String
+  message            String?
+  status             String   @default("New")
+  assignedTo         String?
+  notes              String?
+  convertedBookingId String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  customerId String?
+
+  @@index([status])
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  customerId    String
+  bookingId     String?
+  vehicleId     String?
+  rating        Int
+  title         String?
+  body          String?
+  status        String   @default("Pending")
+  adminResponse String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  vehicle  Vehicle? @relation(fields: [vehicleId], references: [id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Maintenance + compliance
+// ─────────────────────────────────────────────────────────────
+
+model MaintenanceRecord {
+  id         String   @id @default(cuid())
+  vehicleId  String
+  date       DateTime
+  odometer   Int
+  type       String
+  cost       Int
+  provider   String?
+  invoiceUrl String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+}
+
+model ComplianceRecord {
+  id          String     @id @default(cuid())
+  vehicleId   String
+  type        String // WOF | COF | Rego | Inspection
+  expiryDate  DateTime
+  notes       String?
+  alertSentAt DateTime[] @default([])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Notifications + audit
+// ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String   @db.Uuid
+  type      String
+  title     String
+  body      String?
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user Profile @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @db.Uuid
+  action     String
+  entity     String
+  entityId   String?
+  beforeJson Json?
+  afterJson  Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  user Profile? @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Templates + settings
+// ─────────────────────────────────────────────────────────────
+
+model EmailTemplate {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  subject       String
+  bodyHtml      String
+  variablesJson Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  valueJson Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
