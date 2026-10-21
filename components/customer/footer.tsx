@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { FernMark } from "@/components/brand/fern-mark";
+
+const columns = [
+  {
+    title: "Rent",
+    links: [
+      { href: "/fleet", label: "Fleet" },
+      { href: "/search", label: "Search" },
+      { href: "/quote", label: "Instant quote" },
+      { href: "/inquire", label: "Vehicle inquiry" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/reviews", label: "Reviews" },
+      { href: "/locations", label: "Locations" },
+      { href: "/contact", label: "Contact" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { href: "/terms", label: "Terms" },
+      { href: "/privacy", label: "Privacy" },
+      { href: "/cancellation-policy", label: "Cancellation policy" },
+      { href: "/insurance", label: "Insurance" },
+    ],
+  },
+];
+
+export function Footer() {
+  return (
+    <footer className="mt-24 border-t border-fog bg-bush text-bone">
+      <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-16 md:grid-cols-4 md:px-6">
+        <div className="md:col-span-1">
+          <div className="flex items-center gap-2">
+            <FernMark className="h-7 w-7 text-bone" />
+            <span className="font-display text-xl font-semibold">FernDrive</span>
+          </div>
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-bone/70">
+            New Zealand car rental. Auckland and Hamilton. NZ owned, no hidden fees.
+          </p>
+        </div>
+
+        {columns.map((col) => (
+          <div key={col.title}>
+            <p className="eyebrow text-bone/60">{col.title}</p>
+            <ul className="mt-4 space-y-2">
+              {col.links.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="text-sm text-bone/80 transition-colors hover:text-bone"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div className="border-t border-bone/15">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/60 md:flex-row md:items-center md:justify-between md:px-6">
+          <p>© {new Date().getFullYear()} FernDrive Limited. NZ GST 000-000-000.</p>
+          <p>Prices in NZD, GST inclusive.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { FernMark } from "@/components/brand/fern-mark";
+
+const nav = [
+  { href: "/fleet", label: "Fleet" },
+  { href: "/locations", label: "Locations" },
+  { href: "/insurance", label: "Insurance" },
+  { href: "/faq", label: "FAQ" },
+  { href: "/contact", label: "Contact" },
+];
+
+export function Header() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-fog bg-bone/95 backdrop-blur-none">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 md:px-6">
+        <Link href="/" className="flex items-center gap-2" aria-label="FernDrive home">
+          <FernMark className="h-7 w-7 text-bush" />
+          <span className="font-display text-xl font-semibold tracking-tight text-ink">
+            FernDrive
+          </span>
+        </Link>
+
+        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
+          {nav.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="text-sm font-medium text-stone transition-colors duration-200 hover:text-ink"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-3">
+          <a
+            href="tel:+6490000000"
+            className="hidden text-sm font-medium text-stone hover:text-ink sm:block"
+          >
+            09 000 0000
+          </a>
+          <Link
+            href="/search"
+            className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-rust-dark"
+          >
+            Book now
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}

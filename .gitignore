@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local vehicle photo staging — files live in Supabase Storage
+FDM*.jpg
+FDM*.jpeg
+
+# macOS / editor noise
+.DS_Store
+*.swp
