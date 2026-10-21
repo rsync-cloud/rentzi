@@ -7,6 +7,7 @@ import { categories } from "./fixtures/categories";
 import { insuranceTiers } from "./fixtures/insurance-tiers";
 import { extras } from "./fixtures/extras";
 import { vehicles } from "./fixtures/vehicles";
+import { makeVehicleSlug } from "../lib/slug";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
@@ -106,11 +107,18 @@ async function main() {
     }
 
     const t = Date.now();
-    const rec = await prisma.vehicle.upsert({
-      where: { rego: v.rego },
-      update: {}, // never touch an existing vehicle — it may be a real car now
-      create: {
-        rego: v.rego, make: v.make, model: v.model, year: v.year,
+    const existing = await prisma.vehicle.findFirst({
+      where: { rego: v.rego, archived: false },
+    });
+    if (existing) {
+      console.log(`= Vehicle: ${v.rego} ${v.make} ${v.model} (exists)`);
+      continue;
+    }
+    const rec = await prisma.vehicle.create({
+      data: {
+        rego: v.rego,
+        slug: makeVehicleSlug(v.make, v.model, v.year, v.rego),
+        make: v.make, model: v.model, year: v.year,
         categoryId: category.id, type: v.type, colour: v.colour,
         seats: v.seats, doors: v.doors, transmission: v.transmission, fuelType: v.fuelType,
         locationId: location.id, status: "Available",

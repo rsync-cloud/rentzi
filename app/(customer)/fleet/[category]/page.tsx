@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { VehicleCard } from "@/components/customer/vehicle-card";
+import { FleetEmptyState } from "@/components/customer/fleet-empty-state";
 import { getCategories, getVehicles } from "@/lib/data";
 
 export default async function CategoryPage({
@@ -28,32 +29,7 @@ export default async function CategoryPage({
           {matches.map((v) => <VehicleCard key={v.id} vehicle={v} />)}
         </div>
       ) : (
-        <div className="rounded-sm border border-fog bg-white p-8 md:p-12">
-          <p className="eyebrow">NO VEHICLES IN THIS CATEGORY RIGHT NOW</p>
-          <h2 className="mt-3 max-w-xl text-ink">
-            Nothing listed in {cat.name.toLowerCase()} today.
-          </h2>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-stone">
-            Our fleet moves quickly — a {cat.name.toLowerCase()} may be available
-            for your dates even if it isn't listed. Leave your number and we'll
-            check availability, or suggest the closest alternative from our fleet
-            or sourcing partners.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href={`/inquire?need=${encodeURIComponent(cat.name)}`}
-              className="inline-block rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark"
-            >
-              Check availability
-            </Link>
-            <Link
-              href="/fleet"
-              className="inline-block rounded-sm border border-ink px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink hover:text-bone"
-            >
-              Browse all vehicles
-            </Link>
-          </div>
-        </div>
+        <FleetEmptyState categoryName={cat.name} categorySlug={cat.slug} />
       )}
 
       <section className="mt-16 rounded-sm border border-fog bg-bush text-bone p-8 md:p-12">

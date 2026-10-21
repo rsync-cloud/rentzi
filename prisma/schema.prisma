@@ -108,7 +108,8 @@ model VehicleCategory {
 
 model Vehicle {
   id                 String    @id @default(cuid())
-  rego               String    @unique
+  rego               String
+  slug               String
   make               String
   model              String
   year               Int

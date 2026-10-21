@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { vehicleSlugOf } from "@/lib/format";
 
 export async function getCategories() {
   return prisma.vehicleCategory.findMany({ orderBy: { name: "asc" } });
@@ -22,12 +21,11 @@ export async function getFeaturedVehicles(limit = 6) {
   });
 }
 
-export async function getVehicleBySlug(categorySlug: string, vehicleSlug: string) {
-  const candidates = await prisma.vehicle.findMany({
-    where: { archived: false, category: { slug: categorySlug } },
+export async function getVehicleBySlug(categorySlug: string, slug: string) {
+  return prisma.vehicle.findFirst({
+    where: { slug, archived: false, category: { slug: categorySlug } },
     include: { category: true, location: true },
   });
-  return candidates.find((v) => vehicleSlugOf(v) === vehicleSlug) ?? null;
 }
 
 export async function getSimilarVehicles(categoryId: string, excludeId: string, take = 3) {

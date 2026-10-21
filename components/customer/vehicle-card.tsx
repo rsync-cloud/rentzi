@@ -1,14 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Vehicle, VehicleCategory, Location } from "@prisma/client";
-import { formatNZD, vehicleSlugOf } from "@/lib/format";
+import { formatNZD } from "@/lib/format";
 
 type V = Vehicle & { category: VehicleCategory; location: Location };
 
 export function VehicleCard({ vehicle }: { vehicle: V }) {
-  const slug = vehicleSlugOf(vehicle);
+  const slug = vehicle.slug;
   const hero = vehicle.photos[0];
-  const href = `/fleet/${vehicle.category.slug}/${slug}`;
+  const href = `/fleet/${vehicle.category.slug}/${vehicle.slug}`;
 
   return (
     <Link href={href} className="group flex flex-col overflow-hidden rounded-sm border border-fog bg-white transition-colors hover:border-stone">
