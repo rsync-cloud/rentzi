@@ -9,7 +9,10 @@ const items = [
   { href: "/admin/vehicles", label: "Vehicles" },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/inquiries", label: "Inquiries" },
+  { href: "/admin/staff", label: "Staff" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/audit-log", label: "Audit log" },
+  { href: "/admin/profile", label: "Profile" },
   { href: "/admin/settings", label: "Settings" },
 ];
 

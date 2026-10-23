@@ -10,6 +10,16 @@ function isAdminPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
+function isMfaExempt(pathname: string): boolean {
+  return (
+    pathname === "/admin/login" ||
+    pathname === "/admin/mfa" ||
+    pathname.startsWith("/admin/mfa/") ||
+    pathname === "/admin/profile/mfa" ||
+    pathname.startsWith("/admin/profile/mfa/")
+  );
+}
+
 export async function middleware(request: NextRequest) {
   const url = request.nextUrl;
   const host = request.headers.get("host");
@@ -27,15 +37,40 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // 3. Refresh the Supabase session
+  // 3. Refresh Supabase session
   const { supabaseResponse, user } = await updateSession(request);
 
-  // 4. Protect admin routes (except /admin/login)
-  const isLogin = url.pathname === "/admin/login";
-  if (isAdminPath(url.pathname) && !isLogin && !user) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/admin/login";
-    return NextResponse.redirect(redirectUrl);
+  // 4. Require auth for /admin (except login)
+  if (isAdminPath(url.pathname) && url.pathname !== "/admin/login" && !user) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/admin/login";
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // 5. If user has MFA enrolled, require aal2 (except on MFA pages)
+  if (user && isAdminPath(url.pathname) && !isMfaExempt(url.pathname)) {
+    const hasVerified = (user.factors ?? []).some((f) => f.status === "verified");
+    if (hasVerified) {
+      // Assay level is stored on the session JWT — `getAuthenticatorAssuranceLevel` reads it
+      const { createServerClient } = await import("@supabase/ssr");
+      const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll: () => request.cookies.getAll(),
+            setAll: () => {},
+          },
+        },
+      );
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal?.currentLevel !== "aal2") {
+        const mfaUrl = request.nextUrl.clone();
+        mfaUrl.pathname = "/admin/mfa";
+        mfaUrl.searchParams.set("next", url.pathname);
+        return NextResponse.redirect(mfaUrl);
+      }
+    }
   }
 
   return supabaseResponse;

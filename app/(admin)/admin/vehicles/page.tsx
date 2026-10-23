@@ -12,8 +12,8 @@ export default async function VehiclesListPage({
 }: {
   searchParams: Promise<{ q?: string; category?: string; status?: string; archived?: string }>;
 }) {
-  const user = await requireAdmin();
-  if (!user) redirect("/admin/login");
+  const auth = await requireAdmin();
+  if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
   const sp = await searchParams;
   const archived = sp.archived === "1";

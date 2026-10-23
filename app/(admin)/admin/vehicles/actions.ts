@@ -37,8 +37,9 @@ async function parseAndValidate(input: Record<string, unknown>) {
 export async function createVehicle(input: Record<string, unknown>): Promise<
   { ok: true; id: string } | { ok: false; error: string }
 > {
-  const user = await requireWrite();
-  if (!user) return { ok: false, error: "Unauthorized." };
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: auth.reason === "mfa_required" ? "MFA verification required. Please refresh and try again." : "Unauthorized." };
+  const user = auth.user;
 
   const parsed = await parseAndValidate(input);
   if (!parsed.success) {
@@ -117,8 +118,9 @@ export async function updateVehicle(
   id: string,
   input: Record<string, unknown>,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const user = await requireWrite();
-  if (!user) return { ok: false, error: "Unauthorized." };
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: auth.reason === "mfa_required" ? "MFA verification required. Please refresh and try again." : "Unauthorized." };
+  const user = auth.user;
 
   const before = await prisma.vehicle.findUnique({ where: { id }, include: { category: true } });
   if (!before) return { ok: false, error: "Vehicle not found." };
@@ -201,8 +203,9 @@ export async function updateVehicle(
 }
 
 export async function archiveVehicle(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const user = await requireWrite();
-  if (!user) return { ok: false, error: "Unauthorized." };
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: auth.reason === "mfa_required" ? "MFA verification required. Please refresh and try again." : "Unauthorized." };
+  const user = auth.user;
   const v = await prisma.vehicle.findUnique({ where: { id }, include: { category: true } });
   if (!v) return { ok: false, error: "Not found." };
   const updated = await prisma.vehicle.update({ where: { id }, data: { archived: true } });
@@ -212,8 +215,9 @@ export async function archiveVehicle(id: string): Promise<{ ok: true } | { ok: f
 }
 
 export async function unarchiveVehicle(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const user = await requireWrite();
-  if (!user) return { ok: false, error: "Unauthorized." };
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: auth.reason === "mfa_required" ? "MFA verification required. Please refresh and try again." : "Unauthorized." };
+  const user = auth.user;
   const v = await prisma.vehicle.findUnique({ where: { id }, include: { category: true } });
   if (!v) return { ok: false, error: "Not found." };
 
@@ -240,8 +244,9 @@ export async function requestUploadUrls(
   ok: true;
   urls: { signedUrl: string; path: string; publicUrl: string }[];
 } | { ok: false; error: string }> {
-  const user = await requireWrite();
-  if (!user) return { ok: false, error: "Unauthorized." };
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: auth.reason === "mfa_required" ? "MFA verification required. Please refresh and try again." : "Unauthorized." };
+  const user = auth.user;
 
   const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/avif"];
   for (const f of files) {

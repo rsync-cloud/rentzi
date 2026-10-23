@@ -6,8 +6,8 @@ import { VehicleForm } from "@/components/admin/vehicle-form";
 export const metadata = { title: "New vehicle · Admin" };
 
 export default async function NewVehiclePage() {
-  const user = await requireWrite();
-  if (!user) redirect("/admin/login");
+  const auth = await requireWrite();
+  if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : auth.reason === "mfa_required" ? "/admin/mfa" : "/");
 
   const [categories, locations, tiers, extras] = await Promise.all([
     prisma.vehicleCategory.findMany({ orderBy: { name: "asc" } }),

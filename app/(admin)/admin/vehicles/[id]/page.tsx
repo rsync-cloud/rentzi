@@ -6,8 +6,8 @@ import { formatNZD, formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 
 export default async function VehicleDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireAdmin();
-  if (!user) redirect("/admin/login");
+  const auth = await requireAdmin();
+  if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
   const { id } = await params;
   const v = await prisma.vehicle.findUnique({
     where: { id },

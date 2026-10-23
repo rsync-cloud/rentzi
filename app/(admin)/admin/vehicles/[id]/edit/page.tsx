@@ -4,8 +4,8 @@ import { requireWrite } from "@/lib/auth/guard";
 import { VehicleForm } from "@/components/admin/vehicle-form";
 
 export default async function EditVehiclePage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireWrite();
-  if (!user) redirect("/admin/login");
+  const auth = await requireWrite();
+  if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : auth.reason === "mfa_required" ? "/admin/mfa" : "/");
   const { id } = await params;
 
   const [vehicle, categories, locations, tiers, extras] = await Promise.all([

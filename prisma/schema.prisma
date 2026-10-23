@@ -63,14 +63,13 @@ model StaffProfile {
   userId      String   @unique @db.Uuid
   firstName   String
   lastName    String
-  role        String
   locationIds String[] @default([])
   mfaEnabled  Boolean  @default(false)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  user Profile @relation(fields: [userId], references: [id])
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -451,7 +450,7 @@ model Notification {
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  user Profile @relation(fields: [userId], references: [id])
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model AuditLog {
