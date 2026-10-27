@@ -23,10 +23,10 @@ export function StaffInviteForm() {
     setSuccess(null);
     const fd = new FormData(e.currentTarget);
     const payload = {
-      email: fd.get("email"),
-      firstName: fd.get("firstName"),
-      lastName: fd.get("lastName"),
-      role: fd.get("role"),
+      email: String(fd.get("email") ?? ""),
+      firstName: String(fd.get("firstName") ?? ""),
+      lastName: String(fd.get("lastName") ?? ""),
+      role: String(fd.get("role") ?? "staff"),
     };
     startTransition(async () => {
       const res = await inviteStaffAction(payload);

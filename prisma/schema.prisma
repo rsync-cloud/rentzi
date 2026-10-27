@@ -178,7 +178,7 @@ model VehicleBlock {
 model Booking {
   id                 String    @id @default(cuid())
   reference          String    @unique
-  customerId         String
+  customerId         String?
   vehicleId          String?
   categoryId         String
   pickupLocationId   String
@@ -196,6 +196,16 @@ model Booking {
   extrasAmount       Int       @default(0)
   insuranceAmount    Int       @default(0)
   oneWayFee          Int       @default(0)
+  outOfHoursFee      Int       @default(0)
+  customerNotes      String?
+  hasSecondDriver    Boolean   @default(false)
+  appliedDiscountKind   String?  // "Length" | "EarlyBird" | "LastMinute" | "Promo"
+  appliedDiscountLabel  String?  // e.g. "Early-bird discount (10%)"
+  appliedDiscountAmount Int      @default(0)
+
+  // Abandoned booking reminders
+  abandonedEmail1SentAt DateTime?
+  abandonedEmail2SentAt DateTime? // cents off base, the ONE winning discount
   gstAmount          Int       @default(0)
   totalAmount        Int       @default(0)
   depositAmount      Int       @default(0)
@@ -207,10 +217,19 @@ model Booking {
   cancellationReason String?
   cancelledAt        DateTime?
   closedAt           DateTime?
+  guestName            String?
+  guestEmail           String?
+  guestPhone           String?
+  accessToken          String?  @unique
+  accessTokenExpiresAt DateTime?
+  expiresAt            DateTime?
+  paymentIntentId      String?  @unique
+  driverJson           Json?
+  driver2Json          Json?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  customer        Customer         @relation(fields: [customerId], references: [id])
+  customer        Customer?         @relation(fields: [customerId], references: [id])
   vehicle         Vehicle?         @relation(fields: [vehicleId], references: [id])
   category        VehicleCategory  @relation(fields: [categoryId], references: [id])
   pickupLocation  Location         @relation("PickupLocation", fields: [pickupLocationId], references: [id])
@@ -226,6 +245,11 @@ model Booking {
   @@index([status])
   @@index([customerId])
   @@index([vehicleId, pickupDate, returnDate])
+
+  acceptedTermsAt          DateTime?
+  acceptedCancellationAt   DateTime?
+  acceptanceIp             String?
+  acceptanceUserAgent      String?
 }
 
 model BookingItem {
@@ -238,7 +262,7 @@ model BookingItem {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  booking Booking @relation(fields: [bookingId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   extra   Extra   @relation(fields: [extraId], references: [id])
 }
 
@@ -283,7 +307,7 @@ model Payment {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  booking Booking  @relation(fields: [bookingId], references: [id])
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   refunds Refund[]
 }
 
@@ -297,8 +321,8 @@ model Refund {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  booking Booking @relation(fields: [bookingId], references: [id])
-  payment Payment @relation(fields: [paymentId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 }
 
 model Invoice {
@@ -310,7 +334,7 @@ model Invoice {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  booking Booking @relation(fields: [bookingId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -347,7 +371,7 @@ model PromoRedemption {
   updatedAt      DateTime @updatedAt
 
   promoCode PromoCode @relation(fields: [promoCodeId], references: [id])
-  booking   Booking   @relation(fields: [bookingId], references: [id])
+  booking   Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }
 
 model DiscountRule {
@@ -474,6 +498,14 @@ model AuditLog {
 // ─────────────────────────────────────────────────────────────
 // Templates + settings
 // ─────────────────────────────────────────────────────────────
+
+model StripeEvent {
+  id          String   @id @default(cuid())
+  stripeId    String   @unique
+  type        String
+  processedAt DateTime @default(now())
+  payloadJson Json?
+}
 
 model EmailTemplate {
   id            String   @id @default(cuid())

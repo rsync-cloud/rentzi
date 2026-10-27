@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/expire-drafts", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/abandoned-bookings", "schedule": "0 * * * *" }
+  ]
+}

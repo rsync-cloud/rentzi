@@ -121,3 +121,12 @@
     pointer-events: none;
   }
 }
+
+@media print {
+  header, footer, .print\:hidden { display: none !important; }
+  body { background: #FFFFFF !important; color: #1C1B18 !important; }
+  .print\:max-w-none { max-width: none !important; }
+  .print\:p-0 { padding: 0 !important; }
+  .print\:rounded-none { border-radius: 0 !important; }
+  .print\:border-0 { border: 0 !important; }
+}

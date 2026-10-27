@@ -1,0 +1,800 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireBookingAccess, newAccessToken } from "@/lib/booking-access";
+import { computePricing } from "@/lib/pricing";
+import { nzDateTimeToUtc } from "@/lib/nz-time";
+import { getStripe } from "@/lib/stripe";
+import { getBookingHoldMinutes, getBookingResumeHours, getMaxBookingWindowDays, getMinDriverAge, getCancellationPolicy } from "@/lib/settings";
+import { getResend, FROM_EMAIL } from "@/lib/email/resend";
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+function makeReference(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "FD";
+  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+export async function createDraftBooking(input: {
+  vehicleId: string;
+  pickupLocationName: string;
+  returnLocationName: string;
+  pickupDate: string;
+  pickupTime: string;
+  returnDate: string;
+  returnTime: string;
+}): Promise<{ ok: true; id: string; accessToken: string } | { ok: false; error: string }> {
+  const vehicle = await prisma.vehicle.findUnique({
+    where: { id: input.vehicleId },
+    include: { location: true, category: true },
+  });
+  if (!vehicle) return { ok: false, error: "Vehicle not found." };
+  if (vehicle.archived || vehicle.status !== "Available") return { ok: false, error: "Vehicle not available." };
+
+  const pickupLocation = await prisma.location.findFirst({ where: { name: input.pickupLocationName, active: true } });
+  const returnLocation = await prisma.location.findFirst({ where: { name: input.returnLocationName, active: true } });
+  if (!pickupLocation || !returnLocation) return { ok: false, error: "Location not found." };
+
+  const pickupAt = nzDateTimeToUtc(input.pickupDate, input.pickupTime);
+  const returnAt = nzDateTimeToUtc(input.returnDate, input.returnTime);
+  if (returnAt <= pickupAt) return { ok: false, error: "Return must be after pickup." };
+
+  const now = new Date();
+
+  // Availability check AT DRAFT CREATION — catch conflicts earlier than payment
+  const { hasBookingConflict } = await import("@/lib/booking-conflicts");
+  if (await hasBookingConflict({
+    vehicleId: vehicle.id,
+    pickupAt,
+    returnAt,
+  })) {
+    return {
+      ok: false,
+      error: "This vehicle is no longer available for those dates. Please start a new search.",
+    };
+  }
+
+  // Server-side: pickup must be in the future with a lead-time buffer
+  const minPickup = new Date(now.getTime() + 15 * 60_000);
+  if (pickupAt < minPickup) {
+    return {
+      ok: false,
+      error: "Pickup must be at least 15 minutes in the future (New Zealand time).",
+    };
+  }
+
+  // Server-side: max booking window
+  const maxWindowDays = await getMaxBookingWindowDays();
+  const maxPickup = new Date(now.getTime() + maxWindowDays * 86_400_000);
+  if (pickupAt > maxPickup) {
+    return {
+      ok: false,
+      error: `Bookings can only be made up to ${maxWindowDays} days ahead.`,
+    };
+  }
+
+  const pricing = await computePricing({
+    vehicle: { dailyRate: vehicle.dailyRate, oneWayEligible: vehicle.oneWayEligible },
+    pickupDate: pickupAt,
+    returnDate: returnAt,
+    pickupLocationId: pickupLocation.id,
+    returnLocationId: returnLocation.id,
+    pickupLocationName: pickupLocation.name,
+    returnLocationName: returnLocation.name,
+    insuranceTierId: null,
+    extras: [],
+    promoCode: null,
+    customerId: null,
+    hasSecondDriver: false,
+    now,
+  });
+
+  const [holdMinutes, resumeHours] = await Promise.all([
+    getBookingHoldMinutes(),
+    getBookingResumeHours(),
+  ]);
+
+  const accessToken = newAccessToken();
+  const reference = makeReference();
+
+  const booking = await prisma.booking.create({
+    data: {
+      reference,
+      vehicleId: vehicle.id,
+      categoryId: vehicle.categoryId,
+      pickupLocationId: pickupLocation.id,
+      returnLocationId: returnLocation.id,
+      pickupDate: pickupAt,
+      pickupTime: input.pickupTime,
+      returnDate: returnAt,
+      returnTime: input.returnTime,
+      status: "Reserved",
+      source: "Web",
+      baseAmount: pricing.baseAmount,
+      lengthDiscount: pricing.lengthDiscount,
+      promoDiscount: 0,
+      extrasAmount: 0,
+      insuranceAmount: 0,
+      oneWayFee: pricing.oneWayFee,
+      gstAmount: pricing.gstAmount,
+      totalAmount: pricing.total,
+      expiresAt: new Date(now.getTime() + holdMinutes * 60_000),
+      accessToken,
+      accessTokenExpiresAt: new Date(now.getTime() + resumeHours * 3_600_000),
+    },
+  });
+
+  return { ok: true, id: booking.id, accessToken };
+}
+
+async function reloadWithPricing(bookingId: string, overrides?: {
+  extras?: { extraId: string; quantity: number }[];
+  insuranceTierId?: string | null;
+  promoCode?: string | null;
+}) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { vehicle: true, pickupLocation: true, returnLocation: true },
+  });
+  if (!booking || !booking.vehicle) return null;
+
+  const currentExtras = overrides?.extras ?? (
+    await prisma.bookingItem.findMany({ where: { bookingId: booking.id } })
+  ).map((b) => ({ extraId: b.extraId, quantity: b.quantity }));
+
+  const insuranceTierId = overrides?.insuranceTierId !== undefined
+    ? overrides.insuranceTierId
+    : booking.insuranceTierId;
+
+  const pricing = await computePricing({
+    vehicle: { dailyRate: booking.vehicle.dailyRate, oneWayEligible: booking.vehicle.oneWayEligible },
+    pickupDate: booking.pickupDate,
+    returnDate: booking.returnDate,
+    pickupLocationId: booking.pickupLocationId,
+    returnLocationId: booking.returnLocationId,
+    pickupLocationName: booking.pickupLocation?.name ?? "",
+    returnLocationName: booking.returnLocation?.name ?? "",
+    insuranceTierId,
+    extras: currentExtras,
+    promoCode: overrides?.promoCode ?? null,
+    customerId: booking.customerId,
+    hasSecondDriver: booking.hasSecondDriver ?? false,
+    now: new Date(),
+  });
+
+  return { booking, pricing, currentExtras, insuranceTierId };
+}
+
+export async function updateExtras(
+  bookingId: string,
+  selected: { extraId: string; quantity: number }[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  // Filter out Additional driver — it is auto-managed via hasSecondDriver,
+  // not a user-selectable BookingItem.
+  const ad = await prisma.extra.findFirst({ where: { name: "Additional driver", active: true } });
+  const filtered = ad ? selected.filter((s) => s.extraId !== ad.id) : selected;
+
+  const r = await reloadWithPricing(bookingId, { extras: filtered });
+  if (!r) return { ok: false, error: "Booking not found." };
+
+  await prisma.$transaction([
+    // Only delete non-Additional-driver items
+    prisma.bookingItem.deleteMany({
+      where: {
+        bookingId,
+        ...(ad ? { extraId: { not: ad.id } } : {}),
+      },
+    }),
+    ...(filtered.length > 0
+      ? [
+          prisma.bookingItem.createMany({
+            data: filtered.map((s) => ({
+              bookingId,
+              extraId: s.extraId,
+              quantity: s.quantity,
+              unitPrice: 0,
+              totalPrice: 0,
+            })),
+          }),
+        ]
+      : []),
+    prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        extrasAmount: r.pricing.extrasAmount,
+        gstAmount: r.pricing.gstAmount,
+        outOfHoursFee: r.pricing.outOfHoursFee,
+        totalAmount: r.pricing.total,
+      },
+    }),
+  ]);
+
+  revalidatePath(`/booking/${bookingId}`);
+  return { ok: true };
+}
+
+export async function updateInsurance(
+  bookingId: string,
+  tierId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  const r = await reloadWithPricing(bookingId, { insuranceTierId: tierId });
+  if (!r) return { ok: false, error: "Booking not found." };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      insuranceTierId: tierId,
+      insuranceAmount: r.pricing.insuranceAmount,
+      gstAmount: r.pricing.gstAmount,
+      outOfHoursFee: r.pricing.outOfHoursFee,
+      totalAmount: r.pricing.total,
+    },
+  });
+
+  revalidatePath(`/booking/${bookingId}`);
+  return { ok: true };
+}
+
+export async function validatePromo(
+  bookingId: string,
+  code: string,
+): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  const r = await reloadWithPricing(bookingId, { promoCode: code });
+  if (!r) return { ok: false, error: "Booking not found." };
+  if (!r.pricing.promoValid) return { ok: false, error: r.pricing.promoError ?? "Invalid promo." };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      promoDiscount: r.pricing.promoDiscount,
+      gstAmount: r.pricing.gstAmount,
+      totalAmount: r.pricing.total,
+    },
+  });
+
+  return { ok: true, total: r.pricing.total };
+}
+
+export async function updateDriverDetails(
+  bookingId: string,
+  driverInput: unknown,
+  driver2Input?: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  const minAge = await getMinDriverAge();
+  const { makeDriverSchema } = await import("@/lib/validations/booking");
+  const schema = makeDriverSchema(minAge);
+  const parsed = schema.safeParse(driverInput);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
+  }
+  const d = parsed.data;
+
+  let d2: unknown = null;
+  if (driver2Input) {
+    const parsed2 = schema.safeParse(driver2Input);
+    if (!parsed2.success) {
+      return { ok: false, error: parsed2.error.issues.map((i) => i.message).join(". ") };
+    }
+    d2 = parsed2.data;
+  }
+
+  // Upsert the Customer and attach to booking
+  let customerId = access.customerId;
+  if (!customerId) {
+    const existing = await prisma.customer.findFirst({ where: { phone: d.phone } });
+    if (existing) {
+      customerId = existing.id;
+    } else {
+      const c = await prisma.customer.create({
+        data: {
+          firstName: d.firstName,
+          lastName: d.lastName,
+          phone: d.phone,
+          dob: new Date(d.dob),
+          licenceNumber: d.licenceNumber,
+          licenceCountry: d.licenceCountry,
+          licenceClass: d.licenceClass,
+          licenceExpiry: new Date(d.licenceExpiry),
+          address1: d.address1,
+          address2: d.address2 || null,
+          city: d.city,
+          postcode: d.postcode,
+          country: d.country,
+        },
+      });
+      customerId = c.id;
+    }
+  }
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      customerId,
+      guestName: `${d.firstName} ${d.lastName}`,
+      guestEmail: d.email,
+      guestPhone: d.phone,
+      driverJson: d as any,
+      driver2Json: d2 as any,
+      hasSecondDriver: !!d2,
+    },
+  });
+
+  // Recalculate pricing with the updated items list
+  const r = await reloadWithPricing(bookingId);
+  if (r) {
+    await prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        extrasAmount: r.pricing.extrasAmount,
+        gstAmount: r.pricing.gstAmount,
+        outOfHoursFee: r.pricing.outOfHoursFee,
+        totalAmount: r.pricing.total,
+      },
+    });
+  }
+
+  return { ok: true };
+}
+
+export async function createOrRetrievePaymentIntent(
+  bookingId: string,
+): Promise<{ ok: true; clientSecret: string; publishableKey: string } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+  if (access.totalAmount <= 0) return { ok: false, error: "Invalid booking amount." };
+
+  const stripe = getStripe();
+
+  // Re-check availability — must use the SAME filter as the availability
+  // engine, otherwise expired drafts falsely block payment.
+  if (access.vehicleId) {
+    const { findBookingConflict } = await import("@/lib/booking-conflicts");
+    const conflict = await findBookingConflict({
+      vehicleId: access.vehicleId,
+      pickupAt: access.pickupDate,
+      returnAt: access.returnDate,
+      excludeBookingId: bookingId,
+    });
+    if (conflict && !conflict.isExpiredDraft) {
+      // Check if this is the customer's own booking
+      const conflictingBooking = await prisma.booking.findFirst({
+        where: { reference: conflict.reference },
+        select: { guestEmail: true, vehicleId: true },
+      });
+      const isOwnBooking = conflictingBooking?.guestEmail === access.guestEmail;
+      const isSameVehicle = conflictingBooking?.vehicleId === access.vehicleId;
+
+      if (isOwnBooking && isSameVehicle) {
+        return {
+          ok: false,
+          error:
+            `You already have booking ${conflict.reference} on this vehicle for overlapping dates. ` +
+            `Please choose different dates, or book a different vehicle.`,
+        };
+      }
+
+      return {
+        ok: false,
+        error:
+          `This vehicle is already booked for overlapping dates (ref ${conflict.reference}). ` +
+          `Please choose different dates or a different vehicle.`,
+      };
+    }
+    // Expired draft — safe to proceed (the customer's own new draft is what matters)
+  }
+
+  // Reuse existing PI only if still open AND amount is unchanged
+  if (access.paymentIntentId) {
+    try {
+      const existing = await stripe.paymentIntents.retrieve(access.paymentIntentId);
+
+      // Already charged for a different amount → user edited booking after paying.
+      // Treat as error so they don't end up charged twice or short.
+      if (existing.status === "succeeded" && existing.amount !== access.totalAmount) {
+        return {
+          ok: false,
+          error:
+            "A payment was already made for a different amount. " +
+            "Please contact us at hello@ferndrive.co.nz so we can sort it out.",
+        };
+      }
+
+      // Still reusable? Only if amount matches
+      if (
+        existing.status !== "canceled" &&
+        existing.status !== "succeeded" &&
+        existing.amount === access.totalAmount &&
+        existing.client_secret
+      ) {
+        return {
+          ok: true,
+          clientSecret: existing.client_secret,
+          publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!,
+        };
+      }
+
+      // Cancel old PI before creating a new one — prevents duplicate charges
+      if (existing.status !== "canceled" && existing.status !== "succeeded") {
+        await stripe.paymentIntents.cancel(existing.id);
+      }
+    } catch (e) {
+      console.error("[createOrRetrievePaymentIntent] retrieve/cancel failed:", e);
+    }
+  }
+
+  const pi = await stripe.paymentIntents.create(
+    {
+    amount: access.totalAmount,
+    currency: "nzd",
+    automatic_payment_methods: { enabled: true },
+    metadata: {
+      bookingId: access.id,
+      reference: access.reference,
+    },
+    description: `FernDrive booking ${access.reference}`,
+    receipt_email: access.guestEmail ?? undefined,
+  },
+    { idempotencyKey: `pi_${access.id}_${randomUUID()}` }
+  );
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      paymentIntentId: pi.id,
+      // Refresh the hold on PI creation — customer is active, keep vehicle held
+      expiresAt: new Date(Date.now() + (await getBookingHoldMinutes()) * 60_000),
+    },
+  });
+
+  return {
+    ok: true,
+    clientSecret: pi.client_secret!,
+    publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!,
+  };
+}
+
+export async function acceptTermsAndProceed(
+  bookingId: string,
+  consent: { acceptTerms: boolean; acceptCancellation: boolean; notes?: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!consent.acceptTerms || !consent.acceptCancellation) {
+    return {
+      ok: false,
+      error: "You must accept the rental terms and cancellation policy.",
+    };
+  }
+
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  if (access.status === "Cancelled") {
+    return { ok: false, error: "This booking is cancelled." };
+  }
+  if (access.status !== "Reserved") {
+    return { ok: false, error: "This booking is no longer modifiable." };
+  }
+
+  const { headers } = await import("next/headers");
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const ua = h.get("user-agent") ?? null;
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      acceptedTermsAt: new Date(),
+      acceptedCancellationAt: new Date(),
+      acceptanceIp: ip,
+      acceptanceUserAgent: ua,
+      customerNotes: consent.notes || null,
+    },
+  });
+
+  revalidatePath(`/booking/${bookingId}`);
+  return { ok: true };
+}
+
+export async function finalizeBooking(
+  bookingId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+  if (!access.paymentIntentId) return { ok: false, error: "No payment in progress." };
+
+  // Consent must have been recorded at step 5
+  if (!access.acceptedTermsAt || !access.acceptedCancellationAt) {
+    return {
+      ok: false,
+      error: "Rental terms and cancellation policy must be accepted before payment.",
+    };
+  }
+
+  if (access.totalAmount <= 0 || access.totalAmount > 10_000_000) {
+    return { ok: false, error: "Booking total is invalid. Please restart the booking." };
+  }
+
+  const stripe = getStripe();
+  const pi = await stripe.paymentIntents.retrieve(access.paymentIntentId);
+  if (pi.status !== "succeeded") {
+    return { ok: false, error: `Payment not completed (${pi.status}).` };
+  }
+  if (pi.amount !== access.totalAmount) {
+    return {
+      ok: false,
+      error: "Price has changed since payment was started. Please review and pay again.",
+    };
+  }
+
+  if (access.status === "Confirmed") return { ok: true };
+
+  const conflicting = await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const overlap = await tx.booking.findFirst({
+      where: {
+        id: { not: bookingId },
+        vehicleId: access.vehicleId,
+        AND: [
+          { pickupDate: { lt: access.returnDate } },
+          { returnDate: { gt: access.pickupDate } },
+          {
+            OR: [
+              { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
+              {
+                status: "Reserved",
+                OR: [{ expiresAt: { gt: now } }, { expiresAt: null }],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    if (overlap) return { conflict: true, reference: overlap.reference };
+
+    await tx.payment.create({
+      data: {
+        bookingId,
+        stripeIntentId: pi.id,
+        amount: pi.amount,
+        currency: pi.currency,
+        status: "succeeded",
+        method: pi.payment_method_types?.[0] ?? "card",
+      },
+    });
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: "Confirmed",
+        paidAmount: pi.amount,
+        expiresAt: null,
+      },
+    });
+    return { conflict: false };
+  });
+
+  if (conflicting.conflict) {
+    try {
+      await stripe.refunds.create({ payment_intent: pi.id });
+    } catch (e) {
+      console.error("[finalize] auto-refund failed for conflict:", e);
+    }
+    return {
+      ok: false,
+      error: "Sorry — that vehicle was just booked by someone else. A refund has been issued to your card.",
+    };
+  }
+
+  // Owner/staff notifications
+  const staff = await prisma.profile.findMany({
+    where: { role: { in: ["super_admin", "manager", "staff"] } },
+    select: { id: true },
+  });
+  if (staff.length > 0) {
+    const link = `/admin/bookings/${bookingId}`;
+    const existing = await prisma.notification.count({ where: { link } });
+    if (existing === 0) {
+      await prisma.notification.createMany({
+        data: staff.map((s) => ({
+          userId: s.id,
+          type: "booking_confirmed",
+          title: `New booking ${access.reference}`,
+          body: `${access.guestName ?? "Guest"} — $${(pi.amount / 100).toFixed(2)} NZD`,
+          link,
+        })),
+      });
+    }
+  }
+
+  return { ok: true };
+}
+
+
+export async function setSecondDriver(
+  bookingId: string,
+  enabled: boolean,
+): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  // Update the flag
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: { hasSecondDriver: enabled },
+  });
+
+  // Recalculate with the new flag
+  const r = await reloadWithPricing(bookingId);
+  if (!r) return { ok: false, error: "Booking not found." };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      extrasAmount: r.pricing.extrasAmount,
+      gstAmount: r.pricing.gstAmount,
+      outOfHoursFee: r.pricing.outOfHoursFee,
+      totalAmount: r.pricing.total,
+    },
+  });
+
+  revalidatePath(`/booking/${bookingId}`);
+  return { ok: true, total: r.pricing.total };
+}
+
+export async function sendResumeLink(bookingId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+  if (!access.guestEmail) return { ok: false, error: "Enter your email in the driver step first." };
+  if (!access.accessToken) return { ok: false, error: "No resume token available." };
+
+  const resumeUrl = `${APP_URL}/booking/resume/${access.accessToken}`;
+
+  try {
+    await getResend().emails.send({
+      from: FROM_EMAIL,
+      to: access.guestEmail,
+      subject: `Resume your FernDrive booking (${access.reference})`,
+      html: `<p>Pick up where you left off:</p><p><a href="${resumeUrl}">${resumeUrl}</a></p><p>Link expires in 24 hours.</p>`,
+    });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Send failed." };
+  }
+}
+
+export async function cancelBooking(
+  bookingId: string,
+  reason: string,
+): Promise<
+  | { ok: true; refundAmount: number; refundPercent: number }
+  | { ok: false; error: string }
+> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  if (access.status === "Cancelled") {
+    return { ok: false, error: "This booking is already cancelled." };
+  }
+  if (access.status !== "Confirmed" && access.status !== "Reserved") {
+    return { ok: false, error: `Cannot cancel a booking that is ${access.status}.` };
+  }
+
+  const hoursUntilPickup = (access.pickupDate.getTime() - Date.now()) / 3_600_000;
+  if (hoursUntilPickup < 0) {
+    return {
+      ok: false,
+      error: "Pickup time has already passed. Please contact us at hello@ferndrive.co.nz.",
+    };
+  }
+
+  const policy = await getCancellationPolicy();
+  const sorted = [...policy.tiers].sort((a, b) => b.minHoursBefore - a.minHoursBefore);
+  const tier = sorted.find((t) => hoursUntilPickup >= t.minHoursBefore);
+
+  if (!tier) {
+    return { ok: false, error: "No cancellation policy tier applies. Contact us." };
+  }
+
+  const refundAmount = Math.round((access.paidAmount * tier.refundPercent) / 100);
+
+  // Cancel any open Stripe PI if not yet paid
+  if (access.paymentIntentId && access.paidAmount === 0) {
+    try {
+      const stripe = getStripe();
+      await stripe.paymentIntents.cancel(access.paymentIntentId);
+    } catch (e) {
+      console.warn("[cancel] PI cancel failed (may already be canceled):", e);
+    }
+  }
+
+  // Refund via Stripe if there's paid amount to return
+  let stripeRefundId: string | null = null;
+  if (refundAmount > 0 && access.paymentIntentId) {
+    try {
+      const stripe = getStripe();
+      const refund = await stripe.refunds.create({
+        payment_intent: access.paymentIntentId,
+        amount: refundAmount,
+        reason: "requested_by_customer",
+        metadata: { bookingId, reference: access.reference },
+      });
+      stripeRefundId = refund.id;
+    } catch (e) {
+      return {
+        ok: false,
+        error: `Refund failed: ${e instanceof Error ? e.message : "Unknown error"}. Contact us.`,
+      };
+    }
+  }
+
+  // Find the payment row for the Refund FK (if paid)
+  const paymentRow = access.paymentIntentId
+    ? await prisma.payment.findFirst({ where: { stripeIntentId: access.paymentIntentId } })
+    : null;
+
+  await prisma.$transaction([
+    prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: "Cancelled",
+        cancelledAt: new Date(),
+        cancellationReason: reason || null,
+      },
+    }),
+    ...(refundAmount > 0 && paymentRow
+      ? [
+          prisma.refund.create({
+            data: {
+              bookingId,
+              paymentId: paymentRow.id,
+              amount: refundAmount,
+              reason: reason || `Cancelled — ${tier.label}`,
+              stripeRefundId,
+            },
+          }),
+        ]
+      : []),
+  ]);
+
+  // Confirmation email to customer
+  try {
+    const { sendCancellationEmail } = await import("@/lib/email/send-cancellation");
+    const full = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        vehicle: { include: { category: true, location: true } },
+        pickupLocation: true,
+        returnLocation: true,
+      },
+    });
+    if (full?.vehicle) {
+      await sendCancellationEmail({
+        booking: full,
+        vehicle: full.vehicle,
+        pickupLocation: full.pickupLocation,
+        returnLocation: full.returnLocation,
+        refundAmount,
+        refundPercent: tier.refundPercent,
+      });
+    }
+  } catch (e) {
+    console.error("[cancel] email failed:", e);
+  }
+
+  return { ok: true, refundAmount, refundPercent: tier.refundPercent };
+}

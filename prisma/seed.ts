@@ -7,6 +7,7 @@ import { categories } from "./fixtures/categories";
 import { insuranceTiers } from "./fixtures/insurance-tiers";
 import { extras } from "./fixtures/extras";
 import { vehicles } from "./fixtures/vehicles";
+import { promoCodes } from "./fixtures/promocodes";
 import { makeVehicleSlug } from "../lib/slug";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
