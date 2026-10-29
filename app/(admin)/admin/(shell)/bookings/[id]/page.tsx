@@ -6,6 +6,7 @@ import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { BookingActions } from "@/components/admin/booking-actions";
 import { BookingNotesEditor } from "@/components/admin/booking-notes-editor";
+import { getInspectionPhotoUrl } from "../actions";
 
 export const metadata = { title: "Booking detail" };
 
@@ -44,6 +45,11 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
     include: { user: { select: { email: true } } },
     take: 30,
   });
+
+  const [pickupPhotoUrls, returnPhotoUrls] = await Promise.all([
+    Promise.all(booking.pickupPhotoPaths.map((path) => getInspectionPhotoUrl(path))),
+    Promise.all(booking.returnPhotoPaths.map((path) => getInspectionPhotoUrl(path))),
+  ]);
 
   const driver = (booking.driverJson ?? {}) as Record<string, string>;
   const driver2 = (booking.driver2Json ?? {}) as Record<string, string> | null;
@@ -215,6 +221,83 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             )}
           </Section>
 
+          {(booking.pickupInspectedAt || booking.returnInspectedAt) && (
+            <Section title="INSPECTION">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {booking.pickupInspectedAt && (
+                  <div className="rounded-sm border border-fog/60 p-3">
+                    <p className="eyebrow mb-2">CHECK-IN</p>
+                    <dl className="space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <dt className="text-stone">Odometer</dt>
+                        <dd className="price-mono text-ink">{booking.pickupOdometer?.toLocaleString() ?? "-"} km</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt className="text-stone">Fuel</dt>
+                        <dd className="text-ink">{booking.pickupFuelLevel ?? "-"}</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt className="text-stone">At</dt>
+                        <dd className="text-ink">{fmtNZ(booking.pickupInspectedAt)}</dd>
+                      </div>
+                    </dl>
+                    {booking.pickupNotes && (
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-stone">{booking.pickupNotes}</p>
+                    )}
+                    {pickupPhotoUrls.filter(Boolean).length > 0 && (
+                      <div className="mt-2 grid grid-cols-4 gap-1">
+                        {pickupPhotoUrls.filter((u): u is string => !!u).map((url, i) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-sm border border-fog">
+                            <img src={url} alt={`Pickup ${i + 1}`} className="h-full w-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {booking.returnInspectedAt && (
+                  <div className="rounded-sm border border-fog/60 p-3">
+                    <p className="eyebrow mb-2">CHECK-OUT</p>
+                    <dl className="space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <dt className="text-stone">Odometer</dt>
+                        <dd className="price-mono text-ink">{booking.returnOdometer?.toLocaleString() ?? "-"} km</dd>
+                      </div>
+                      {booking.pickupOdometer != null && booking.returnOdometer != null && (
+                        <div className="flex justify-between">
+                          <dt className="text-stone">Distance</dt>
+                          <dd className="price-mono text-ink">{(booking.returnOdometer - booking.pickupOdometer).toLocaleString()} km</dd>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <dt className="text-stone">Fuel</dt>
+                        <dd className="text-ink">{booking.returnFuelLevel ?? "-"}</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt className="text-stone">At</dt>
+                        <dd className="text-ink">{fmtNZ(booking.returnInspectedAt)}</dd>
+                      </div>
+                    </dl>
+                    {booking.returnNotes && (
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-stone">{booking.returnNotes}</p>
+                    )}
+                    {returnPhotoUrls.filter(Boolean).length > 0 && (
+                      <div className="mt-2 grid grid-cols-4 gap-1">
+                        {returnPhotoUrls.filter((u): u is string => !!u).map((url, i) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-sm border border-fog">
+                            <img src={url} alt={`Return ${i + 1}`} className="h-full w-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Section>
+          )}
+
           <Section title="ACTIVITY">
             {auditEntries.length === 0 ? (
               <p className="text-sm text-stone">No activity yet.</p>
@@ -239,10 +322,18 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         <aside className="space-y-4">
           <BookingActions
             bookingId={booking.id}
+            reference={booking.reference}
             status={booking.status}
             paidAmount={booking.paidAmount}
             refundableAmount={refundableAmount}
             role={auth.role}
+            vehicleName={booking.vehicle ? `${booking.vehicle.make} ${booking.vehicle.model}` : "Unallocated"}
+            vehicleRego={booking.vehicle?.rego ?? "-"}
+            vehicleOdometer={booking.vehicle?.odometer ?? 0}
+            pickupOdometer={booking.pickupOdometer}
+            pickupFuelLevel={booking.pickupFuelLevel}
+            pickupDateIso={booking.pickupDate.toISOString()}
+            returnDateIso={booking.returnDate.toISOString()}
           />
           <BookingNotesEditor
             bookingId={booking.id}

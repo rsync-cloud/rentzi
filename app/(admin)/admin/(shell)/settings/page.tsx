@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth/guard";
 import { getDiscountRule, getLengthDiscountTiers } from "@/lib/discounts";
 import {
-  getBookingHoldMinutes,
+  getBookingHoldMinutes, getBookingBufferMinutes,
   getBookingResumeHours,
   getOneWayFeeCents,
   getMinDriverAge,
@@ -44,6 +44,7 @@ export default async function SettingsPage() {
     minDriverAge,
     maxBookingWindowDays,
     searchTimeRange,
+    bookingBufferMinutes,
   ] = await Promise.all([
     prisma.setting.findUnique({ where: { key: "businessHours" } }),
     prisma.setting.findUnique({ where: { key: "outOfHoursFee" } }),
@@ -57,6 +58,7 @@ export default async function SettingsPage() {
     getMinDriverAge(),
     getMaxBookingWindowDays(),
     getSearchTimeRange(),
+    getBookingBufferMinutes(),
   ]);
 
   const businessHoursJson = (hours?.valueJson ?? {}) as Record<string, unknown>;
@@ -195,6 +197,7 @@ export default async function SettingsPage() {
               maxBookingWindowDays,
               searchTimeMin: searchTimeRange.min,
               searchTimeMax: searchTimeRange.max,
+              bookingBufferMinutes,
             }}
           />
         }

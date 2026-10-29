@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireRead } from "@/lib/auth/guard";
+import { requireSuperAdmin } from "@/lib/auth/guard";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
 
@@ -15,7 +15,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 export default async function StaffPage() {
-  const auth = await requireRead();
+  const auth = await requireSuperAdmin();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
   const staffProfiles = await prisma.staffProfile.findMany({

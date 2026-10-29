@@ -200,6 +200,22 @@ model Booking {
   outOfHoursFee      Int       @default(0)
   customerNotes      String?
   hasSecondDriver    Boolean   @default(false)
+
+  // Phase 8b: check-in inspection
+  pickupOdometer     Int?
+  pickupFuelLevel    String?
+  pickupInspectedAt  DateTime?
+  pickupInspectedBy  String?   @db.Uuid
+  pickupPhotoPaths   String[]  @default([])
+  pickupNotes        String?
+
+  // Phase 8b: check-out inspection
+  returnOdometer     Int?
+  returnFuelLevel    String?
+  returnInspectedAt  DateTime?
+  returnInspectedBy  String?   @db.Uuid
+  returnPhotoPaths   String[]  @default([])
+  returnNotes        String?
   appliedDiscountKind   String?  // "Length" | "EarlyBird" | "LastMinute" | "Promo"
   appliedDiscountLabel  String?  // e.g. "Early-bird discount (10%)"
   appliedDiscountAmount Int      @default(0)

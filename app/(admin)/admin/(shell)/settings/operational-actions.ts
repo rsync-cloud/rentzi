@@ -14,6 +14,7 @@ const schema = z.object({
   maxBookingWindowDays: z.number().int().min(1).max(730),
   searchTimeMin: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM format"),
   searchTimeMax: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM format"),
+  bookingBufferMinutes: z.number().int().min(0).max(480),
 });
 
 export async function saveOperationalSettingsAction(input: {
@@ -24,6 +25,7 @@ export async function saveOperationalSettingsAction(input: {
   maxBookingWindowDays: number;
   searchTimeMin: string;
   searchTimeMax: string;
+  bookingBufferMinutes: number;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const auth = await requireSuperAdmin();
   if (!auth.ok) return { ok: false, error: "Super Admin access required." };
@@ -96,6 +98,11 @@ export async function saveOperationalSettingsAction(input: {
       where: { key: "searchTimeMax" },
       update: { valueJson: { time: d.searchTimeMax } },
       create: { key: "searchTimeMax", valueJson: { time: d.searchTimeMax } },
+    }),
+    prisma.setting.upsert({
+      where: { key: "bookingBufferMinutes" },
+      update: { valueJson: { minutes: d.bookingBufferMinutes } },
+      create: { key: "bookingBufferMinutes", valueJson: { minutes: d.bookingBufferMinutes } },
     }),
   ]);
 

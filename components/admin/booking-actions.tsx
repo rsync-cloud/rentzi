@@ -3,32 +3,50 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  markBookingHired,
-  markBookingReturned,
   markBookingClosed,
   cancelBookingAdmin,
   refundBooking,
 } from "@/app/(admin)/admin/(shell)/bookings/actions";
 import { formatNZD } from "@/lib/format";
+import { InspectionModal } from "@/components/admin/inspection-modal";
 
 type Role = "super_admin" | "manager" | "staff" | "read_only";
 
-export function BookingActions({
-  bookingId,
-  status,
-  paidAmount,
-  refundableAmount,
-  role,
-}: {
+type Props = {
   bookingId: string;
+  reference: string;
   status: string;
   paidAmount: number;
   refundableAmount: number;
   role: Role;
-}) {
+  vehicleName: string;
+  vehicleRego: string;
+  vehicleOdometer: number;
+  pickupOdometer: number | null;
+  pickupFuelLevel: string | null;
+  pickupDateIso: string;
+  returnDateIso: string;
+};
+
+export function BookingActions({
+  bookingId,
+  reference,
+  status,
+  paidAmount,
+  refundableAmount,
+  role,
+  vehicleName,
+  vehicleRego,
+  vehicleOdometer,
+  pickupOdometer,
+  pickupFuelLevel,
+  pickupDateIso,
+  returnDateIso,
+}: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [modalMode, setModalMode] = useState<"pickup" | "return" | null>(null);
   const [refundOpen, setRefundOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [refundAmountStr, setRefundAmountStr] = useState((refundableAmount / 100).toFixed(2));
@@ -36,7 +54,6 @@ export function BookingActions({
   const [cancelReason, setCancelReason] = useState("");
   const [cancelRefundFull, setCancelRefundFull] = useState(true);
 
-  // Permission gates
   const canWrite = role === "super_admin" || role === "manager" || role === "staff";
   const canManagePayments = role === "super_admin" || role === "manager";
 
@@ -53,10 +70,7 @@ export function BookingActions({
   function onRefundSubmit(e: React.FormEvent) {
     e.preventDefault();
     const cents = Math.round(parseFloat(refundAmountStr) * 100);
-    if (!Number.isFinite(cents) || cents <= 0) {
-      setError("Enter a valid refund amount.");
-      return;
-    }
+    if (!Number.isFinite(cents) || cents <= 0) { setError("Enter a valid refund amount."); return; }
     run(
       () => refundBooking(bookingId, cents, refundReason.trim()),
       () => { setRefundOpen(false); setRefundReason(""); },
@@ -76,10 +90,8 @@ export function BookingActions({
   const showMarkReturned = canWrite && status === "Hired";
   const showClose = canWrite && status === "Returned";
   const showRefund = canManagePayments && refundableAmount > 0;
-
   const anyAction = showMarkHired || showMarkReturned || showClose || showRefund || canCancel;
 
-  // Read-only users see a small note instead of an empty actions panel.
   if (!anyAction) {
     return (
       <div className="rounded-sm border border-fog bg-white p-5">
@@ -100,20 +112,20 @@ export function BookingActions({
       <div className="flex flex-wrap gap-2">
         {showMarkHired && (
           <button
-            onClick={() => run(() => markBookingHired(bookingId))}
+            onClick={() => setModalMode("pickup")}
             disabled={pending}
             className="rounded-sm bg-success px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
           >
-            Mark hired (check-in)
+            Check in
           </button>
         )}
         {showMarkReturned && (
           <button
-            onClick={() => run(() => markBookingReturned(bookingId))}
+            onClick={() => setModalMode("return")}
             disabled={pending}
             className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
           >
-            Mark returned (check-out)
+            Check out
           </button>
         )}
         {showClose && (
@@ -147,43 +159,48 @@ export function BookingActions({
 
       {paidAmount > 0 && (
         <p className="mt-3 text-xs text-stone">
-          Paid {formatNZD(paidAmount)} - refundable {formatNZD(refundableAmount)}
+          Paid {formatNZD(paidAmount)} · refundable {formatNZD(refundableAmount)}
         </p>
       )}
 
       {error && <p className="mt-3 rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{error}</p>}
+
+      {modalMode && (
+        <InspectionModal
+          key={`${bookingId}-${modalMode}`}
+          mode={modalMode}
+          bookingId={bookingId}
+          reference={reference}
+          vehicleName={vehicleName}
+          vehicleRego={vehicleRego}
+          currentVehicleOdometer={vehicleOdometer}
+          pickupOdometer={pickupOdometer}
+          pickupFuelLevel={pickupFuelLevel}
+          pickupDateIso={pickupDateIso}
+          returnDateIso={returnDateIso}
+          onClose={() => setModalMode(null)}
+        />
+      )}
 
       {refundOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <form onSubmit={onRefundSubmit} className="w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl">
             <h2 className="font-display text-lg font-semibold text-ink">Issue refund</h2>
             <p className="mt-1 text-xs text-stone">Max refundable: {formatNZD(refundableAmount)}</p>
-
             <div className="mt-4 space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-stone">Amount (NZD)</label>
-                <input
-                  type="number"
-                  min={0.01}
-                  step={0.01}
-                  max={refundableAmount / 100}
-                  value={refundAmountStr}
-                  onChange={(e) => setRefundAmountStr(e.target.value)}
-                  className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
-                />
+                <input type="number" min={0.01} step={0.01} max={refundableAmount / 100}
+                  value={refundAmountStr} onChange={(e) => setRefundAmountStr(e.target.value)}
+                  className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono" />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-stone">Reason (internal)</label>
-                <textarea
-                  value={refundReason}
-                  onChange={(e) => setRefundReason(e.target.value)}
-                  rows={2}
-                  className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-                  placeholder="e.g. Goodwill gesture"
-                />
+                <textarea value={refundReason} onChange={(e) => setRefundReason(e.target.value)}
+                  rows={2} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+                  placeholder="e.g. Late return discount" />
               </div>
             </div>
-
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setRefundOpen(false)} disabled={pending} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60">
                 Cancel
@@ -201,31 +218,21 @@ export function BookingActions({
           <form onSubmit={onCancelSubmit} className="w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl">
             <h2 className="font-display text-lg font-semibold text-ink">Cancel booking</h2>
             <p className="mt-1 text-xs text-stone">This cannot be undone.</p>
-
             <div className="mt-4 space-y-3">
               {refundableAmount > 0 && (
                 <label className="flex items-start gap-2 text-sm text-ink">
-                  <input
-                    type="checkbox"
-                    checked={cancelRefundFull}
-                    onChange={(e) => setCancelRefundFull(e.target.checked)}
-                    className="mt-1 h-4 w-4"
-                  />
+                  <input type="checkbox" checked={cancelRefundFull}
+                    onChange={(e) => setCancelRefundFull(e.target.checked)} className="mt-1 h-4 w-4" />
                   <span>Also refund {formatNZD(refundableAmount)} in full</span>
                 </label>
               )}
               <div>
                 <label className="mb-1 block text-xs font-medium text-stone">Reason</label>
-                <textarea
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  rows={2}
-                  className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-                  placeholder="e.g. Customer no-show"
-                />
+                <textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}
+                  rows={2} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+                  placeholder="e.g. Customer request" />
               </div>
             </div>
-
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setCancelOpen(false)} disabled={pending} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60">
                 Keep booking

@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { requireWrite, requireRole } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { getStripe } from "@/lib/stripe";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isFuelLevel } from "@/lib/booking-inspection";
+import { z } from "zod";
 
 async function loadBooking(id: string) {
   return prisma.booking.findUnique({
@@ -13,79 +16,161 @@ async function loadBooking(id: string) {
   });
 }
 
-export async function markBookingHired(bookingId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+const inspectionInputSchema = z.object({
+  odometer: z.coerce.number().int().min(0),
+  fuelLevel: z.string().refine(isFuelLevel, { message: "Invalid fuel level" }),
+  notes: z.string().trim().max(1000).optional(),
+  photoPaths: z.array(z.string()).max(8).default([]),
+});
+
+export async function markBookingHired(input: {
+  bookingId: string;
+  odometer: number;
+  fuelLevel: string;
+  notes?: string;
+  photoPaths?: string[];
+}): Promise<{ ok: true } | { ok: false; error: string }> {
   const auth = await requireWrite();
   if (!auth.ok) return { ok: false, error: "Unauthorized." };
 
-  const booking = await loadBooking(bookingId);
+  const parsed = inspectionInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
+  }
+  const d = parsed.data;
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: input.bookingId },
+    include: { vehicle: true },
+  });
   if (!booking) return { ok: false, error: "Booking not found." };
   if (booking.status !== "Confirmed") {
     return { ok: false, error: `Booking is ${booking.status}, not Confirmed.` };
   }
+  if (!booking.vehicleId || !booking.vehicle) {
+    return { ok: false, error: "Booking has no vehicle allocated. Allocate a vehicle first." };
+  }
+  if (d.odometer < booking.vehicle.odometer) {
+    return {
+      ok: false,
+      error: `Odometer must be at least ${booking.vehicle.odometer.toLocaleString()} km (current vehicle reading).`,
+    };
+  }
 
+  const now = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.booking.update({
-      where: { id: bookingId },
-      data: { status: "Hired" },
+      where: { id: input.bookingId },
+      data: {
+        status: "Hired",
+        pickupOdometer: d.odometer,
+        pickupFuelLevel: d.fuelLevel,
+        pickupInspectedAt: now,
+        pickupInspectedBy: auth.user.id,
+        pickupPhotoPaths: d.photoPaths ?? [],
+        pickupNotes: d.notes || null,
+      },
     });
-    if (booking.vehicleId) {
-      await tx.vehicle.update({
-        where: { id: booking.vehicleId },
-        data: { status: "On hire" },
-      });
-    }
+    await tx.vehicle.update({
+      where: { id: booking.vehicleId! },
+      data: { status: "On hire", odometer: d.odometer },
+    });
   });
 
   await writeAuditLog({
     userId: auth.user.id,
-    action: "booking.mark_hired",
+    action: "booking.check_in",
     entity: "Booking",
-    entityId: bookingId,
+    entityId: input.bookingId,
     before: { status: booking.status },
-    after: { status: "Hired" },
+    after: {
+      status: "Hired",
+      odometer: d.odometer,
+      fuelLevel: d.fuelLevel,
+      photoCount: (d.photoPaths ?? []).length,
+    },
   });
 
-  revalidatePath(`/admin/bookings/${bookingId}`);
+  revalidatePath(`/admin/bookings/${input.bookingId}`);
   revalidatePath("/admin/bookings");
+  revalidatePath("/admin/pickups");
   revalidatePath("/admin");
+  revalidatePath("/admin/calendar");
   return { ok: true };
 }
 
-export async function markBookingReturned(bookingId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function markBookingReturned(input: {
+  bookingId: string;
+  odometer: number;
+  fuelLevel: string;
+  notes?: string;
+  photoPaths?: string[];
+}): Promise<{ ok: true } | { ok: false; error: string }> {
   const auth = await requireWrite();
   if (!auth.ok) return { ok: false, error: "Unauthorized." };
 
-  const booking = await loadBooking(bookingId);
+  const parsed = inspectionInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
+  }
+  const d = parsed.data;
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: input.bookingId },
+    include: { vehicle: true },
+  });
   if (!booking) return { ok: false, error: "Booking not found." };
   if (booking.status !== "Hired") {
     return { ok: false, error: `Booking is ${booking.status}, not Hired.` };
   }
+  if (booking.pickupOdometer != null && d.odometer < booking.pickupOdometer) {
+    return {
+      ok: false,
+      error: `Odometer must be at least ${booking.pickupOdometer.toLocaleString()} km (pickup reading).`,
+    };
+  }
 
+  const now = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.booking.update({
-      where: { id: bookingId },
-      data: { status: "Returned" },
+      where: { id: input.bookingId },
+      data: {
+        status: "Returned",
+        returnOdometer: d.odometer,
+        returnFuelLevel: d.fuelLevel,
+        returnInspectedAt: now,
+        returnInspectedBy: auth.user.id,
+        returnPhotoPaths: d.photoPaths ?? [],
+        returnNotes: d.notes || null,
+      },
     });
     if (booking.vehicleId) {
       await tx.vehicle.update({
         where: { id: booking.vehicleId },
-        data: { status: "Available" },
+        data: { status: "Available", odometer: d.odometer },
       });
     }
   });
 
   await writeAuditLog({
     userId: auth.user.id,
-    action: "booking.mark_returned",
+    action: "booking.check_out",
     entity: "Booking",
-    entityId: bookingId,
+    entityId: input.bookingId,
     before: { status: booking.status },
-    after: { status: "Returned" },
+    after: {
+      status: "Returned",
+      odometer: d.odometer,
+      fuelLevel: d.fuelLevel,
+      photoCount: (d.photoPaths ?? []).length,
+    },
   });
 
-  revalidatePath(`/admin/bookings/${bookingId}`);
+  revalidatePath(`/admin/bookings/${input.bookingId}`);
   revalidatePath("/admin/bookings");
+  revalidatePath("/admin/pickups");
   revalidatePath("/admin");
+  revalidatePath("/admin/calendar");
   return { ok: true };
 }
 
@@ -293,4 +378,61 @@ export async function updateBookingNotes(
 
   revalidatePath(`/admin/bookings/${bookingId}`);
   return { ok: true };
+}
+
+// ── Inspection photo helpers ──
+
+export async function requestInspectionPhotoUploadUrls(
+  bookingId: string,
+  mode: "pickup" | "return",
+  files: { name: string; size: number; type: string }[],
+): Promise<
+  | { ok: true; urls: { signedUrl: string; path: string; signedReadUrl: string | null }[] }
+  | { ok: false; error: string }
+> {
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: "Unauthorized." };
+
+  const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
+  for (const f of files) {
+    if (!ALLOWED.includes(f.type)) return { ok: false, error: `Unsupported type: ${f.type}` };
+    if (f.size > 10 * 1024 * 1024) return { ok: false, error: `${f.name} exceeds 10 MB` };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const bucket = "customer-documents";
+  const stamp = Date.now();
+
+  const urls = await Promise.all(
+    files.map(async (f, i) => {
+      const ext = f.name.split(".").pop()?.toLowerCase() ?? "jpg";
+      const path = `inspections/${bookingId}/${mode}-${stamp}-${i}.${ext}`;
+      const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(path);
+      if (error || !data) throw new Error(error?.message ?? "Sign failed");
+      // Separate try for the read URL - if it fails the upload still succeeded
+      let signedReadUrl: string | null = null;
+      try {
+        const signed = await admin.storage.from(bucket).createSignedUrl(path, 3600);
+        signedReadUrl = signed.data?.signedUrl ?? null;
+      } catch (e) {
+        console.error("[inspection] read sign failed for", path, e);
+      }
+      return {
+        signedUrl: data.signedUrl,
+        path,
+        signedReadUrl,
+      };
+    }),
+  );
+
+  return { ok: true, urls };
+}
+
+export async function getInspectionPhotoUrl(path: string): Promise<string | null> {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage
+    .from("customer-documents")
+    .createSignedUrl(path, 3600);
+  if (error || !data) return null;
+  return data.signedUrl;
 }

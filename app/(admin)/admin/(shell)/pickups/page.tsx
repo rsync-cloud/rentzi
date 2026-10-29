@@ -137,8 +137,18 @@ export default async function PickupsPage({
                     <td className="p-3 text-right price-mono text-xs">{formatNZD(b.totalAmount)}</td>
                     <td className="p-3 text-right">
                       <PickupRowActions
-                        bookingId={b.id}
-                        status={b.status}
+                        booking={{
+                          id: b.id,
+                          reference: b.reference,
+                          status: b.status,
+                          vehicleName: b.vehicle ? `${b.vehicle.make} ${b.vehicle.model}` : "Unallocated",
+                          vehicleRego: b.vehicle?.rego ?? "-",
+                          vehicleOdometer: b.vehicle?.odometer ?? 0,
+                          pickupOdometer: b.pickupOdometer,
+                          pickupFuelLevel: b.pickupFuelLevel,
+                          pickupDateIso: b.pickupDate.toISOString(),
+                          returnDateIso: b.returnDate.toISOString(),
+                        }}
                         mode={tab === "pickups" ? "pickup" : "return"}
                         canWrite={canWrite}
                       />

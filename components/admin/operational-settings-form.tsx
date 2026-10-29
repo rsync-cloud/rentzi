@@ -12,6 +12,7 @@ type Initial = {
   maxBookingWindowDays: number;
   searchTimeMin: string;
   searchTimeMax: string;
+  bookingBufferMinutes: number;
 };
 
 export function OperationalSettingsForm({ initial }: { initial: Initial }) {
@@ -24,6 +25,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
   const [maxWindow, setMaxWindow] = useState(initial.maxBookingWindowDays);
   const [searchTimeMin, setSearchTimeMin] = useState(initial.searchTimeMin);
   const [searchTimeMax, setSearchTimeMax] = useState(initial.searchTimeMax);
+  const [bookingBufferMinutes, setBookingBufferMinutes] = useState(initial.bookingBufferMinutes ?? 60);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -36,7 +38,8 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
     minDriverAge !== snapshot.minDriverAge ||
     maxWindow !== snapshot.maxBookingWindowDays ||
     searchTimeMin !== snapshot.searchTimeMin ||
-    searchTimeMax !== snapshot.searchTimeMax;
+    searchTimeMax !== snapshot.searchTimeMax ||
+    bookingBufferMinutes !== (snapshot.bookingBufferMinutes ?? 60);
 
   function openConfirm(e: React.FormEvent) {
     e.preventDefault();
@@ -57,6 +60,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
         maxBookingWindowDays: maxWindow,
         searchTimeMin,
         searchTimeMax,
+        bookingBufferMinutes,
       });
       if (!res.ok) { setError(res.error); return; }
       setSuccess(true);
@@ -74,6 +78,21 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
         <Field label="One-way fee (NZD)" hint="Charged when pickup and return cities differ. Default: 75." value={oneWayFee} onChange={setOneWayFee} min={0} step={0.01} prefix="$" />
         <Field label="Minimum driver age (years)" hint="Younger drivers are rejected at step 4. Default: 20." value={minDriverAge} onChange={setMinDriverAge} min={16} max={30} />
         <Field label="Maximum booking window (days ahead)" hint="How far in advance customers can book. Default: 365." value={maxWindow} onChange={setMaxWindow} min={1} max={730} />
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-stone">Booking buffer (minutes)</label>
+          <input
+            type="number"
+            min={0}
+            max={480}
+            value={bookingBufferMinutes}
+            onChange={(e) => setBookingBufferMinutes(Math.max(0, parseInt(e.target.value, 10) || 0))}
+            className="w-32 rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+          />
+          <p className="mt-1 text-[11px] text-stone">
+            Gap enforced between bookings. Return at 9:00 means next pickup can start at 9:00 + buffer. Default: 60 min. Set 0 to allow back-to-back.
+          </p>
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>

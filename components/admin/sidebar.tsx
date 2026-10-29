@@ -4,7 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FernMark } from "@/components/brand/fern-mark";
 
-type Item = { href: string; label: string; exact?: boolean };
+type Role = "super_admin" | "manager" | "staff" | "read_only";
+
+type Item = {
+  href: string;
+  label: string;
+  exact?: boolean;
+  roles?: Role[];
+};
 
 const items: Item[] = [
   { href: "/admin", label: "Dashboard", exact: true },
@@ -13,17 +20,19 @@ const items: Item[] = [
   { href: "/admin/bookings/unallocated", label: "Unallocated" },
   { href: "/admin/pickups", label: "Pickups" },
   { href: "/admin/vehicles", label: "Vehicles" },
+  { href: "/admin/maintenance", label: "Maintenance" },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/inquiries", label: "Inquiries" },
-  { href: "/admin/staff", label: "Staff" },
-  { href: "/admin/reports", label: "Reports" },
-  { href: "/admin/audit-log", label: "Audit log" },
+  { href: "/admin/reports", label: "Reports", roles: ["super_admin", "manager"] },
+  { href: "/admin/staff", label: "Staff", roles: ["super_admin"] },
+  { href: "/admin/audit-log", label: "Audit log", roles: ["super_admin", "manager", "read_only"] },
   { href: "/admin/profile", label: "Profile" },
-  { href: "/admin/settings", label: "Settings" },
+  { href: "/admin/settings", label: "Settings", roles: ["super_admin"] },
 ];
 
-export function Sidebar() {
+export function Sidebar({ role }: { role: Role }) {
   const pathname = usePathname();
+  const visibleItems = items.filter((item) => !item.roles || item.roles.includes(role));
 
   function isActive(item: Item): boolean {
     if (item.exact) return pathname === item.href;
@@ -41,7 +50,7 @@ export function Sidebar() {
       </div>
       <nav className="p-3" aria-label="Admin">
         <ul className="space-y-1">
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const active = isActive(item);
             return (
               <li key={item.href}>
