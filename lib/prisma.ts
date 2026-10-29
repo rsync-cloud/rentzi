@@ -26,7 +26,7 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
     } catch (e) {
       lastErr = e;
       if (!isConnectionError(e) || i === attempts - 1) throw e;
-      // Re-resolves DNS on the next attempt — bypasses a bad round-robin IP
+      // Re-resolves DNS on the next attempt - bypasses a bad round-robin IP
       await new Promise((r) => setTimeout(r, 150 * Math.pow(2, i)));
     }
   }
@@ -44,7 +44,7 @@ function createPrismaClient(): PrismaClient {
   const adapter = new PrismaPg(pool);
 
   // Wrap the client in a proxy that retries connection failures.
-  // Prisma 7 client methods are enumerable — we intercept $query/$execute and
+  // Prisma 7 client methods are enumerable - we intercept $query/$execute and
   // the model delegates by wrapping `$extends`. The simplest safe approach is
   // an extended client with a query middleware.
   const client = new PrismaClient({

@@ -45,7 +45,7 @@ export function CancelForm({
           onChange={(e) => setReason(e.target.value)}
           rows={2}
           maxLength={300}
-          placeholder="Helps us improve — no reason is required."
+          placeholder="Helps us improve - no reason is required."
           className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
         />
       </div>

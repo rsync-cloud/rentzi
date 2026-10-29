@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { requestUploadUrls } from "@/app/(admin)/admin/vehicles/actions";
+import { requestUploadUrls } from "@/app/(admin)/admin/(shell)/vehicles/actions";
 
 const MAX_FILES = 10;
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -78,7 +78,7 @@ export function ImageUploader({
           Photos ({photos.length}/{MAX_FILES})
         </label>
         <p className="text-[11px] text-stone">
-          The first photo is the cover — shown on fleet cards and at the top of the vehicle page.
+          The first photo is the cover - shown on fleet cards and at the top of the vehicle page.
         </p>
       </div>
 

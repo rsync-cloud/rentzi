@@ -114,7 +114,7 @@ export function ReviewForm({
           <Link href="/cancellation-policy" target="_blank" className="text-rust hover:underline">
             cancellation policy
           </Link>{" "}
-          (100% back ≥48h, 50% back 24–48h).
+          (100% back ≥48h, 50% back 24-48h).
         </span>
       </label>
 

@@ -41,7 +41,7 @@ export function QuickLeadForm({ context }: { context: Context }) {
       <input type="hidden" name="ctxTransmission" value={context.transmission ?? ""} />
       <input type="hidden" name="ctxSeats" value={context.seats ?? ""} />
 
-      {/* Honeypot — must stay empty */}
+      {/* Honeypot - must stay empty */}
       <input
         type="text"
         name="website"
@@ -80,7 +80,7 @@ export function QuickLeadForm({ context }: { context: Context }) {
           className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
         />
         <p className="mt-1 text-[11px] text-stone">
-          We&rsquo;ll call you back — usually within the hour.
+          We&rsquo;ll call you back - usually within the hour.
         </p>
       </div>
 

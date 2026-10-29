@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { changePasswordAction } from "@/app/(admin)/admin/profile/password/actions";
+import { changePasswordAction } from "@/app/(admin)/admin/(shell)/profile/password/actions";
 
 export function PasswordForm({ isFirst }: { isFirst: boolean }) {
   const router = useRouter();

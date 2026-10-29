@@ -55,8 +55,13 @@ export type PricingResult = {
   breakdown: { label: string; amount: number }[];
 };
 
+const GRACE_MINUTES = 59; // NZ car rental standard: up to 1h grace before next day
+
 export function computeDays(pickup: Date, ret: Date): number {
-  return Math.max(1, Math.ceil((ret.getTime() - pickup.getTime()) / 86_400_000));
+  const ms = ret.getTime() - pickup.getTime();
+  // Subtract grace period before rounding - so 24h 15min = still 1 day
+  const afterGrace = Math.max(0, ms - GRACE_MINUTES * 60_000);
+  return Math.max(1, Math.ceil(afterGrace / 86_400_000));
 }
 
 function lengthTierForDays(days: number, tiers: LengthTier[]): LengthTier | null {
@@ -70,7 +75,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
   const days = computeDays(input.pickupDate, input.returnDate);
   const baseAmount = input.vehicle.dailyRate * days;
 
-  // ── Candidates — every discount computes on baseAmount, no compounding ──
+  // ── Candidates - every discount computes on baseAmount, no compounding ──
   const candidates: CandidateDiscount[] = [];
   let promoValid = false;
   let promoError: string | undefined;
@@ -176,7 +181,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     }
   }
 
-  // ── Pick highest — one winner, never stack ──
+  // ── Pick highest - one winner, never stack ──
   candidates.sort((a, b) => b.amount - a.amount);
   const winner = candidates[0];
   const appliedDiscountKind = winner?.kind ?? null;
@@ -204,11 +209,25 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
       const row = extraRows.find((r) => r.id === sel.extraId);
       if (!row) continue;
       if (row.name === "Additional driver") continue;
+
       const amt = row.flatPrice
         ? row.flatPrice * sel.quantity
         : (row.pricePerDay ?? 0) * days * sel.quantity;
       extrasAmount += amt;
-      breakdown.push({ label: `${row.name} × ${sel.quantity}`, amount: amt });
+
+      // Label breakdown: show what the amount reflects
+      // - Flat rate: no multiplier (e.g. "After-hours pickup")
+      // - Per-day ×1: "GPS × 3 days"
+      // - Per-day ×2+: "GPS × 3 days × 2"
+      let label = row.name;
+      if (!row.flatPrice) {
+        label += ` × ${days} day${days === 1 ? "" : "s"}`;
+        if (sel.quantity > 1) label += ` × ${sel.quantity}`;
+      } else if (sel.quantity > 1) {
+        label += ` × ${sel.quantity}`;
+      }
+
+      breakdown.push({ label, amount: amt });
     }
   }
 

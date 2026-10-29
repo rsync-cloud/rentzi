@@ -54,7 +54,7 @@ export function SummarySidebar({
         </div>
       )}
 
-      {/* Itemised price breakdown — every step */}
+      {/* Itemised price breakdown - every step */}
       <div className="border-t border-fog pt-3 text-xs">
         {hasItemBreakdown ? (
           breakdown!.map((row) => (

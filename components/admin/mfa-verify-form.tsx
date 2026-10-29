@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { verifyMfaAction } from "@/app/(admin)/admin/mfa/actions";
+import { verifyMfaAction } from "@/app/(admin)/admin/(shell)/mfa/actions";
 
 export function MfaVerifyForm({ factorId }: { factorId: string }) {
   const router = useRouter();

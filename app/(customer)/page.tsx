@@ -12,8 +12,8 @@ import { formatNZD } from "@/lib/format";
 const faqs = [
   { q: "How old do I need to be to hire a car?", a: "You must be at least 20 years old and hold a full, current driver licence from New Zealand or an accepted overseas country." },
   { q: "Can I pick up in Auckland and return in Hamilton?", a: "Yes. One-way rentals between Auckland and Hamilton carry a flat $75 fee." },
-  { q: "What is your cancellation policy?", a: "Free cancellation up to 48 hours before pickup. 24–48 hours receives a 50% refund. Under 24 hours is non-refundable." },
-  { q: "Do you require a bond?", a: "A bond is required at pickup. The amount depends on your insurance tier — zero bond if you choose Simply Better." },
+  { q: "What is your cancellation policy?", a: "Free cancellation up to 48 hours before pickup. 24-48 hours receives a 50% refund. Under 24 hours is non-refundable." },
+  { q: "Do you require a bond?", a: "A bond is required at pickup. The amount depends on your insurance tier - zero bond if you choose Simply Better." },
   { q: "Can I add an additional driver?", a: "Yes, for $10 per day. The second driver must be present at pickup with their licence." },
 ];
 
@@ -61,7 +61,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Discount banner — only renders if offers are active */}
+      {/* Discount banner - only renders if offers are active */}
       <section className="border-b border-fog bg-bone">
         <div className="mx-auto max-w-[1200px] px-4 py-4 md:px-6">
           <DiscountBanner context="home" />
@@ -158,7 +158,7 @@ export default async function HomePage() {
             <blockquote key={t.name} className="rounded-sm border border-fog bg-white p-6">
               <p className="text-xs text-stone">{"★".repeat(t.rating)}{"☆".repeat(5 - t.rating)}</p>
               <p className="mt-3 text-sm leading-relaxed text-ink">&ldquo;{t.text}&rdquo;</p>
-              <footer className="mt-4 text-xs text-stone">— {t.name}</footer>
+              <footer className="mt-4 text-xs text-stone">- {t.name}</footer>
             </blockquote>
           ))}
         </div>
@@ -217,7 +217,7 @@ export default async function HomePage() {
         <div className="mx-auto max-w-[1200px] px-4 py-24 md:px-6">
           <p className="eyebrow text-bone/60">CAN&rsquo;T SEE WHAT YOU NEED?</p>
           <h2 className="mt-3 max-w-2xl text-bone">
-            People movers, utes, EVs, long-term — we source on request.
+            People movers, utes, EVs, long-term - we source on request.
           </h2>
           <p className="mt-4 max-w-xl text-bone/70">
             Leave your number and we&rsquo;ll call you back within one business hour.

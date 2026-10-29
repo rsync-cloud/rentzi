@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveBusinessHoursAction } from "@/app/(admin)/admin/settings/actions";
+import { saveBusinessHoursAction } from "@/app/(admin)/admin/(shell)/settings/actions";
 
 const DAYS = ["mon","tue","wed","thu","fri","sat","sun"] as const;
 const DAY_LABEL: Record<typeof DAYS[number], string> = {

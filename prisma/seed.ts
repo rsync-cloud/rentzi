@@ -22,7 +22,7 @@ function guardEnvironment() {
   if (process.env.NODE_ENV === "production" && process.env.ALLOW_FIXTURES !== "true") {
     console.error(
       "\nRefusing to run fixtures in production.\n" +
-      "Set ALLOW_FIXTURES=true if you really mean it — but in production,\n" +
+      "Set ALLOW_FIXTURES=true if you really mean it - but in production,\n" +
       "vehicles should be managed via /admin/vehicles, not the seed.\n",
     );
     process.exit(1);

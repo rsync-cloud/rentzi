@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { inviteStaffAction } from "@/app/(admin)/admin/staff/actions";
+import { inviteStaffAction } from "@/app/(admin)/admin/(shell)/staff/actions";
 
 const ROLES = [
-  { value: "staff", label: "Staff — can view and create bookings, cannot manage vehicles or staff" },
-  { value: "manager", label: "Manager — can manage vehicles, bookings, refunds. Cannot change staff roles" },
-  { value: "super_admin", label: "Super Admin — full access including staff management and business settings" },
-  { value: "read_only", label: "Read-only — view reports and dashboard only, no mutations" },
+  { value: "staff", label: "Staff - can view and create bookings, cannot manage vehicles or staff" },
+  { value: "manager", label: "Manager - can manage vehicles, bookings, refunds. Cannot change staff roles" },
+  { value: "super_admin", label: "Super Admin - full access including staff management and business settings" },
+  { value: "read_only", label: "Read-only - view reports and dashboard only, no mutations" },
 ];
 
 export function StaffInviteForm() {

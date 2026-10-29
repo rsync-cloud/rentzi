@@ -4,7 +4,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { startMfaEnrolment, confirmMfaEnrolment } from "@/app/(admin)/admin/profile/mfa/actions";
+import { startMfaEnrolment, confirmMfaEnrolment } from "@/app/(admin)/admin/(shell)/profile/mfa/actions";
 
 type Phase = "idle" | "scan" | "verify";
 

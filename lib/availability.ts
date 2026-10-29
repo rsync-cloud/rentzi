@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getBookingBufferMinutes } from "@/lib/settings";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 
 export type SearchParams = {
@@ -39,12 +40,16 @@ export async function findAvailableVehicles(sp: SearchParams) {
   //  - dates overlap, AND
   //  - it's a live booking (Confirmed/Hired/Returned/Closed), OR
   //    it's a Reserved draft that hasn't expired
+  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
+  const expandedPickup = new Date(pickupAt.getTime() - bufferMs);
+  const expandedReturn = new Date(returnAt.getTime() + bufferMs);
+
   const overlappingBookings = await prisma.booking.findMany({
     where: {
       vehicleId: { in: ids },
       AND: [
-        { pickupDate: { lt: returnAt } },
-        { returnDate: { gt: pickupAt } },
+        { pickupDate: { lt: expandedReturn } },
+        { returnDate: { gt: expandedPickup } },
         {
           OR: [
             { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },

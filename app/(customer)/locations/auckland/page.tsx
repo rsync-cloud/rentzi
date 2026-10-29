@@ -10,7 +10,7 @@ export default function AucklandPage() {
       <p className="eyebrow">AUCKLAND</p>
       <h1 className="mt-3 text-ink">Stanley Street, Parnell.</h1>
       <p className="mt-4 max-w-2xl text-stone">
-        Our Auckland desk is at 12 Stanley Street, Parnell — a ten-minute walk
+        Our Auckland desk is at 12 Stanley Street, Parnell - a ten-minute walk
         from Britomart and a short shuttle from the CBD. Free shuttle to Britomart
         and Auckland CBD within 15 minutes of your booking time.
       </p>
@@ -48,9 +48,9 @@ export default function AucklandPage() {
         <div>
           <h2 className="text-xl text-ink">Opening hours</h2>
           <ul className="mt-3 space-y-1 text-sm text-stone">
-            <li>Monday to Friday: 07:00–21:00</li>
-            <li>Saturday: 08:00–18:00</li>
-            <li>Sunday: 09:00–17:00</li>
+            <li>Monday to Friday: 07:00-21:00</li>
+            <li>Saturday: 08:00-18:00</li>
+            <li>Sunday: 09:00-17:00</li>
           </ul>
         </div>
         <div>

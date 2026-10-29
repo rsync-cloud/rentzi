@@ -104,7 +104,7 @@ export default async function CancelPage({ params }: { params: Promise<{ id: str
       </div>
 
       <p className="mt-4 text-xs text-stone">
-        Refunds are returned to the original payment method within 5–10 business days.
+        Refunds are returned to the original payment method within 5-10 business days.
         {refundAmount > 0 && " Once issued, the refund cannot be reversed."}
       </p>
 

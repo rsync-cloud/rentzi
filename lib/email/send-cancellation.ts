@@ -24,7 +24,7 @@ export async function sendCancellationEmail({
     ? `<p style="margin:16px 0;padding:16px;background:#F0F8F2;border-left:3px solid #4A7C59;color:#1C1B18">
         <strong>Refund: ${formatNZD(refundAmount)} NZD</strong><br>
         <span style="font-size:13px;color:#7A756C">${refundPercent}% of ${formatNZD(booking.paidAmount)} paid.
-        Refunds appear on your card within 5–10 business days.</span>
+        Refunds appear on your card within 5-10 business days.</span>
       </p>`
     : `<p style="color:#7A756C;font-size:13px">No refund applies for this cancellation window.</p>`;
 
@@ -33,7 +33,7 @@ export async function sendCancellationEmail({
       <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">Booking cancelled</h1>
       <p style="color:#7A756C;line-height:1.6">
-        Hi ${booking.guestName ?? "there"} — your booking
+        Hi ${booking.guestName ?? "there"} - your booking
         <strong style="font-family:ui-monospace,monospace;color:#1C1B18">${booking.reference}</strong>
         has been cancelled.
       </p>
@@ -42,7 +42,7 @@ export async function sendCancellationEmail({
         <tr><td style="padding:10px;color:#7A756C;font-size:13px;border-bottom:1px solid #D6D2C7">Vehicle</td>
             <td style="padding:10px;text-align:right">${vehicle.make} ${vehicle.model} (${vehicle.rego})</td></tr>
         <tr><td style="padding:10px;color:#7A756C;font-size:13px;border-bottom:1px solid #D6D2C7">Pickup</td>
-            <td style="padding:10px;text-align:right">${fmtNZ(booking.pickupDate)} — ${pickupLocation.name}</td></tr>
+            <td style="padding:10px;text-align:right">${fmtNZ(booking.pickupDate)} - ${pickupLocation.name}</td></tr>
       </table>
 
       ${refundLine}

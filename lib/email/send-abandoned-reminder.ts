@@ -28,7 +28,7 @@ export async function sendAbandonedReminderEmail({
         ${isFinal ? "Last chance to finish your booking" : "You didn't finish your booking"}
       </h1>
       <p style="color:#7A756C;line-height:1.6">
-        Hi ${booking.guestName ?? "there"} — we noticed you started booking a
+        Hi ${booking.guestName ?? "there"} - we noticed you started booking a
         <strong>${vehicle.make} ${vehicle.model}</strong> for
         <strong>${fmtNZ(booking.pickupDate)}</strong>
         but didn't complete payment.

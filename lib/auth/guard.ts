@@ -65,6 +65,21 @@ export async function requireWrite(): Promise<AuthResult> {
   };
 }
 
+export async function requireRole(allowed: StaffRole[]): Promise<AuthResult> {
+  const profile = await getCurrentProfile();
+  if (!profile) return { ok: false, reason: "unauthenticated" };
+  if (!allowed.includes(profile.role as StaffRole)) {
+    return { ok: false, reason: "forbidden" };
+  }
+  const ok = await mfaOk();
+  if (!ok) return { ok: false, reason: "mfa_required", redirectTo: "/admin/mfa" };
+  return {
+    ok: true,
+    user: { id: profile.id, email: profile.email },
+    role: profile.role as StaffRole,
+  };
+}
+
 export async function requireSuperAdmin(): Promise<AuthResult> {
   const result = await requireWrite();
   if (!result.ok) return result;

@@ -1,4 +1,4 @@
-// Fixture vehicles — identified by internalNotes = '[FIXTURE]'.
+// Fixture vehicles - identified by internalNotes = '[FIXTURE]'.
 // Safe to remove once real fleet data is entered via /admin/vehicles.
 
 export type VehicleFixture = {

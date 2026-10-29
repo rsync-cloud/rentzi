@@ -54,7 +54,7 @@ export default async function ReceiptPage({
   const driver = (booking.driverJson ?? {}) as Record<string, string>;
   const days = Math.max(1, Math.ceil((booking.returnDate.getTime() - booking.pickupDate.getTime()) / 86_400_000));
 
-  // Build line items from stored snapshots (immutable — reflects what was paid)
+  // Build line items from stored snapshots (immutable - reflects what was paid)
   const lines: { label: string; amount: number; isDiscount?: boolean }[] = [
     { label: `Base rate × ${days} day${days === 1 ? "" : "s"}`, amount: booking.baseAmount },
   ];
@@ -104,7 +104,7 @@ export default async function ReceiptPage({
         <section className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
             <p className="eyebrow">CUSTOMER</p>
-            <p className="mt-1 text-sm font-medium text-ink">{booking.guestName ?? "—"}</p>
+            <p className="mt-1 text-sm font-medium text-ink">{booking.guestName ?? "-"}</p>
             {driver.email && <p className="text-xs text-stone">{driver.email}</p>}
             {booking.guestPhone && <p className="text-xs text-stone">{booking.guestPhone}</p>}
             {driver.licenceNumber && (
@@ -125,12 +125,12 @@ export default async function ReceiptPage({
           <div>
             <p className="eyebrow">PICKUP</p>
             <p className="mt-1 text-sm text-ink">{fmtNZ(booking.pickupDate)} at {fmtNZTime(booking.pickupDate)}</p>
-            <p className="text-xs text-stone">{booking.pickupLocation.name} — {booking.pickupLocation.address ?? ""}</p>
+            <p className="text-xs text-stone">{booking.pickupLocation.name} - {booking.pickupLocation.address ?? ""}</p>
           </div>
           <div>
             <p className="eyebrow">RETURN</p>
             <p className="mt-1 text-sm text-ink">{fmtNZ(booking.returnDate)} at {fmtNZTime(booking.returnDate)}</p>
-            <p className="text-xs text-stone">{booking.returnLocation.name} — {booking.returnLocation.address ?? ""}</p>
+            <p className="text-xs text-stone">{booking.returnLocation.name} - {booking.returnLocation.address ?? ""}</p>
           </div>
         </section>
 

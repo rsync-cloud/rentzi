@@ -4,7 +4,8 @@ import { findAvailableVehicles } from "@/lib/availability";
 import { computePricing, computeDays } from "@/lib/pricing";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 import { formatNZD } from "@/lib/format";
-import { getMaxBookingWindowDays } from "@/lib/settings";
+import { getMaxBookingWindowDays, getSearchTimeRange } from "@/lib/settings";
+import { SearchWidget } from "@/components/customer/search-widget";
 import { DiscountBanner } from "@/components/customer/discount-banner";
 
 export const metadata = { title: "Search" };
@@ -24,14 +25,27 @@ export default async function SearchPage({
   const required = ["pickupLocation", "pickupDate", "pickupTime", "returnDate", "returnTime"] as const;
   const missing = required.filter((k) => !sp[k]);
 
+  const [timeRange, maxWindowForWidget] = await Promise.all([
+    getSearchTimeRange(),
+    getMaxBookingWindowDays(),
+  ]);
+
   if (missing.length > 0) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-16 md:px-6">
-        <p className="eyebrow">SEARCH</p>
-        <h1 className="mt-2 text-ink">Add your dates to search</h1>
-        <p className="mt-3 text-sm text-stone">
-          <Link href="/" className="text-rust hover:underline">← Start a new search</Link>
-        </p>
+      <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+        <header className="mb-8">
+          <p className="eyebrow">SEARCH</p>
+          <h1 className="mt-2 text-ink">Search the fleet.</h1>
+          <p className="mt-3 max-w-xl text-stone">
+            Pick a location and dates. We&rsquo;ll show you what&rsquo;s available.
+          </p>
+        </header>
+        <section className="rounded-sm border border-fog bg-bone p-2 md:p-3">
+          <SearchWidget
+            timeRange={timeRange}
+            maxBookingWindowDays={maxWindowForWidget}
+          />
+        </section>
       </div>
     );
   }
@@ -127,6 +141,20 @@ export default async function SearchPage({
           <Link href="/" className="text-rust hover:underline">Change dates →</Link>
         </p>
       </header>
+
+      <section className="mb-6 rounded-sm border border-fog bg-bone p-2 md:p-3">
+        <SearchWidget
+          timeRange={timeRange}
+          maxBookingWindowDays={maxWindowForWidget}
+          initialValues={{
+            pickupLocation: sp.pickupLocation,
+            pickupDate: sp.pickupDate,
+            pickupTime: sp.pickupTime,
+            returnDate: sp.returnDate,
+            returnTime: sp.returnTime,
+          }}
+        />
+      </section>
 
       <div className="mb-6">
         <DiscountBanner context="search" />

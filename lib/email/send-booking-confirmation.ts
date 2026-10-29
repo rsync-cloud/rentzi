@@ -27,7 +27,7 @@ export async function sendBookingConfirmationEmail({ booking, vehicle, pickupLoc
         Your booking is confirmed
       </h1>
       <p style="color:#7A756C;line-height:1.6;margin:0 0 24px">
-        Thanks ${booking.guestName ?? "there"} — we've got your booking.
+        Thanks ${booking.guestName ?? "there"} - we've got your booking.
         Your reference is <strong style="font-family:ui-monospace,monospace;color:#1C1B18">${booking.reference}</strong>.
       </p>
 
@@ -35,7 +35,7 @@ export async function sendBookingConfirmationEmail({ booking, vehicle, pickupLoc
         <tr><td style="padding:12px;border-bottom:1px solid #D6D2C7;color:#7A756C;font-size:13px">Vehicle</td>
             <td style="padding:12px;border-bottom:1px solid #D6D2C7;text-align:right;font-weight:500">${vehicle.make} ${vehicle.model} (${vehicle.rego})</td></tr>
         <tr><td style="padding:12px;border-bottom:1px solid #D6D2C7;color:#7A756C;font-size:13px">Pickup</td>
-            <td style="padding:12px;border-bottom:1px solid #D6D2C7;text-align:right">${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}<br><span style="color:#7A756C;font-size:12px">${pickupLocation.name} — ${pickupLocation.address ?? ""}</span></td></tr>
+            <td style="padding:12px;border-bottom:1px solid #D6D2C7;text-align:right">${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}<br><span style="color:#7A756C;font-size:12px">${pickupLocation.name} - ${pickupLocation.address ?? ""}</span></td></tr>
         <tr><td style="padding:12px;border-bottom:1px solid #D6D2C7;color:#7A756C;font-size:13px">Return</td>
             <td style="padding:12px;border-bottom:1px solid #D6D2C7;text-align:right">${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)}<br><span style="color:#7A756C;font-size:12px">${returnLocation.name}</span></td></tr>
         <tr><td style="padding:12px;color:#7A756C;font-size:13px">Total paid</td>
@@ -73,17 +73,17 @@ export async function sendBookingConfirmationEmail({ booking, vehicle, pickupLoc
         <table style="border-collapse:collapse;font-family:sans-serif;font-size:14px">
           <tr><td style="padding:6px;color:#7A756C">Vehicle</td><td style="padding:6px">${vehicle.make} ${vehicle.model} (${vehicle.rego})</td></tr>
           <tr><td style="padding:6px;color:#7A756C">Customer</td><td style="padding:6px">${booking.guestName ?? "Guest"}</td></tr>
-          <tr><td style="padding:6px;color:#7A756C">Email</td><td style="padding:6px">${booking.guestEmail ?? "—"}</td></tr>
-          <tr><td style="padding:6px;color:#7A756C">Phone</td><td style="padding:6px">${booking.guestPhone ?? "—"}</td></tr>
-          <tr><td style="padding:6px;color:#7A756C">Pickup</td><td style="padding:6px">${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)} — ${pickupLocation.name}</td></tr>
-          <tr><td style="padding:6px;color:#7A756C">Return</td><td style="padding:6px">${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)} — ${returnLocation.name}</td></tr>
+          <tr><td style="padding:6px;color:#7A756C">Email</td><td style="padding:6px">${booking.guestEmail ?? "-"}</td></tr>
+          <tr><td style="padding:6px;color:#7A756C">Phone</td><td style="padding:6px">${booking.guestPhone ?? "-"}</td></tr>
+          <tr><td style="padding:6px;color:#7A756C">Pickup</td><td style="padding:6px">${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)} - ${pickupLocation.name}</td></tr>
+          <tr><td style="padding:6px;color:#7A756C">Return</td><td style="padding:6px">${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)} - ${returnLocation.name}</td></tr>
           <tr><td style="padding:6px;color:#7A756C">Total</td><td style="padding:6px;font-family:monospace">${formatNZD(booking.totalAmount)}</td></tr>
         </table>
       `;
       const { error } = await getResend().emails.send({
         from: FROM_EMAIL,
         to: ownerEmail,
-        subject: `[NEW BOOKING] ${booking.reference} — ${formatNZD(booking.totalAmount)}`,
+        subject: `[NEW BOOKING] ${booking.reference} - ${formatNZD(booking.totalAmount)}`,
         html: ownerHtml,
       });
       if (error) console.error("[email] Owner send failed:", error);

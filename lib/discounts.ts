@@ -113,7 +113,7 @@ export async function getActiveOffers(): Promise<ActiveOffer[]> {
     });
   }
 
-  // Length — shows the entry tier (lowest minDays) — the offer every
+  // Length - shows the entry tier (lowest minDays) - the offer every
   // customer can qualify for, not the extreme long-rental tier
   if (lengthTiers.length > 0) {
     const sorted = [...lengthTiers].sort((a, b) => a.minDays - b.minDays);

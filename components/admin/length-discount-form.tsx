@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveLengthDiscountAction } from "@/app/(admin)/admin/settings/discount-actions";
+import { saveLengthDiscountAction } from "@/app/(admin)/admin/(shell)/settings/discount-actions";
 
 type Tier = { minDays: number; type: "Fixed" | "Percent"; value: number };
 
@@ -72,7 +72,7 @@ export function LengthDiscountForm({
         <p className="eyebrow">LENGTH DISCOUNT</p>
         <p className="text-xs text-stone">
           Longer rentals get a discount. The highest qualifying tier applies.
-          Capped at 30% is typical — beware of values above 50% affecting margins.
+          Capped at 30% is typical - beware of values above 50% affecting margins.
         </p>
 
         <label className="flex items-center gap-3 text-sm text-ink">

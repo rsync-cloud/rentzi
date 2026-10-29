@@ -5,7 +5,7 @@ export function SpecTable({ vehicle }: { vehicle: Vehicle }) {
     ["Rego", vehicle.rego],
     ["Year", vehicle.year],
     ["Type", vehicle.type],
-    ["Colour", vehicle.colour ?? "—"],
+    ["Colour", vehicle.colour ?? "-"],
     ["Seats", vehicle.seats],
     ["Doors", vehicle.doors],
     ["Transmission", vehicle.transmission],

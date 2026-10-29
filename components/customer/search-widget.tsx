@@ -66,16 +66,24 @@ function maxBookingDateNz(days: number): string {
 export function SearchWidget({
   timeRange,
   maxBookingWindowDays,
+  initialValues,
 }: {
   timeRange: { min: string; max: string };
   maxBookingWindowDays: number;
+  initialValues?: {
+    pickupLocation?: string;
+    pickupDate?: string;
+    pickupTime?: string;
+    returnDate?: string;
+    returnTime?: string;
+  };
 }) {
   const router = useRouter();
-  const [pickupLocation, setPickupLocation] = useState("Auckland");
-  const [pickupDate, setPickupDate] = useState("");
-  const [pickupTime, setPickupTime] = useState("09:00");
-  const [returnDate, setReturnDate] = useState("");
-  const [returnTime, setReturnTime] = useState("09:00");
+  const [pickupLocation, setPickupLocation] = useState(initialValues?.pickupLocation ?? "Auckland");
+  const [pickupDate, setPickupDate] = useState(initialValues?.pickupDate ?? "");
+  const [pickupTime, setPickupTime] = useState(initialValues?.pickupTime ?? "09:00");
+  const [returnDate, setReturnDate] = useState(initialValues?.returnDate ?? "");
+  const [returnTime, setReturnTime] = useState(initialValues?.returnTime ?? "09:00");
   const [error, setError] = useState<string | null>(null);
   const [minPickupDate, setMinPickupDate] = useState("");
   const [nzNow, setNzNow] = useState("");

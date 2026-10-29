@@ -67,9 +67,9 @@ export async function submitQuickLead(
 
   const datesProvided = d.pickupDate && d.returnDate;
   const notesLines = [
-    "Express EOI — submitted from fleet empty state.",
+    "Express EOI - submitted from fleet empty state.",
     ctx.length > 0 ? `Filters applied: ${ctx.join(", ")}` : "No filters applied.",
-    datesProvided ? "Customer specified preferred dates." : "Dates not specified — confirm on callback.",
+    datesProvided ? "Customer specified preferred dates." : "Dates not specified - confirm on callback.",
   ];
 
   await prisma.lead.create({

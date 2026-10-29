@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveOutOfHoursFeeAction } from "@/app/(admin)/admin/settings/actions";
+import { saveOutOfHoursFeeAction } from "@/app/(admin)/admin/(shell)/settings/actions";
 
 export function OutOfHoursFeeForm({
   initialFeeCents,

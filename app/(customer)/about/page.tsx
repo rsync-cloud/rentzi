@@ -19,7 +19,7 @@ export default function AboutPage() {
           <p className="text-lg text-stone">
             FernDrive is a New Zealand-owned car rental business, based in Auckland
             and Hamilton. We run a fixed fleet you can book online, and a sourcing
-            desk for everything else — people movers, utes, EVs, long-term leases.
+            desk for everything else - people movers, utes, EVs, long-term leases.
           </p>
           <p className="mt-6 text-sm leading-relaxed text-stone">
             We started FernDrive because renting a car in New Zealand was more

@@ -15,6 +15,7 @@ model Profile {
   id        String   @id @db.Uuid
   email     String   @unique
   role      String   @default("customer") // customer | staff | manager | super_admin | read_only
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -386,6 +387,46 @@ model DiscountRule {
 // ─────────────────────────────────────────────────────────────
 // Leads + reviews
 // ─────────────────────────────────────────────────────────────
+
+model Quote {
+  id                  String   @id @default(cuid())
+  reference           String   @unique
+  accessToken         String   @unique
+
+  // Customer (guest - no account required)
+  fullName            String
+  email               String
+  phone               String
+
+  // Booking intent
+  pickupLocationName  String
+  returnLocationName  String
+  pickupDate          DateTime
+  pickupTime          String
+  returnDate          DateTime
+  returnTime          String
+  categorySlug        String
+  days                Int
+
+  // Price snapshot at issue
+  baseAmount          Int
+  discountLabel       String?
+  discountAmount      Int      @default(0)
+  gstAmount           Int
+  totalAmount         Int
+
+  // Lifecycle
+  expiresAt           DateTime
+  status              String   @default("Sent") // Sent | Converted | Expired
+  customerId          String?
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([status])
+  @@index([expiresAt])
+  @@index([email])
+}
 
 model Lead {
   id                 String   @id @default(cuid())

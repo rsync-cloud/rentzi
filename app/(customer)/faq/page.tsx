@@ -3,14 +3,14 @@ export const metadata = { title: "FAQ" };
 const faqs = [
   ["How old do I need to be?", "You must be at least 18 years old and hold a full, current driver licence from New Zealand or an accepted overseas country."],
   ["Can I pick up in Auckland and return in Hamilton?", "Yes. One-way rentals between Auckland and Hamilton carry a flat $75 fee."],
-  ["What is your cancellation policy?", "Free cancellation up to 48 hours before pickup. 24–48 hours receives a 50% refund. Under 24 hours is non-refundable."],
-  ["Do you require a bond?", "A bond is required at pickup. The amount depends on your insurance tier — zero bond if you choose Simply Better."],
+  ["What is your cancellation policy?", "Free cancellation up to 48 hours before pickup. 24-48 hours receives a 50% refund. Under 24 hours is non-refundable."],
+  ["Do you require a bond?", "A bond is required at pickup. The amount depends on your insurance tier - zero bond if you choose Simply Better."],
   ["Can I add an additional driver?", "Yes, for $10 per day. The second driver must be present at pickup with their licence."],
   ["Do you allow travel on the Cook Strait ferry?", "Yes, but please tell us when booking so we can add the necessary documentation to the rental agreement."],
   ["What happens if I return late?", "Call or email before your return time. Late returns beyond 59 minutes are charged at the daily rate. Unexcused non-returns are reported."],
   ["Do you offer airport pickup?", "We don't operate at the airport itself. Our Auckland desk at Stanley Street is 20 minutes from Auckland Airport, and our free shuttle will meet you at Britomart."],
   ["Is there a maximum rental period?", "Bookings can run for up to 365 days. Long-term hires (28+ days) receive 25% off our standard daily rate."],
-  ["Do you accept Afterpay or Zip?", "Yes, via Stripe — available at checkout on bookings over $100."],
+  ["Do you accept Afterpay or Zip?", "Yes, via Stripe - available at checkout on bookings over $100."],
 ];
 
 export default function FaqPage() {

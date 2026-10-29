@@ -9,7 +9,7 @@ export function formatNZD(cents: number): string {
   return nzd.format(cents / 100);
 }
 
-// For prominent prices — includes "NZD" for international visitors
+// For prominent prices - includes "NZD" for international visitors
 export function formatNZDWithCode(cents: number): string {
   return `${nzd.format(cents / 100)} NZD`;
 }

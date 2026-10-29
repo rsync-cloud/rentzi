@@ -41,7 +41,7 @@ export function FleetEmptyState({
       </h2>
 
       <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone">
-        Our fleet moves quickly — a vehicle may be available for your dates even
+        Our fleet moves quickly - a vehicle may be available for your dates even
         if it isn&rsquo;t listed here. Leave your number and we&rsquo;ll call you
         back within one business hour with the closest match, or an alternative
         from our sourcing partners.

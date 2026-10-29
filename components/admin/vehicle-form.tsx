@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, Textarea, Checkbox } from "@/components/ui/form";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { FieldHint } from "@/components/ui/field-hint";
-import { createVehicle, updateVehicle } from "@/app/(admin)/admin/vehicles/actions";
+import { createVehicle, updateVehicle } from "@/app/(admin)/admin/(shell)/vehicles/actions";
 
 type Props = {
   categories: VehicleCategory[];
@@ -115,8 +115,8 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       </Section>
 
       <Section title="Specifications">
-        <div><Label required>Seats (2–12)</Label><Input name="seats" type="number" min={2} max={12} required defaultValue={vehicle?.seats} /></div>
-        <div><Label required>Doors (2–6)</Label><Input name="doors" type="number" min={2} max={6} required defaultValue={vehicle?.doors} /></div>
+        <div><Label required>Seats (2-12)</Label><Input name="seats" type="number" min={2} max={12} required defaultValue={vehicle?.seats} /></div>
+        <div><Label required>Doors (2-6)</Label><Input name="doors" type="number" min={2} max={6} required defaultValue={vehicle?.doors} /></div>
         <div>
           <Label required>Transmission</Label>
           <Select name="transmission" required defaultValue={vehicle?.transmission}>
@@ -172,9 +172,9 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div><Label required>WOF expiry <FieldHint text="Warrant of Fitness expiry date. Vehicles without a current WOF cannot legally be hired. Admin dashboard will warn you 30 days before this date." /></Label><Input name="wofExpiry" type="date" required defaultValue={vehicle?.wofExpiry?.toISOString().slice(0, 10)} /></div>
         <div><Label required>Registration expiry <FieldHint text="NZ vehicle registration (rego) expiry. Usually renewed annually. Warning shown 30 days before." /></Label><Input name="regoExpiry" type="date" required defaultValue={vehicle?.regoExpiry?.toISOString().slice(0, 10)} /></div>
-        <div><Label required>Service due <FieldHint text="Date of next scheduled service. Also set a service-due odometer below — whichever comes first triggers a reminder." /></Label><Input name="serviceDueDate" type="date" required defaultValue={vehicle?.serviceDueDate?.toISOString().slice(0, 10)} /></div>
+        <div><Label required>Service due <FieldHint text="Date of next scheduled service. Also set a service-due odometer below - whichever comes first triggers a reminder." /></Label><Input name="serviceDueDate" type="date" required defaultValue={vehicle?.serviceDueDate?.toISOString().slice(0, 10)} /></div>
         <div><Label required>Service due odometer <FieldHint text="Odometer reading at which the next service is due. Leave blank if you only track by date." /></Label><Input name="serviceDueOdometer" type="number" min={0} defaultValue={vehicle?.serviceDueOdometer ?? undefined} /></div>
-        <div><Label>Inspection expiry <FieldHint text="Optional. Certificate of Fitness (COF) or independent inspection expiry — only needed for certain vehicle classes." /></Label><Input name="inspectionExpiry" type="date" defaultValue={vehicle?.inspectionExpiry?.toISOString().slice(0, 10) ?? ""} /></div>
+        <div><Label>Inspection expiry <FieldHint text="Optional. Certificate of Fitness (COF) or independent inspection expiry - only needed for certain vehicle classes." /></Label><Input name="inspectionExpiry" type="date" defaultValue={vehicle?.inspectionExpiry?.toISOString().slice(0, 10) ?? ""} /></div>
       </Section>
 
       <Section title="Insurance & extras">

@@ -25,7 +25,7 @@ export function ResumeLinkButton({ bookingId }: { bookingId: string }) {
   if (status === "sent") {
     return (
       <p className="rounded-sm border border-success/40 bg-success/5 px-3 py-2 text-xs text-success">
-        ✓ Link sent. Check your inbox — valid for 24 hours.
+        ✓ Link sent. Check your inbox - valid for 24 hours.
       </p>
     );
   }

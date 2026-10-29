@@ -22,7 +22,7 @@ export function LeaveGuard() {
     if (isTerminal) return;
 
     const handler = (e: BeforeUnloadEvent) => {
-      // Don't warn while payment is actively being submitted — Stripe is
+      // Don't warn while payment is actively being submitted - Stripe is
       // navigating the user to review/3DS, which is the intended outcome.
       if (typeof window !== "undefined" && window.__paymentInProgress) {
         return;

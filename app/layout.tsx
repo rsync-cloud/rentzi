@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://ferndrive.co.nz"),
   title: {
-    default: "FernDrive — New Zealand car rental",
+    default: "FernDrive - New Zealand car rental",
     template: "%s · FernDrive",
   },
   description:

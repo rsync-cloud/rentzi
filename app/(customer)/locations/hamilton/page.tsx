@@ -47,9 +47,9 @@ export default function HamiltonPage() {
         <div>
           <h2 className="text-xl text-ink">Opening hours</h2>
           <ul className="mt-3 space-y-1 text-sm text-stone">
-            <li>Monday to Friday: 07:00–20:00</li>
-            <li>Saturday: 08:00–17:00</li>
-            <li>Sunday: 09:00–16:00</li>
+            <li>Monday to Friday: 07:00-20:00</li>
+            <li>Saturday: 08:00-17:00</li>
+            <li>Sunday: 09:00-16:00</li>
           </ul>
         </div>
         <div>

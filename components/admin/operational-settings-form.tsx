@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveOperationalSettingsAction } from "@/app/(admin)/admin/settings/operational-actions";
+import { saveOperationalSettingsAction } from "@/app/(admin)/admin/(shell)/settings/operational-actions";
 
 type Initial = {
   bookingHoldMinutes: number;
@@ -81,7 +81,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
             <input type="time" value={searchTimeMin} onChange={(e) => setSearchTimeMin(e.target.value)}
               className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono" />
             <p className="mt-1 text-[11px] text-stone">
-              Applies to <strong>both</strong> pickup and return time pickers. Return date can be later than pickup — this only limits the time-of-day. Default: 05:00
+              Applies to <strong>both</strong> pickup and return time pickers. Return date can be later than pickup - this only limits the time-of-day. Default: 05:00
             </p>
           </div>
           <div>
@@ -115,7 +115,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           <li>· One-way fee: <span className="price-mono text-ink">${oneWayFee.toFixed(2)}</span></li>
           <li>· Min driver age: <span className="price-mono text-ink">{minDriverAge}</span></li>
           <li>· Max window: <span className="price-mono text-ink">{maxWindow} days</span></li>
-          <li>· Search time range: <span className="price-mono text-ink">{searchTimeMin}–{searchTimeMax} NZ</span></li>
+          <li>· Search time range: <span className="price-mono text-ink">{searchTimeMin}-{searchTimeMax} NZ</span></li>
         </ul>
         <div className="mt-6 flex justify-end gap-3">
           <button onClick={() => dialogRef.current?.close()} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone">Cancel</button>

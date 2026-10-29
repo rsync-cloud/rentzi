@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Set cookie on the redirect response — this is what a Route Handler can do
+  // Set cookie on the redirect response - this is what a Route Handler can do
   // and a Server Component cannot.
   const redirect = NextResponse.redirect(new URL(`/booking/${res.id}`, url.origin));
   redirect.cookies.set(

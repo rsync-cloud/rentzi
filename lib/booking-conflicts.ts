@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { getBookingBufferMinutes } from "@/lib/settings";
 
 /**
  * Returns true if any booking on `vehicleId` conflicts with `[pickupAt, returnAt)`.
- * Excludes the current booking (`excludeBookingId`) and any expired drafts.
- *
- * Uses the SAME filter as the availability engine so /search and /payment
- * agree on what "available" means.
+ * Applies the configured buffer on both sides of the requested window - a
+ * booking that returns at 9am blocks new pickups until 10am (when buffer = 60).
+ * Excludes the current booking and any expired drafts.
  */
 export async function hasBookingConflict(args: {
   vehicleId: string;
@@ -14,19 +14,21 @@ export async function hasBookingConflict(args: {
   excludeBookingId?: string;
 }): Promise<boolean> {
   const now = new Date();
+  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
+
+  const expandedPickup = new Date(args.pickupAt.getTime() - bufferMs);
+  const expandedReturn = new Date(args.returnAt.getTime() + bufferMs);
 
   const conflict = await prisma.booking.findFirst({
     where: {
       vehicleId: args.vehicleId,
       ...(args.excludeBookingId ? { id: { not: args.excludeBookingId } } : {}),
       AND: [
-        { pickupDate: { lt: args.returnAt } },
-        { returnDate: { gt: args.pickupAt } },
+        { pickupDate: { lt: expandedReturn } },
+        { returnDate: { gt: expandedPickup } },
         {
           OR: [
-            // Real bookings — always block
             { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
-            // Drafts — only block if they haven't expired
             {
               status: "Reserved",
               OR: [{ expiresAt: { gt: now } }, { expiresAt: null }],
@@ -42,7 +44,8 @@ export async function hasBookingConflict(args: {
 }
 
 /**
- * Returns the conflicting booking's reference for diagnostics, or null.
+ * Returns the conflicting booking reference, or null. Also distinguishes
+ * expired drafts (which don't block) from active conflicts.
  */
 export async function findBookingConflict(args: {
   vehicleId: string;
@@ -51,15 +54,18 @@ export async function findBookingConflict(args: {
   excludeBookingId?: string;
 }): Promise<{ reference: string; isExpiredDraft: boolean } | null> {
   const now = new Date();
+  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
 
-  // First check for a real (non-expired) conflict
+  const expandedPickup = new Date(args.pickupAt.getTime() - bufferMs);
+  const expandedReturn = new Date(args.returnAt.getTime() + bufferMs);
+
   const real = await prisma.booking.findFirst({
     where: {
       vehicleId: args.vehicleId,
       ...(args.excludeBookingId ? { id: { not: args.excludeBookingId } } : {}),
       AND: [
-        { pickupDate: { lt: args.returnAt } },
-        { returnDate: { gt: args.pickupAt } },
+        { pickupDate: { lt: expandedReturn } },
+        { returnDate: { gt: expandedPickup } },
         {
           OR: [
             { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
@@ -76,7 +82,6 @@ export async function findBookingConflict(args: {
 
   if (real) return { reference: real.reference, isExpiredDraft: false };
 
-  // If nothing real, check if there's only an expired draft (for better messaging)
   const expiredDraft = await prisma.booking.findFirst({
     where: {
       vehicleId: args.vehicleId,
@@ -84,8 +89,8 @@ export async function findBookingConflict(args: {
       status: "Reserved",
       expiresAt: { lt: now },
       AND: [
-        { pickupDate: { lt: args.returnAt } },
-        { returnDate: { gt: args.pickupAt } },
+        { pickupDate: { lt: expandedReturn } },
+        { returnDate: { gt: expandedPickup } },
       ],
     },
     select: { reference: true },

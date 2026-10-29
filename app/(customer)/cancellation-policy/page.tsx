@@ -37,9 +37,9 @@ export default function CancellationPage() {
       </div>
 
       <p className="mt-8 text-sm text-stone">
-        Refunds are processed to the original payment method within 5–10 business
+        Refunds are processed to the original payment method within 5-10 business
         days. If you cancel due to an emergency or a change in COVID-19
-        restrictions, contact us — we will work with you.
+        restrictions, contact us - we will work with you.
       </p>
     </article>
   );

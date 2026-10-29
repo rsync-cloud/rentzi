@@ -26,7 +26,7 @@ export default function ConfirmPage() {
         return;
       }
 
-      // 2. Implicit flow (hash fragment) — default Supabase invite email
+      // 2. Implicit flow (hash fragment) - default Supabase invite email
       const hash = window.location.hash.replace(/^#/, "");
       if (hash) {
         const h = new URLSearchParams(hash);

@@ -46,7 +46,7 @@ export async function createDraftBooking(input: {
 
   const now = new Date();
 
-  // Availability check AT DRAFT CREATION — catch conflicts earlier than payment
+  // Availability check AT DRAFT CREATION - catch conflicts earlier than payment
   const { hasBookingConflict } = await import("@/lib/booking-conflicts");
   if (await hasBookingConflict({
     vehicleId: vehicle.id,
@@ -177,7 +177,7 @@ export async function updateExtras(
   const access = await requireBookingAccess(bookingId);
   if (!access) return { ok: false, error: "Access expired." };
 
-  // Filter out Additional driver — it is auto-managed via hasSecondDriver,
+  // Filter out Additional driver - it is auto-managed via hasSecondDriver,
   // not a user-selectable BookingItem.
   const ad = await prisma.extra.findFirst({ where: { name: "Additional driver", active: true } });
   const filtered = ad ? selected.filter((s) => s.extraId !== ad.id) : selected;
@@ -295,31 +295,74 @@ export async function updateDriverDetails(
     d2 = parsed2.data;
   }
 
-  // Upsert the Customer and attach to booking
+  // If a signed-in user is making this booking, ALWAYS link to their
+  // customer record - the driver-form email is used for confirmation
+  // emails (guestEmail), but the booking is theirs.
   let customerId = access.customerId;
   if (!customerId) {
-    const existing = await prisma.customer.findFirst({ where: { phone: d.phone } });
-    if (existing) {
-      customerId = existing.id;
-    } else {
-      const c = await prisma.customer.create({
-        data: {
-          firstName: d.firstName,
-          lastName: d.lastName,
-          phone: d.phone,
-          dob: new Date(d.dob),
-          licenceNumber: d.licenceNumber,
-          licenceCountry: d.licenceCountry,
-          licenceClass: d.licenceClass,
-          licenceExpiry: new Date(d.licenceExpiry),
-          address1: d.address1,
-          address2: d.address2 || null,
-          city: d.city,
-          postcode: d.postcode,
-          country: d.country,
-        },
+    let authUserId: string | null = null;
+    try {
+      const { getCurrentUser } = await import("@/lib/auth/customer");
+      const currentUser = await getCurrentUser();
+      if (currentUser?.id) {
+        authUserId = currentUser.id;
+      }
+    } catch {
+      // ignore - guest path
+    }
+
+    if (authUserId) {
+      const existingLinked = await prisma.customer.findUnique({
+        where: { userId: authUserId },
       });
-      customerId = c.id;
+      if (existingLinked) {
+        customerId = existingLinked.id;
+      } else {
+        const created = await prisma.customer.create({
+          data: {
+            userId: authUserId,
+            firstName: d.firstName,
+            lastName: d.lastName,
+            phone: d.phone,
+            dob: new Date(d.dob),
+            licenceNumber: d.licenceNumber,
+            licenceCountry: d.licenceCountry,
+            licenceClass: d.licenceClass,
+            licenceExpiry: new Date(d.licenceExpiry),
+            address1: d.address1,
+            address2: d.address2 || null,
+            city: d.city,
+            postcode: d.postcode,
+            country: d.country,
+          },
+        });
+        customerId = created.id;
+      }
+    } else {
+      // Guest checkout path - unchanged
+      const existing = await prisma.customer.findFirst({ where: { phone: d.phone } });
+      if (existing) {
+        customerId = existing.id;
+      } else {
+        const c = await prisma.customer.create({
+          data: {
+            firstName: d.firstName,
+            lastName: d.lastName,
+            phone: d.phone,
+            dob: new Date(d.dob),
+            licenceNumber: d.licenceNumber,
+            licenceCountry: d.licenceCountry,
+            licenceClass: d.licenceClass,
+            licenceExpiry: new Date(d.licenceExpiry),
+            address1: d.address1,
+            address2: d.address2 || null,
+            city: d.city,
+            postcode: d.postcode,
+            country: d.country,
+          },
+        });
+        customerId = c.id;
+      }
     }
   }
 
@@ -362,7 +405,7 @@ export async function createOrRetrievePaymentIntent(
 
   const stripe = getStripe();
 
-  // Re-check availability — must use the SAME filter as the availability
+  // Re-check availability - must use the SAME filter as the availability
   // engine, otherwise expired drafts falsely block payment.
   if (access.vehicleId) {
     const { findBookingConflict } = await import("@/lib/booking-conflicts");
@@ -397,7 +440,7 @@ export async function createOrRetrievePaymentIntent(
           `Please choose different dates or a different vehicle.`,
       };
     }
-    // Expired draft — safe to proceed (the customer's own new draft is what matters)
+    // Expired draft - safe to proceed (the customer's own new draft is what matters)
   }
 
   // Reuse existing PI only if still open AND amount is unchanged
@@ -430,7 +473,7 @@ export async function createOrRetrievePaymentIntent(
         };
       }
 
-      // Cancel old PI before creating a new one — prevents duplicate charges
+      // Cancel old PI before creating a new one - prevents duplicate charges
       if (existing.status !== "canceled" && existing.status !== "succeeded") {
         await stripe.paymentIntents.cancel(existing.id);
       }
@@ -458,7 +501,7 @@ export async function createOrRetrievePaymentIntent(
     where: { id: bookingId },
     data: {
       paymentIntentId: pi.id,
-      // Refresh the hold on PI creation — customer is active, keep vehicle held
+      // Refresh the hold on PI creation - customer is active, keep vehicle held
       expiresAt: new Date(Date.now() + (await getBookingHoldMinutes()) * 60_000),
     },
   });
@@ -544,6 +587,12 @@ export async function finalizeBooking(
 
   if (access.status === "Confirmed") return { ok: true };
 
+  // Buffer-aware conflict re-check inside transaction
+  const { getBookingBufferMinutes } = await import("@/lib/settings");
+  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
+  const expandedPickup = new Date(access.pickupDate.getTime() - bufferMs);
+  const expandedReturn = new Date(access.returnDate.getTime() + bufferMs);
+
   const conflicting = await prisma.$transaction(async (tx) => {
     const now = new Date();
     const overlap = await tx.booking.findFirst({
@@ -551,8 +600,8 @@ export async function finalizeBooking(
         id: { not: bookingId },
         vehicleId: access.vehicleId,
         AND: [
-          { pickupDate: { lt: access.returnDate } },
-          { returnDate: { gt: access.pickupDate } },
+          { pickupDate: { lt: expandedReturn } },
+          { returnDate: { gt: expandedPickup } },
           {
             OR: [
               { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
@@ -596,7 +645,7 @@ export async function finalizeBooking(
     }
     return {
       ok: false,
-      error: "Sorry — that vehicle was just booked by someone else. A refund has been issued to your card.",
+      error: "Sorry - that vehicle was just booked by someone else. A refund has been issued to your card.",
     };
   }
 
@@ -614,7 +663,7 @@ export async function finalizeBooking(
           userId: s.id,
           type: "booking_confirmed",
           title: `New booking ${access.reference}`,
-          body: `${access.guestName ?? "Guest"} — $${(pi.amount / 100).toFixed(2)} NZD`,
+          body: `${access.guestName ?? "Guest"} - $${(pi.amount / 100).toFixed(2)} NZD`,
           link,
         })),
       });
@@ -763,7 +812,7 @@ export async function cancelBooking(
               bookingId,
               paymentId: paymentRow.id,
               amount: refundAmount,
-              reason: reason || `Cancelled — ${tier.label}`,
+              reason: reason || `Cancelled - ${tier.label}`,
               stripeRefundId,
             },
           }),

@@ -47,11 +47,24 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // 4b. Require auth for /account/*
+  if (url.pathname.startsWith("/account") && !user) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("next", url.pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // 4c. Logged-in users shouldn't see /login or /signup
+  if (user && (url.pathname === "/login" || url.pathname === "/signup")) {
+    return NextResponse.redirect(new URL("/account", request.url));
+  }
+
   // 5. If user has MFA enrolled, require aal2 (except on MFA pages)
   if (user && isAdminPath(url.pathname) && !isMfaExempt(url.pathname)) {
     const hasVerified = (user.factors ?? []).some((f) => f.status === "verified");
     if (hasVerified) {
-      // Assay level is stored on the session JWT — `getAuthenticatorAssuranceLevel` reads it
+      // Assay level is stored on the session JWT - `getAuthenticatorAssuranceLevel` reads it
       const { createServerClient } = await import("@supabase/ssr");
       const supabase = createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,

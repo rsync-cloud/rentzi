@@ -18,7 +18,7 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // Server Component — cookie mutation is not allowed.
+            // Server Component - cookie mutation is not allowed.
             // The middleware refreshes the session instead.
           }
         },

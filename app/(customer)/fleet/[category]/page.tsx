@@ -35,7 +35,7 @@ export default async function CategoryPage({
       <section className="mt-16 rounded-sm border border-fog bg-bush text-bone p-8 md:p-12">
         <p className="eyebrow text-bone/60">CAN&rsquo;T SEE WHAT YOU NEED?</p>
         <h2 className="mt-3 max-w-2xl text-bone">
-          People movers, utes, EVs, long-term — we source on request.
+          People movers, utes, EVs, long-term - we source on request.
         </h2>
         <p className="mt-4 max-w-xl text-bone/70">
           Leave your number and we&rsquo;ll call you back within one business hour.

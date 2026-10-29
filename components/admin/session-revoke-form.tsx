@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { signOutAllAction } from "@/app/(admin)/admin/profile/sessions/actions";
+import { signOutAllAction } from "@/app/(admin)/admin/(shell)/profile/sessions/actions";
 
 export function SessionRevokeForm() {
   const [pending, startTransition] = useTransition();

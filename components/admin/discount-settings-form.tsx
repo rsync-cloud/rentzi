@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveDiscountRuleAction } from "@/app/(admin)/admin/settings/discount-actions";
+import { saveDiscountRuleAction } from "@/app/(admin)/admin/(shell)/settings/discount-actions";
 
 type Kind = "EarlyBird" | "LastMinute";
 

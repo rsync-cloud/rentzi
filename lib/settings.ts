@@ -9,7 +9,7 @@ export async function getSetting<T>(key: string, defaultValue: T): Promise<T> {
   return row.valueJson as T;
 }
 
-// Batch — one round-trip for multiple settings
+// Batch - one round-trip for multiple settings
 export async function getSettings<K extends string>(
   keys: K[],
 ): Promise<Record<K, unknown>> {
@@ -74,9 +74,24 @@ export async function getCancellationPolicy(): Promise<{ tiers: CancellationTier
   const v = await getSetting("cancellationPolicy", {
     tiers: [
       { minHoursBefore: 48, refundPercent: 100, label: "48+ hours before pickup" },
-      { minHoursBefore: 24, refundPercent: 50, label: "24–48 hours before pickup" },
+      { minHoursBefore: 24, refundPercent: 50, label: "24-48 hours before pickup" },
       { minHoursBefore: 0, refundPercent: 0, label: "Under 24 hours before pickup" },
     ] as CancellationTier[],
   });
   return { tiers: Array.isArray(v.tiers) ? v.tiers : [] };
+}
+
+export async function getQuoteValidityDays(): Promise<number> {
+  const v = await getSetting("quoteValidityDays", { days: 7 });
+  return Math.max(1, Math.min(v.days ?? 7, 90));
+}
+
+export async function getOwnerEmail(): Promise<string | null> {
+  const v = await getSetting("business", { ownerEmail: "" });
+  return v.ownerEmail || null;
+}
+
+export async function getBookingBufferMinutes(): Promise<number> {
+  const v = await getSetting("bookingBufferMinutes", { minutes: 60 });
+  return Math.max(0, Math.min(v.minutes ?? 60, 480)); // 0-8 hours
 }

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { changeRoleAction, setStaffActiveAction, resetStaffMfaAction } from "@/app/(admin)/admin/staff/actions";
+import { changeRoleAction, setStaffActiveAction, resetStaffMfaAction } from "@/app/(admin)/admin/(shell)/staff/actions";
 
 const ROLES = ["staff", "manager", "super_admin", "read_only"] as const;
 

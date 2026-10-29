@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { exportAuditLogCsvAction } from "@/app/(admin)/admin/audit-log/actions";
+import { exportAuditLogCsvAction } from "@/app/(admin)/admin/(shell)/audit-log/actions";
 
 export function AuditLogExportButton({
   filters,

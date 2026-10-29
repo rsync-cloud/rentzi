@@ -26,7 +26,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
           status = "Confirmed";
         } else {
           // Payment succeeded in Stripe but booking could not be confirmed.
-          // Do NOT show "You're booked" — the DB says otherwise.
+          // Do NOT show "You're booked" - the DB says otherwise.
           finalizeError = result.error;
           console.error("[confirmation] finalize failed after successful payment:", {
             bookingId: id,
@@ -56,11 +56,11 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 md:px-6">
         <p className="eyebrow text-error">PAYMENT ISSUE</p>
-        <h1 className="mt-2 text-2xl text-ink">Payment received — confirmation failed</h1>
+        <h1 className="mt-2 text-2xl text-ink">Payment received - confirmation failed</h1>
         <p className="mt-3 text-sm leading-relaxed text-stone">
           Your card was charged, but we could not confirm the booking. This is
           usually caused by a price change during the checkout flow. Please
-          contact us so we can resolve it — a refund will be issued if the
+          contact us so we can resolve it - a refund will be issued if the
           booking cannot be completed.
         </p>
         <dl className="mt-6 grid gap-2 rounded-sm border border-fog bg-white p-4 text-sm">

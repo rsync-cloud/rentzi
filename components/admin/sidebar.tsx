@@ -1,10 +1,16 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FernMark } from "@/components/brand/fern-mark";
 
-const items = [
-  { href: "/admin", label: "Dashboard" },
+type Item = { href: string; label: string; exact?: boolean };
+
+const items: Item[] = [
+  { href: "/admin", label: "Dashboard", exact: true },
   { href: "/admin/calendar", label: "Calendar" },
-  { href: "/admin/bookings", label: "Bookings" },
+  { href: "/admin/bookings", label: "Bookings", exact: true },
+  { href: "/admin/bookings/unallocated", label: "Unallocated" },
   { href: "/admin/pickups", label: "Pickups" },
   { href: "/admin/vehicles", label: "Vehicles" },
   { href: "/admin/customers", label: "Customers" },
@@ -17,6 +23,13 @@ const items = [
 ];
 
 export function Sidebar() {
+  const pathname = usePathname();
+
+  function isActive(item: Item): boolean {
+    if (item.exact) return pathname === item.href;
+    return pathname === item.href || pathname.startsWith(item.href + "/");
+  }
+
   return (
     <aside className="hidden w-60 shrink-0 border-r border-fog bg-white md:block">
       <div className="flex h-16 items-center gap-2 border-b border-fog px-4">
@@ -28,16 +41,23 @@ export function Sidebar() {
       </div>
       <nav className="p-3" aria-label="Admin">
         <ul className="space-y-1">
-          {items.map((item) => (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                className="block rounded-sm px-3 py-2 text-sm font-medium text-stone transition-colors hover:bg-bone hover:text-ink"
-              >
-                {item.label}
-              </Link>
-            </li>
-          ))}
+          {items.map((item) => {
+            const active = isActive(item);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className={`block rounded-sm px-3 py-2 text-sm font-medium transition-colors ${
+                    active
+                      ? "bg-bone text-ink"
+                      : "text-stone hover:bg-bone hover:text-ink"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </nav>
     </aside>

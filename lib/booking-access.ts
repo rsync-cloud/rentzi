@@ -48,3 +48,28 @@ export async function requireBookingAccess(bookingId: string) {
   if (booking.accessTokenExpiresAt && booking.accessTokenExpiresAt < new Date()) return null;
   return booking;
 }
+
+import { getCurrentUser } from "@/lib/auth/customer";
+
+/**
+ * Allows access if either:
+ *  - the browser has a valid booking cookie (guest flow), OR
+ *  - the signed-in user's Customer row matches the booking's customerId
+ */
+export async function canAccessBooking(bookingId: string) {
+  const cookieAccess = await requireBookingAccess(bookingId);
+  if (cookieAccess) return cookieAccess;
+
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const customer = await prisma.customer.findUnique({
+    where: { userId: user.id },
+    select: { id: true },
+  });
+  if (!customer) return null;
+
+  return prisma.booking.findFirst({
+    where: { id: bookingId, customerId: customer.id },
+  });
+}

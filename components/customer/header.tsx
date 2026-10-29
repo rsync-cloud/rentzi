@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { FernMark } from "@/components/brand/fern-mark";
+import { getCurrentUser } from "@/lib/auth/customer";
 
 const nav = [
   { href: "/fleet", label: "Fleet" },
+  { href: "/quote", label: "Get a quote" },
   { href: "/locations", label: "Locations" },
   { href: "/insurance", label: "Insurance" },
   { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ];
 
-export function Header() {
+export async function Header() {
+  const user = await getCurrentUser();
+
   return (
     <header className="sticky top-0 z-40 border-b border-fog bg-bone/95 backdrop-blur-none">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 md:px-6">
@@ -39,6 +43,21 @@ export function Header() {
           >
             09 000 0000
           </a>
+          {user ? (
+            <Link
+              href="/account"
+              className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink transition-colors duration-200 hover:bg-ink hover:text-bone"
+            >
+              My account
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="hidden text-sm font-medium text-stone hover:text-ink sm:block"
+            >
+              Sign in
+            </Link>
+          )}
           <Link
             href="/search"
             className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-rust-dark"

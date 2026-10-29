@@ -5,7 +5,7 @@ import { getStripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmation";
 
-// Force Node runtime — Stripe Node SDK requires it
+// Force Node runtime - Stripe Node SDK requires it
 export const runtime = "nodejs";
 
 /**
@@ -13,9 +13,9 @@ export const runtime = "nodejs";
  *
  * Security guarantees:
  *  1. Signature is verified against STRIPE_WEBHOOK_SECRET (tamper-proof).
- *  2. Every event ID is recorded in StripeEvent — replays are no-ops.
+ *  2. Every event ID is recorded in StripeEvent - replays are no-ops.
  *  3. Booking state changes go through a single transaction.
- *  4. Email is sent AFTER the DB commit — a Resend failure never fails
+ *  4. Email is sent AFTER the DB commit - a Resend failure never fails
  *     the webhook (Stripe retries are not desired for email errors).
  *
  * Handles:
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing signature or secret" }, { status: 400 });
   }
 
-  // Raw body required for signature verification — do NOT parse as JSON first
+  // Raw body required for signature verification - do NOT parse as JSON first
   const body = await request.text();
 
   let event: Stripe.Event;
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
-  // Idempotency — skip if we've seen this event before
+  // Idempotency - skip if we've seen this event before
   const existing = await prisma.stripeEvent.findUnique({
     where: { stripeId: event.id },
   });
@@ -98,7 +98,7 @@ async function handleEvent(event: Stripe.Event) {
       await handleChargeRefunded(event.data.object as Stripe.Charge);
       break;
     default:
-      // Ignore other event types — we only care about payments
+      // Ignore other event types - we only care about payments
       break;
   }
 }
@@ -116,13 +116,13 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     return;
   }
   if (booking.status === "Confirmed") {
-    // Already handled — safe no-op
+    // Already handled - safe no-op
     return;
   }
 
   const now = new Date();
 
-  // Confirm atomically. Consent timestamps set here as fallback —
+  // Confirm atomically. Consent timestamps set here as fallback -
   // browser's /confirmation poll also sets them, whichever wins is fine.
   await prisma.$transaction([
     prisma.payment.create({
@@ -148,7 +148,7 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     }),
   ]);
 
-  // In-app notifications for admin staff — idempotent via existing check
+  // In-app notifications for admin staff - idempotent via existing check
   const staff = await prisma.profile.findMany({
     where: { role: { in: ["super_admin", "manager", "staff"] } },
     select: { id: true },
@@ -162,7 +162,7 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
           userId: s.id,
           type: "booking_confirmed",
           title: `New booking ${booking.reference}`,
-          body: `${booking.guestName ?? "Guest"} — $${(pi.amount / 100).toFixed(2)} NZD`,
+          body: `${booking.guestName ?? "Guest"} - $${(pi.amount / 100).toFixed(2)} NZD`,
           link,
         })),
       });
@@ -198,7 +198,7 @@ async function handlePaymentFailed(pi: Stripe.PaymentIntent) {
     bookingId: pi.metadata?.bookingId,
     reason: pi.last_payment_error?.message,
   });
-  // Booking stays Reserved — user can retry from payment page
+  // Booking stays Reserved - user can retry from payment page
 }
 
 async function handlePaymentCanceled(pi: Stripe.PaymentIntent) {
