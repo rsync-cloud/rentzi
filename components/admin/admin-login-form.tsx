@@ -1,58 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-
-const ADMIN_ROLES = ["super_admin", "manager", "staff", "read_only"];
+import { adminLogin } from "@/app/(admin)/admin/login/actions";
 
 export function AdminLoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, startTransition] = useTransition();
 
-  async function onSubmit(e: React.FormEvent) {
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setPending(true);
     setError(null);
-    const supabase = createClient();
-
-    // Sign in first
-    const { error: signInError, data } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (signInError) {
-      setError(signInError.message);
-      setPending(false);
-      return;
-    }
-
-    // Check role - must be admin
-    try {
-      const res = await fetch("/api/auth/role", { cache: "no-store" });
-      const body = (await res.json()) as { role?: string | null };
-
-      if (!body.role || !ADMIN_ROLES.includes(body.role)) {
-        // Not an admin - sign back out and give a clear message
-        await supabase.auth.signOut();
-        setError(
-          "This account is a customer account, not a staff account. Please use /login.",
-        );
-        setPending(false);
+    startTransition(async () => {
+      const res = await adminLogin(email, password);
+      if (!res.ok) {
+        setError(res.error);
         return;
       }
-
       router.push("/admin");
       router.refresh();
-    } catch {
-      await supabase.auth.signOut();
-      setError("Could not verify account role. Please try again.");
-      setPending(false);
-    }
+    });
   }
 
   return (
@@ -68,7 +38,8 @@ export function AdminLoginForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="email"
-          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+          disabled={pending}
+          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
         />
       </div>
 
@@ -83,7 +54,8 @@ export function AdminLoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
-          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+          disabled={pending}
+          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
         />
       </div>
 
@@ -98,7 +70,7 @@ export function AdminLoginForm() {
         disabled={pending}
         className="mt-6 w-full rounded-sm bg-rust px-4 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
       >
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? "Signing in..." : "Sign in"}
       </button>
     </form>
   );

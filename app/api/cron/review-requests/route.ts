@@ -6,7 +6,8 @@ import { sendReviewRequestEmail } from "@/lib/email/send-review-request";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"\;
+// ASCII-only strings below (no smart quotes, no unicode).
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 const HOURS_AFTER_RETURN = 24;
 
 export async function GET(request: Request) {
