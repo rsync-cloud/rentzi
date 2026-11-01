@@ -13,6 +13,7 @@ type Initial = {
   searchTimeMin: string;
   searchTimeMax: string;
   bookingBufferMinutes: number;
+  gracePeriodMinutes: number;
 };
 
 export function OperationalSettingsForm({ initial }: { initial: Initial }) {
@@ -26,6 +27,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
   const [searchTimeMin, setSearchTimeMin] = useState(initial.searchTimeMin);
   const [searchTimeMax, setSearchTimeMax] = useState(initial.searchTimeMax);
   const [bookingBufferMinutes, setBookingBufferMinutes] = useState(initial.bookingBufferMinutes ?? 60);
+  const [gracePeriodMinutes, setGracePeriodMinutes] = useState(initial.gracePeriodMinutes ?? 59);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -39,7 +41,8 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
     maxWindow !== snapshot.maxBookingWindowDays ||
     searchTimeMin !== snapshot.searchTimeMin ||
     searchTimeMax !== snapshot.searchTimeMax ||
-    bookingBufferMinutes !== (snapshot.bookingBufferMinutes ?? 60);
+    bookingBufferMinutes !== (snapshot.bookingBufferMinutes ?? 60) ||
+    gracePeriodMinutes !== (snapshot.gracePeriodMinutes ?? 59);
 
   function openConfirm(e: React.FormEvent) {
     e.preventDefault();
@@ -61,8 +64,12 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
         searchTimeMin,
         searchTimeMax,
         bookingBufferMinutes,
+        gracePeriodMinutes,
       });
-      if (!res.ok) { setError(res.error); return; }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       setSuccess(true);
       router.refresh();
     });
@@ -94,13 +101,28 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           </p>
         </div>
 
+        <div>
+          <label className="mb-1 block text-xs font-medium text-stone">Return grace period (minutes)</label>
+          <input
+            type="number"
+            min={0}
+            max={240}
+            value={gracePeriodMinutes}
+            onChange={(e) => setGracePeriodMinutes(Math.max(0, parseInt(e.target.value, 10) || 0))}
+            className="w-32 rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+          />
+          <p className="mt-1 text-[11px] text-stone">
+            How long past the return time before an extra day is charged. A 1-day rental returned 30 min late is still 1 day if grace is 59. Default: 59 min. Set 0 to charge from minute 1.
+          </p>
+        </div>
+
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-stone">Earliest allowed time</label>
             <input type="time" value={searchTimeMin} onChange={(e) => setSearchTimeMin(e.target.value)}
               className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono" />
             <p className="mt-1 text-[11px] text-stone">
-              Applies to <strong>both</strong> pickup and return time pickers. Return date can be later than pickup - this only limits the time-of-day. Default: 05:00
+              Applies to both pickup and return time pickers. Default: 05:00
             </p>
           </div>
           <div>
@@ -108,7 +130,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
             <input type="time" value={searchTimeMax} onChange={(e) => setSearchTimeMax(e.target.value)}
               className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono" />
             <p className="mt-1 text-[11px] text-stone">
-              Must be later than the earliest time. Business hours (a separate setting) determine when the OOH fee applies. Default: 23:00
+              Must be later than the earliest time. Default: 23:00
             </p>
           </div>
         </div>
@@ -129,12 +151,14 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
       <dialog ref={dialogRef} className="m-auto w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50">
         <h2 className="text-lg text-ink">Confirm operational change</h2>
         <ul className="mt-2 space-y-1 text-xs text-stone">
-          <li>· Hold time: <span className="price-mono text-ink">{holdMinutes} min</span></li>
-          <li>· Resume link: <span className="price-mono text-ink">{resumeHours} hrs</span></li>
-          <li>· One-way fee: <span className="price-mono text-ink">${oneWayFee.toFixed(2)}</span></li>
-          <li>· Min driver age: <span className="price-mono text-ink">{minDriverAge}</span></li>
-          <li>· Max window: <span className="price-mono text-ink">{maxWindow} days</span></li>
-          <li>· Search time range: <span className="price-mono text-ink">{searchTimeMin}-{searchTimeMax} NZ</span></li>
+          <li>- Hold time: <span className="price-mono text-ink">{holdMinutes} min</span></li>
+          <li>- Resume link: <span className="price-mono text-ink">{resumeHours} hrs</span></li>
+          <li>- One-way fee: <span className="price-mono text-ink">${oneWayFee.toFixed(2)}</span></li>
+          <li>- Min driver age: <span className="price-mono text-ink">{minDriverAge}</span></li>
+          <li>- Max window: <span className="price-mono text-ink">{maxWindow} days</span></li>
+          <li>- Booking buffer: <span className="price-mono text-ink">{bookingBufferMinutes} min</span></li>
+          <li>- Return grace: <span className="price-mono text-ink">{gracePeriodMinutes} min</span></li>
+          <li>- Search time range: <span className="price-mono text-ink">{searchTimeMin}-{searchTimeMax} NZ</span></li>
         </ul>
         <div className="mt-6 flex justify-end gap-3">
           <button onClick={() => dialogRef.current?.close()} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone">Cancel</button>

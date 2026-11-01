@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { getBusinessInfoCached } from "@/lib/settings";
 import { QuickLeadForm } from "./quick-lead-form";
 
-export function FleetEmptyState({
+export async function FleetEmptyState({
   categoryName,
   categorySlug,
   locationName,
@@ -14,6 +16,15 @@ export function FleetEmptyState({
   transmission?: string;
   seats?: string;
 }) {
+  const [business, locations] = await Promise.all([
+    getBusinessInfoCached(),
+    prisma.location.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, phone: true },
+    }),
+  ]);
+
   return (
     <div className="rounded-sm border border-fog bg-white p-6 md:p-10">
       <p className="eyebrow">NOTHING MATCHED</p>
@@ -42,7 +53,7 @@ export function FleetEmptyState({
 
       <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone">
         Our fleet moves quickly - a vehicle may be available for your dates even
-        if it isn&rsquo;t listed here. Leave your number and we&rsquo;ll call you
+        if it isn&apos;t listed here. Leave your number and we&apos;ll call you
         back within one business hour with the closest match, or an alternative
         from our sourcing partners.
       </p>
@@ -61,27 +72,33 @@ export function FleetEmptyState({
         <aside className="md:border-l md:border-fog md:pl-8">
           <p className="eyebrow">OR GET IN TOUCH DIRECTLY</p>
           <ul className="mt-3 space-y-3 text-sm">
-            <li>
-              <span className="text-stone">Call Auckland: </span>
-              <a href="tel:095550100" className="font-medium text-ink hover:text-rust">
-                09 555 0100
-              </a>
-            </li>
-            <li>
-              <span className="text-stone">Call Hamilton: </span>
-              <a href="tel:075550200" className="font-medium text-ink hover:text-rust">
-                07 555 0200
-              </a>
-            </li>
-            <li>
-              <span className="text-stone">Email: </span>
-              <a href="mailto:hello@ferndrive.co.nz" className="font-medium text-ink hover:text-rust">
-                hello@ferndrive.co.nz
-              </a>
-            </li>
+            {locations
+              .filter((loc) => loc.phone)
+              .map((loc) => (
+                <li key={loc.id}>
+                  <span className="text-stone">Call {loc.name}: </span>
+                  <a
+                    href={`tel:${loc.phone!.replace(/\s/g, "")}`}
+                    className="font-medium text-ink hover:text-rust"
+                  >
+                    {loc.phone}
+                  </a>
+                </li>
+              ))}
+            {business.email && (
+              <li>
+                <span className="text-stone">Email: </span>
+                <a
+                  href={`mailto:${business.email}`}
+                  className="font-medium text-ink hover:text-rust"
+                >
+                  {business.email}
+                </a>
+              </li>
+            )}
             <li className="pt-2">
               <Link href="/fleet" className="text-sm font-medium text-rust hover:underline">
-                Browse all vehicles →
+                Browse all vehicles
               </Link>
             </li>
           </ul>

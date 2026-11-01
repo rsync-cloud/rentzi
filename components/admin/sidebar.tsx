@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FernMark } from "@/components/brand/fern-mark";
+import { InquiriesBadge } from "@/components/admin/inquiries-badge";
+import { BookingsBadge } from "@/components/admin/bookings-badge";
 
 type Role = "super_admin" | "manager" | "staff" | "read_only";
 
@@ -23,6 +25,9 @@ const items: Item[] = [
   { href: "/admin/maintenance", label: "Maintenance" },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/inquiries", label: "Inquiries" },
+  { href: "/admin/quotes", label: "Quotes", roles: ["super_admin", "manager", "staff"] },
+  { href: "/admin/reviews", label: "Reviews" },
+  { href: "/admin/discounts", label: "Discounts", roles: ["super_admin", "manager"] },
   { href: "/admin/reports", label: "Reports", roles: ["super_admin", "manager"] },
   { href: "/admin/staff", label: "Staff", roles: ["super_admin"] },
   { href: "/admin/audit-log", label: "Audit log", roles: ["super_admin", "manager", "read_only"] },
@@ -56,13 +61,19 @@ export function Sidebar({ role }: { role: Role }) {
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className={`block rounded-sm px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`flex items-center justify-between rounded-sm px-3 py-2 text-sm font-medium transition-colors ${
                     active
                       ? "bg-bone text-ink"
                       : "text-stone hover:bg-bone hover:text-ink"
                   }`}
                 >
-                  {item.label}
+                  {item.href === "/admin/inquiries" ? (
+                    <InquiriesBadge label={item.label} />
+                  ) : item.href === "/admin/bookings" ? (
+                    <BookingsBadge label={item.label} />
+                  ) : (
+                    <span>{item.label}</span>
+                  )}
                 </Link>
               </li>
             );

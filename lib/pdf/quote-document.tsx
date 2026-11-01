@@ -64,6 +64,19 @@ function money(cents: number): string {
   }).format(cents / 100) + " NZD";
 }
 
+// Derive the effective GST rate from a quote snapshot.
+// gst = total * r / (1 + r)  =>  r = gst / (total - gst).
+// Falls back to null if the numbers are zero or inconsistent.
+function deriveGstRate(gstAmount: number, totalAmount: number): number | null {
+  if (gstAmount <= 0 || totalAmount <= gstAmount) return null;
+  return gstAmount / (totalAmount - gstAmount);
+}
+
+function formatRate(rate: number): string {
+  const pct = Math.round(rate * 10000) / 100;
+  return `${pct}%`;
+}
+
 export function QuoteDocument({ data }: { data: QuoteData }) {
   return (
     <Document>
@@ -110,17 +123,23 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
         <View style={styles.card}>
           <Text style={styles.eyebrow}>ESTIMATED PRICE</Text>
           <View style={styles.row}>
-            <Text style={styles.muted}>Base rate × {data.days} day{data.days === 1 ? "" : "s"}</Text>
+            <Text style={styles.muted}>Base rate x {data.days} day{data.days === 1 ? "" : "s"}</Text>
             <Text style={styles.mono}>{money(data.baseAmount)}</Text>
           </View>
           {data.discountAmount > 0 && data.discountLabel && (
             <View style={styles.row}>
               <Text style={styles.discount}>{data.discountLabel}</Text>
-              <Text style={{ ...styles.mono, ...styles.discount }}>−{money(data.discountAmount)}</Text>
+              <Text style={{ ...styles.mono, ...styles.discount }}>-{money(data.discountAmount)}</Text>
             </View>
           )}
           <View style={styles.row}>
-            <Text style={styles.muted}>GST included (15%)</Text>
+            <Text style={styles.muted}>
+              GST included
+              {(() => {
+                const r = deriveGstRate(data.gstAmount, data.totalAmount);
+                return r !== null ? ` (${formatRate(r)})` : "";
+              })()}
+            </Text>
             <Text style={{ ...styles.mono, color: COLORS.stone }}>{money(data.gstAmount)}</Text>
           </View>
           <View style={{ ...styles.row, ...styles.separator }}>
@@ -140,7 +159,7 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
             Quote valid until {data.expiresAtLabel}.
           </Text>
           <Text style={{ marginTop: 6 }}>
-            {data.business.name}{data.business.gstNumber ? ` · GST No. ${data.business.gstNumber}` : ""} · {data.business.email} · {data.business.phone}
+            {data.business.name}{data.business.gstNumber ? ` - GST No. ${data.business.gstNumber}` : ""} - {data.business.email} - {data.business.phone}
           </Text>
         </View>
       </Page>

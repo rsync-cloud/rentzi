@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { VehicleGallery } from "@/components/customer/vehicle-gallery";
 import { SpecTable } from "@/components/customer/spec-table";
 import { VehicleCard } from "@/components/customer/vehicle-card";
-import { getVehicleBySlug, getSimilarVehicles, getInsuranceTiers, getExtras } from "@/lib/data";
+import { getVehicleBySlug, getSimilarVehicles, getInsuranceTiers, getExtras, getVehicleApprovedReviews } from "@/lib/data";
 import { formatNZD } from "@/lib/format";
 
 export async function generateMetadata({
@@ -26,10 +26,11 @@ export default async function VehiclePage({
   const v = await getVehicleBySlug(category, slug);
   if (!v) notFound();
 
-  const [similar, tiers, extras] = await Promise.all([
+  const [similar, tiers, extras, reviews] = await Promise.all([
     getSimilarVehicles(v.categoryId, v.id, 3),
     getInsuranceTiers(),
     getExtras(),
+    getVehicleApprovedReviews(v.id, 5),
   ]);
 
   return (
@@ -128,6 +129,25 @@ export default async function VehiclePage({
           </div>
         </aside>
       </div>
+
+      {reviews.length > 0 && (
+        <section className="mt-16">
+          <p className="eyebrow">REVIEWS</p>
+          <h2 className="mt-2 text-2xl text-ink">What people said.</h2>
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {reviews.map((r) => (
+              <blockquote key={r.id} className="rounded-sm border border-fog bg-white p-4">
+                <p className="text-xs text-rust">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</p>
+                {r.title && <p className="mt-2 text-sm font-medium text-ink">{r.title}</p>}
+                {r.body && <p className="mt-2 text-sm text-stone">{r.body}</p>}
+                <footer className="mt-3 text-xs text-stone">
+                  — {r.customer.firstName} {r.customer.lastName?.[0] ?? ""}.
+                </footer>
+              </blockquote>
+            ))}
+          </div>
+        </section>
+      )}
 
       {similar.length > 0 && (
         <section className="mt-20">

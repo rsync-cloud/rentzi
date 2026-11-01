@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { InquiryForm } from "@/components/customer/inquiry-form";
-import { nzDateTimeToUtc } from "@/lib/nz-time";
-import { formatDate } from "@/lib/format";
+import { prisma } from "@/lib/prisma";
+import { getBusinessInfoCached } from "@/lib/settings";
 
 export const metadata = { title: "Make an inquiry" };
 
@@ -12,13 +12,20 @@ export default async function InquirePage({
 }) {
   const sp = await searchParams;
 
-  // Defaults from query if present
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const defaultPickup = tomorrow.toISOString().slice(0, 10);
   const dayAfter = new Date();
   dayAfter.setDate(dayAfter.getDate() + 4);
   const defaultReturn = dayAfter.toISOString().slice(0, 10);
+
+  const [business, locations] = await Promise.all([
+    getBusinessInfoCached(),
+    prisma.location.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
@@ -35,17 +42,37 @@ export default async function InquirePage({
           </p>
 
           <div className="mt-8 space-y-4 text-sm">
-            <div>
-              <p className="eyebrow text-stone">CALL US</p>
-              <p className="mt-1 text-ink">Auckland - <a href="tel:095550100" className="text-rust hover:underline">09 555 0100</a></p>
-              <p className="text-ink">Hamilton - <a href="tel:075550200" className="text-rust hover:underline">07 555 0200</a></p>
-            </div>
-            <div>
-              <p className="eyebrow text-stone">EMAIL</p>
-              <p className="mt-1 text-ink">
-                <a href="mailto:hello@ferndrive.co.nz" className="text-rust hover:underline">hello@ferndrive.co.nz</a>
-              </p>
-            </div>
+            {locations.length > 0 && (
+              <div>
+                <p className="eyebrow text-stone">CALL US</p>
+                {locations.map((loc) =>
+                  loc.phone ? (
+                    <p key={loc.id} className="mt-1 text-ink">
+                      {loc.name} -{" "}
+                      <a
+                        href={`tel:${loc.phone.replace(/\s/g, "")}`}
+                        className="text-rust hover:underline"
+                      >
+                        {loc.phone}
+                      </a>
+                    </p>
+                  ) : null,
+                )}
+              </div>
+            )}
+            {business.email && (
+              <div>
+                <p className="eyebrow text-stone">EMAIL</p>
+                <p className="mt-1 text-ink">
+                  <a
+                    href={`mailto:${business.email}`}
+                    className="text-rust hover:underline"
+                  >
+                    {business.email}
+                  </a>
+                </p>
+              </div>
+            )}
           </div>
 
           <p className="mt-8 text-xs text-stone">

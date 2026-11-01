@@ -27,9 +27,6 @@ function tomorrowLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// Single field primitive: label on top, input below. Optional hint sits
-// INLINE in the label text so the input stays vertically aligned with its
-// neighbours in the same grid row.
 function FormField({
   label,
   name,
@@ -70,16 +67,20 @@ function FormField({
 
 export function DriverForm({
   bookingId,
+  smsAvailable,
   initial,
 }: {
   bookingId: string;
+  smsAvailable: boolean;
   initial: {
     driver: Record<string, string>;
     driver2: Record<string, string> | null;
+    smsOptIn?: boolean;
   };
 }) {
   const router = useRouter();
   const [showSecond, setShowSecond] = useState(!!initial.driver2);
+  const [smsOptIn, setSmsOptIn] = useState(initial.smsOptIn ?? false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const d = initial.driver;
@@ -106,7 +107,7 @@ export function DriverForm({
     }
     setError(null);
     startTransition(async () => {
-      const res = await updateDriverDetails(bookingId, driver, driver2);
+      const res = await updateDriverDetails(bookingId, driver, driver2, smsAvailable ? smsOptIn : false);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -121,7 +122,7 @@ export function DriverForm({
     const res = await setSecondDriver(bookingId, enabled);
     if (!res.ok) {
       setError(res.error);
-      setShowSecond(!enabled); // revert on failure
+      setShowSecond(!enabled);
       return;
     }
     router.refresh();
@@ -222,6 +223,23 @@ export function DriverForm({
           <FormField label="Country" name="d1_country" defaultVal={d.country ?? "NZ"} maxLength={50} />
         </div>
       </fieldset>
+
+      {smsAvailable && (
+        <label className="flex items-start gap-3 rounded-sm border border-fog bg-white p-4 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={smsOptIn}
+            onChange={(e) => setSmsOptIn(e.target.checked)}
+            className="mt-0.5 h-4 w-4"
+          />
+          <span>
+            <span className="font-medium">Send me SMS reminders for this booking</span>
+            <span className="mt-1 block text-xs text-stone">
+              Up to 2 messages to the phone above: one before pickup, one before return. NZ mobile numbers only.
+            </span>
+          </span>
+        </label>
+      )}
 
       <label className="flex items-center gap-2 text-sm text-ink">
         <input

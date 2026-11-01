@@ -4,26 +4,10 @@ import { headers } from "next/headers";
 import { getStripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmation";
+import { ensurePromoRedemption } from "@/lib/promo-redemption";
 
-// Force Node runtime - Stripe Node SDK requires it
 export const runtime = "nodejs";
 
-/**
- * Stripe webhook handler.
- *
- * Security guarantees:
- *  1. Signature is verified against STRIPE_WEBHOOK_SECRET (tamper-proof).
- *  2. Every event ID is recorded in StripeEvent - replays are no-ops.
- *  3. Booking state changes go through a single transaction.
- *  4. Email is sent AFTER the DB commit - a Resend failure never fails
- *     the webhook (Stripe retries are not desired for email errors).
- *
- * Handles:
- *  - payment_intent.succeeded:      confirm booking, create Payment row, email
- *  - payment_intent.payment_failed: log; booking stays Reserved (user retries)
- *  - payment_intent.canceled:       log; booking stays Reserved
- *  - charge.refunded:               create Refund row if not already present
- */
 export async function POST(request: Request) {
   const signature = (await headers()).get("stripe-signature");
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -36,7 +20,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing signature or secret" }, { status: 400 });
   }
 
-  // Raw body required for signature verification - do NOT parse as JSON first
   const body = await request.text();
 
   let event: Stripe.Event;
@@ -52,7 +35,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
-  // Idempotency - skip if we've seen this event before
   const existing = await prisma.stripeEvent.findUnique({
     where: { stripeId: event.id },
   });
@@ -75,8 +57,6 @@ export async function POST(request: Request) {
       type: event.type,
       error: err instanceof Error ? err.message : String(err),
     });
-    // Return 500 so Stripe retries. The event is NOT recorded, so a
-    // retry will re-attempt. Ensure handlers are idempotent.
     return NextResponse.json({ error: "Handler failed" }, { status: 500 });
   }
 
@@ -98,7 +78,6 @@ async function handleEvent(event: Stripe.Event) {
       await handleChargeRefunded(event.data.object as Stripe.Charge);
       break;
     default:
-      // Ignore other event types - we only care about payments
       break;
   }
 }
@@ -115,15 +94,16 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     console.warn("[stripe-webhook] Booking not found for PI:", pi.id, bookingId);
     return;
   }
+
   if (booking.status === "Confirmed") {
-    // Already handled - safe no-op
+    // Booking was already confirmed (usually finalizeBooking won the race).
+    // Still ensure the promo redemption exists - idempotent.
+    await ensurePromoRedemption(booking);
     return;
   }
 
   const now = new Date();
 
-  // Confirm atomically. Consent timestamps set here as fallback -
-  // browser's /confirmation poll also sets them, whichever wins is fine.
   await prisma.$transaction([
     prisma.payment.create({
       data: {
@@ -148,15 +128,18 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     }),
   ]);
 
-  // In-app notifications for admin staff - idempotent via existing check
+  // Record promo usage. Idempotent. Uses pre-transaction snapshot which is
+  // fine because promoCode/appliedDiscount* don't change during payment.
+  await ensurePromoRedemption(booking);
+
   const staff = await prisma.profile.findMany({
     where: { role: { in: ["super_admin", "manager", "staff"] } },
     select: { id: true },
   });
   if (staff.length > 0) {
     const link = `/admin/bookings/${bookingId}`;
-    const existing = await prisma.notification.count({ where: { link } });
-    if (existing === 0) {
+    const existingNotifications = await prisma.notification.count({ where: { link } });
+    if (existingNotifications === 0) {
       await prisma.notification.createMany({
         data: staff.map((s) => ({
           userId: s.id,
@@ -169,7 +152,6 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     }
   }
 
-  // Confirmation email
   try {
     const full = await prisma.booking.findUnique({
       where: { id: bookingId },
@@ -198,7 +180,6 @@ async function handlePaymentFailed(pi: Stripe.PaymentIntent) {
     bookingId: pi.metadata?.bookingId,
     reason: pi.last_payment_error?.message,
   });
-  // Booking stays Reserved - user can retry from payment page
 }
 
 async function handlePaymentCanceled(pi: Stripe.PaymentIntent) {
@@ -206,13 +187,13 @@ async function handlePaymentCanceled(pi: Stripe.PaymentIntent) {
     id: pi.id,
     bookingId: pi.metadata?.bookingId,
   });
-  // Booking stays Reserved
 }
 
 async function handleChargeRefunded(charge: Stripe.Charge) {
-  const piId = typeof charge.payment_intent === "string"
-    ? charge.payment_intent
-    : charge.payment_intent?.id;
+  const piId =
+    typeof charge.payment_intent === "string"
+      ? charge.payment_intent
+      : charge.payment_intent?.id;
   if (!piId) return;
 
   const payment = await prisma.payment.findFirst({ where: { stripeIntentId: piId } });

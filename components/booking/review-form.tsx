@@ -12,16 +12,48 @@ declare global {
   }
 }
 
+type CancellationTier = {
+  minHoursBefore: number;
+  refundPercent: number;
+  label: string;
+};
+
+// Build a compact customer-facing summary from the saved tiers.
+// Example: [48/100, 24/50, 0/0] -> "100% back ≥48h, 50% back 24-48h"
+// Skips 0% tiers (the "under X hours" case is implied by the previous range).
+function formatCancellationSummary(tiers: CancellationTier[]): string {
+  const sorted = [...tiers].sort((a, b) => b.minHoursBefore - a.minHoursBefore);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const t = sorted[i];
+    if (t.refundPercent === 0) continue;
+    if (i === 0) {
+      parts.push(`${t.refundPercent}% back ≥${t.minHoursBefore}h`);
+    } else {
+      const prevMax = sorted[i - 1].minHoursBefore;
+      if (t.minHoursBefore === 0) {
+        parts.push(`${t.refundPercent}% back under ${prevMax}h`);
+      } else {
+        parts.push(`${t.refundPercent}% back ${t.minHoursBefore}-${prevMax}h`);
+      }
+    }
+  }
+  if (parts.length === 0) return "see full policy for details";
+  return parts.join(", ");
+}
+
 export function ReviewForm({
   bookingId,
   total,
   breakdown,
   initialNotes,
+  cancellationTiers,
 }: {
   bookingId: string;
   total: number;
   breakdown: { label: string; amount: number }[];
   initialNotes: string;
+  cancellationTiers: CancellationTier[];
 }) {
   const router = useRouter();
   const [terms, setTerms] = useState(false);
@@ -29,6 +61,8 @@ export function ReviewForm({
   const [notes, setNotes] = useState(initialNotes);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const cancelSummary = formatCancellationSummary(cancellationTiers);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,11 +90,11 @@ export function ReviewForm({
       <div className="rounded-sm border border-fog bg-white p-6">
         <p className="eyebrow">PRICE BREAKDOWN</p>
         <ul className="mt-3 space-y-1 text-sm">
-          {breakdown.map((row) => (
-            <li key={row.label} className="flex justify-between">
+          {breakdown.map((row, idx) => (
+            <li key={`${row.label}-${idx}`} className="flex justify-between">
               <span className="text-stone">{row.label}</span>
               <span className={`price-mono ${row.amount < 0 ? "text-success" : "text-ink"}`}>
-                {row.amount < 0 ? "−" : ""}{formatNZD(Math.abs(row.amount))}
+                {row.amount < 0 ? "-" : ""}{formatNZD(Math.abs(row.amount))}
               </span>
             </li>
           ))}
@@ -114,7 +148,7 @@ export function ReviewForm({
           <Link href="/cancellation-policy" target="_blank" className="text-rust hover:underline">
             cancellation policy
           </Link>{" "}
-          (100% back ≥48h, 50% back 24-48h).
+          ({cancelSummary}).
         </span>
       </label>
 
@@ -125,7 +159,7 @@ export function ReviewForm({
         disabled={pending || !terms || !cancel}
         className="w-full rounded-sm bg-rust px-5 py-3 text-base font-medium text-white hover:bg-rust-dark disabled:opacity-60"
       >
-        {pending ? "Saving…" : "Accept and continue to payment"}
+        {pending ? "Saving..." : "Accept and continue to payment"}
       </button>
     </form>
   );

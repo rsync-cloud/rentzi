@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FernMark } from "@/components/brand/fern-mark";
 import { getCurrentUser } from "@/lib/auth/customer";
+import { getBusinessInfoCached } from "@/lib/settings";
 
 const nav = [
   { href: "/fleet", label: "Fleet" },
@@ -12,7 +13,15 @@ const nav = [
 ];
 
 export async function Header() {
-  const user = await getCurrentUser();
+  const [user, business] = await Promise.all([
+    getCurrentUser(),
+    getBusinessInfoCached(),
+  ]);
+
+  const displayPhone = business.phone || null;
+  const telHref = business.phone
+    ? `tel:${business.phone.replace(/\s/g, "")}`
+    : null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-fog bg-bone/95 backdrop-blur-none">
@@ -37,12 +46,14 @@ export async function Header() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <a
-            href="tel:+6490000000"
-            className="hidden text-sm font-medium text-stone hover:text-ink sm:block"
-          >
-            09 000 0000
-          </a>
+          {displayPhone && telHref && (
+            <a
+              href={telHref}
+              className="hidden text-sm font-medium text-stone hover:text-ink sm:block"
+            >
+              {displayPhone}
+            </a>
+          )}
           {user ? (
             <Link
               href="/account"

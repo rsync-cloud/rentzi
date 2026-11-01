@@ -11,6 +11,6 @@ export const promoCodes = [
     type: "Fixed",
     value: 2000,  // $20 in cents
     active: true,
-    minSpend: 20000,
+    minSpend: 20000,  // $200 in cents
   },
 ];

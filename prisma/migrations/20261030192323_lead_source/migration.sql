@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Lead" ADD COLUMN     "source" TEXT NOT NULL DEFAULT 'Inquiry',
+ALTER COLUMN "pickupDate" DROP NOT NULL,
+ALTER COLUMN "returnDate" DROP NOT NULL;

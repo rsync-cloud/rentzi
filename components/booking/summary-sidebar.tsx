@@ -18,6 +18,18 @@ export function SummarySidebar({
   const days = computeDays(booking.pickupDate, booking.returnDate);
   const hasItemBreakdown = !!breakdown && breakdown.length > 0;
 
+  // Reconcile the recomputed item breakdown against the saved booking total.
+  // Normally these match (booking was priced with the same rules), but they
+  // can diverge if a rate, discount, or promo changed after the booking was
+  // created. The saved total is the source of truth - so if there's a gap,
+  // we surface it as an explicit adjustment line rather than showing a
+  // breakdown that doesn't add up.
+  const breakdownSum = hasItemBreakdown
+    ? breakdown!.reduce((sum, row) => sum + row.amount, 0)
+    : 0;
+  const reconcileGap = hasItemBreakdown ? booking.totalAmount - breakdownSum : 0;
+  const showReconcile = hasItemBreakdown && reconcileGap !== 0;
+
   return (
     <aside className="sticky top-24 space-y-3 rounded-sm border border-fog bg-white p-5">
       <div>
@@ -25,7 +37,7 @@ export function SummarySidebar({
         <p className="mt-1 font-display text-lg text-ink">
           {vehicle.make} {vehicle.model}
         </p>
-        <p className="text-xs text-stone">{vehicle.category.name} · {vehicle.rego}</p>
+        <p className="text-xs text-stone">{vehicle.category.name} - {vehicle.rego}</p>
       </div>
 
       <div className="border-t border-fog pt-3 text-sm">
@@ -54,33 +66,40 @@ export function SummarySidebar({
         </div>
       )}
 
-      {/* Itemised price breakdown - every step */}
       <div className="border-t border-fog pt-3 text-xs">
         {hasItemBreakdown ? (
-          breakdown!.map((row) => (
-            <div key={row.label} className="flex justify-between py-0.5">
-              <span className="text-stone">{row.label}</span>
-              <span className={`price-mono ${row.amount < 0 ? "text-success" : "text-ink"}`}>
-                {row.amount < 0 ? "−" : ""}{formatNZD(Math.abs(row.amount))}
-              </span>
-            </div>
-          ))
+          <>
+            {breakdown!.map((row, idx) => (
+              <div key={`${row.label}-${idx}`} className="flex justify-between py-0.5">
+                <span className="text-stone">{row.label}</span>
+                <span className={`price-mono ${row.amount < 0 ? "text-success" : "text-ink"}`}>
+                  {row.amount < 0 ? "-" : ""}{formatNZD(Math.abs(row.amount))}
+                </span>
+              </div>
+            ))}
+            {showReconcile && (
+              <div className="flex justify-between py-0.5">
+                <span className="text-stone italic">Price adjustment</span>
+                <span className={`price-mono ${reconcileGap < 0 ? "text-success" : "text-ink"}`}>
+                  {reconcileGap < 0 ? "-" : ""}{formatNZD(Math.abs(reconcileGap))}
+                </span>
+              </div>
+            )}
+          </>
         ) : (
           <>
             <div className="flex justify-between py-0.5">
-              <span className="text-stone">Base rate × {days} day{days === 1 ? "" : "s"}</span>
+              <span className="text-stone">Base rate x {days} day{days === 1 ? "" : "s"}</span>
               <span className="price-mono text-ink">{formatNZD(booking.baseAmount)}</span>
             </div>
-            {booking.lengthDiscount > 0 && (
+            {booking.appliedDiscountAmount > 0 && (
               <div className="flex justify-between py-0.5">
-                <span className="text-stone">Length discount</span>
-                <span className="price-mono text-success">−{formatNZD(booking.lengthDiscount)}</span>
-              </div>
-            )}
-            {booking.promoDiscount > 0 && (
-              <div className="flex justify-between py-0.5">
-                <span className="text-stone">Promo discount</span>
-                <span className="price-mono text-success">−{formatNZD(booking.promoDiscount)}</span>
+                <span className="text-stone">
+                  {booking.appliedDiscountLabel ?? "Discount"}
+                </span>
+                <span className="price-mono text-success">
+                  -{formatNZD(booking.appliedDiscountAmount)}
+                </span>
               </div>
             )}
             {booking.extrasAmount > 0 && (
@@ -117,7 +136,7 @@ export function SummarySidebar({
           <span className="price-mono text-xl text-ink">{formatNZD(booking.totalAmount)}</span>
         </div>
         <p className="mt-1 text-[10px] text-stone">
-          GST included · {formatNZD(booking.gstAmount)}
+          GST included - {formatNZD(booking.gstAmount)}
         </p>
       </div>
     </aside>

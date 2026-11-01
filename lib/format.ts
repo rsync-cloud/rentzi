@@ -31,3 +31,10 @@ export function vehicleSlugOf(v: { make: string; model: string; year: number }):
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
+
+// Render a GST decimal (0.15) as a friendly percent (15%, 12.5%, 8.75%).
+// Rounds to 2 decimal places, drops trailing zeros.
+export function formatGstRate(rate: number): string {
+  const pct = Math.round(rate * 10000) / 100;
+  return `${pct}%`;
+}

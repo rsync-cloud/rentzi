@@ -1,4 +1,5 @@
 import { getCurrentProfile } from "@/lib/auth/customer";
+import { NotificationBell } from "@/components/admin/notification-bell";
 import { SignOutButton } from "@/components/admin/sign-out-button";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -21,6 +22,7 @@ export async function Topbar() {
             {profile.email} - {roleLabel}
           </span>
         )}
+        <NotificationBell />
         <SignOutButton />
       </div>
     </header>

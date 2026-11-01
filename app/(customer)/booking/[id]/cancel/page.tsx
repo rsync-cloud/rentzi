@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireBookingAccess } from "@/lib/booking-access";
-import { getCancellationPolicy } from "@/lib/settings";
+import { getCancellationPolicy, getBusinessInfoCached } from "@/lib/settings";
 import { CancelForm } from "@/components/booking/cancel-form";
 import { formatNZD } from "@/lib/format";
 
@@ -13,13 +13,19 @@ export default async function CancelPage({ params }: { params: Promise<{ id: str
   const access = await requireBookingAccess(id);
   if (!access) redirect("/booking/expired");
 
-  const booking = await prisma.booking.findUnique({
-    where: { id },
-    include: {
-      vehicle: { include: { category: true } },
-    },
-  });
+  const [booking, business] = await Promise.all([
+    prisma.booking.findUnique({
+      where: { id },
+      include: {
+        vehicle: { include: { category: true } },
+      },
+    }),
+    getBusinessInfoCached(),
+  ]);
   if (!booking || !booking.vehicle) notFound();
+
+  const contactEmail = business.email || "hello@ferndrive.co.nz";
+  const contactPhone = business.phone;
 
   if (access.status === "Cancelled") {
     return (
@@ -43,10 +49,16 @@ export default async function CancelPage({ params }: { params: Promise<{ id: str
     return (
       <div className="mx-auto max-w-xl px-6 py-16">
         <p className="eyebrow">CANNOT CANCEL</p>
-        <h1 className="mt-2 text-2xl text-ink">This booking can't be cancelled online</h1>
+        <h1 className="mt-2 text-2xl text-ink">This booking can&apos;t be cancelled online</h1>
         <p className="mt-3 text-sm text-stone">
           Current status: <strong>{booking.status}</strong>. Please contact us at{" "}
-          <a href="mailto:hello@ferndrive.co.nz" className="text-rust hover:underline">hello@ferndrive.co.nz</a>.
+          <a href={`mailto:${contactEmail}`} className="text-rust hover:underline">{contactEmail}</a>
+          {contactPhone && (
+            <>
+              {" "}or{" "}
+              <a href={`tel:${contactPhone.replace(/\s/g, "")}`} className="text-rust hover:underline">{contactPhone}</a>
+            </>
+          )}.
         </p>
       </div>
     );
@@ -60,7 +72,13 @@ export default async function CancelPage({ params }: { params: Promise<{ id: str
         <h1 className="mt-2 text-2xl text-ink">Pickup has already occurred</h1>
         <p className="mt-3 text-sm text-stone">
           Please contact us directly at{" "}
-          <a href="mailto:hello@ferndrive.co.nz" className="text-rust hover:underline">hello@ferndrive.co.nz</a>.
+          <a href={`mailto:${contactEmail}`} className="text-rust hover:underline">{contactEmail}</a>
+          {contactPhone && (
+            <>
+              {" "}or{" "}
+              <a href={`tel:${contactPhone.replace(/\s/g, "")}`} className="text-rust hover:underline">{contactPhone}</a>
+            </>
+          )}.
         </p>
       </div>
     );
@@ -76,7 +94,7 @@ export default async function CancelPage({ params }: { params: Promise<{ id: str
       <p className="eyebrow">CANCEL BOOKING</p>
       <h1 className="mt-2 text-3xl text-ink">Cancel your booking?</h1>
       <p className="mt-3 text-sm text-stone">
-        Reference <span className="price-mono">{booking.reference}</span> ·{" "}
+        Reference <span className="price-mono">{booking.reference}</span> -{" "}
         {booking.vehicle.make} {booking.vehicle.model}
       </p>
 

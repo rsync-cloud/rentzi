@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FernMark } from "@/components/brand/fern-mark";
+import { getBusinessInfoCached } from "@/lib/settings";
 
 const columns = [
   {
@@ -31,7 +32,12 @@ const columns = [
   },
 ];
 
-export function Footer() {
+export async function Footer() {
+  const business = await getBusinessInfoCached();
+  const year = new Date().getFullYear();
+  const displayName = business.name || "FernDrive";
+  const gstLine = business.gstNumber ? ` NZ GST ${business.gstNumber}.` : "";
+
   return (
     <footer className="mt-24 border-t border-fog bg-bush text-bone">
       <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-16 md:grid-cols-4 md:px-6">
@@ -66,7 +72,9 @@ export function Footer() {
 
       <div className="border-t border-bone/15">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/60 md:flex-row md:items-center md:justify-between md:px-6">
-          <p>© {new Date().getFullYear()} FernDrive Limited. NZ GST 000-000-000.</p>
+          <p>
+            &copy; {year} {displayName}.{gstLine}
+          </p>
           <p>Prices in NZD, GST inclusive.</p>
         </div>
       </div>

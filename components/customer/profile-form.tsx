@@ -35,7 +35,6 @@ export function ProfileForm({ email, initial }: { email: string; initial: Initia
     setFieldErrors({});
     setSuccess(false);
 
-    // Quick client-side required checks before hitting server
     const local: Record<string, string> = {};
     if (!form.firstName.trim()) local.firstName = "First name is required";
     if (!form.lastName.trim()) local.lastName = "Last name is required";

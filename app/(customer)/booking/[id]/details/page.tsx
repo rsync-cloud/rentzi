@@ -6,6 +6,7 @@ import { requireBookingAccess } from "@/lib/booking-access";
 import { ProgressBar } from "@/components/booking/progress-bar";
 import { SummarySidebar } from "@/components/booking/summary-sidebar";
 import { DriverForm } from "@/components/booking/driver-form";
+import { isSmsAvailable } from "@/lib/sms";
 
 export default async function BookingStep4({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,7 +31,7 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
       <div className="grid gap-8 md:grid-cols-[1fr_360px]">
         <div>
           <p className="eyebrow">
-            <Link href={`/booking/${booking.id}/insurance`} className="text-stone hover:text-ink">← Cover</Link>
+            <Link href={`/booking/${booking.id}/insurance`} className="text-stone hover:text-ink">{"<-"} Cover</Link>
             <span className="ml-3">STEP 4 OF 7</span>
           </p>
           <h1 className="mt-2 text-3xl text-ink">Driver details</h1>
@@ -38,9 +39,11 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
           <div className="mt-8">
             <DriverForm
               bookingId={booking.id}
+              smsAvailable={isSmsAvailable()}
               initial={{
                 driver: (booking.driverJson ?? {}) as Record<string, string>,
                 driver2: (booking.driver2Json ?? null) as Record<string, string> | null,
+                smsOptIn: booking.smsOptIn,
               }}
             />
           </div>

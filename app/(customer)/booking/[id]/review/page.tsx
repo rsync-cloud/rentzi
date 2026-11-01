@@ -6,13 +6,14 @@ import { ProgressBar } from "@/components/booking/progress-bar";
 import { SummarySidebar } from "@/components/booking/summary-sidebar";
 import { ReviewForm } from "@/components/booking/review-form";
 import { getBookingPricingForDisplay } from "@/lib/booking-pricing";
+import { PromoCodeForm } from "@/components/booking/promo-code-form";
+import { getCancellationPolicy } from "@/lib/settings";
 
 export default async function BookingStep5({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const access = await requireBookingAccess(id);
   if (!access) redirect("/booking/expired");
 
-  // Already paid? Go to confirmation
   if (access.status === "Confirmed") {
     redirect(`/booking/${id}/confirmation`);
   }
@@ -20,7 +21,6 @@ export default async function BookingStep5({ params }: { params: Promise<{ id: s
     redirect(`/booking/${id}/cancel`);
   }
 
-  // Driver details required before review
   if (!access.customerId) {
     redirect(`/booking/${id}/details`);
   }
@@ -40,7 +40,10 @@ export default async function BookingStep5({ params }: { params: Promise<{ id: s
     ? await prisma.insuranceTier.findUnique({ where: { id: booking.insuranceTierId } })
     : null;
 
-  const pricing = await getBookingPricingForDisplay(id);
+  const [pricing, policy] = await Promise.all([
+    getBookingPricingForDisplay(id),
+    getCancellationPolicy(),
+  ]);
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
@@ -48,19 +51,24 @@ export default async function BookingStep5({ params }: { params: Promise<{ id: s
       <div className="grid gap-8 md:grid-cols-[1fr_360px]">
         <div>
           <p className="eyebrow">
-            <Link href={`/booking/${booking.id}/details`} className="text-stone hover:text-ink">← Driver details</Link>
+            <Link href={`/booking/${booking.id}/details`} className="text-stone hover:text-ink">{"<-"} Driver details</Link>
             <span className="ml-3">STEP 5 OF 7</span>
           </p>
           <h1 className="mt-2 text-3xl text-ink">Review and accept</h1>
           <p className="mt-3 max-w-xl text-stone">
             Review the price breakdown and accept our terms. Payment happens on the next step.
           </p>
+          <div className="mt-6">
+            <PromoCodeForm bookingId={booking.id} appliedCode={booking.promoCode} />
+          </div>
+
           <div className="mt-8">
             <ReviewForm
               bookingId={id}
               total={booking.totalAmount}
               breakdown={pricing?.breakdown ?? []}
               initialNotes={booking.customerNotes ?? ""}
+              cancellationTiers={policy.tiers}
             />
           </div>
         </div>

@@ -48,3 +48,11 @@ FDM*.jpeg
 .DS_Store
 *.swp
 prisma/create-test-staff.ts
+
+# AI assistant tooling (tool-specific, not project code)
+.agents/
+.claude/
+.windsurf/
+
+# Prisma build artifacts
+*.tsbuildinfo

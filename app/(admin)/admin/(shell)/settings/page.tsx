@@ -3,18 +3,28 @@ import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth/guard";
 import { getDiscountRule, getLengthDiscountTiers } from "@/lib/discounts";
 import {
-  getBookingHoldMinutes, getBookingBufferMinutes,
+  getBookingHoldMinutes,
+  getBookingBufferMinutes,
   getBookingResumeHours,
   getOneWayFeeCents,
   getMinDriverAge,
   getMaxBookingWindowDays,
   getSearchTimeRange,
+  getBusinessInfo,
+  getGstRate,
+  getCancellationPolicy,
+  getQuoteValidityDays,
+  getGracePeriodMinutes,
+  getSmsSettings,
 } from "@/lib/settings";
 import { BusinessHoursForm } from "@/components/admin/business-settings-form";
 import { OutOfHoursFeeForm } from "@/components/admin/out-of-hours-fee-form";
 import { DiscountSettingsForm } from "@/components/admin/discount-settings-form";
 import { LengthDiscountForm } from "@/components/admin/length-discount-form";
 import { OperationalSettingsForm } from "@/components/admin/operational-settings-form";
+import { BusinessInfoForm } from "@/components/admin/business-info-form";
+import { PolicySettingsForm } from "@/components/admin/policy-settings-form";
+import { SmsSettingsForm } from "@/components/admin/sms-settings-form";
 import { SettingsTabs } from "@/components/admin/settings-tabs";
 
 export const metadata = { title: "Business settings · Admin" };
@@ -26,8 +36,8 @@ export default async function SettingsPage() {
       auth.reason === "unauthenticated"
         ? "/admin/login"
         : auth.reason === "mfa_required"
-        ? "/admin/mfa"
-        : "/admin",
+          ? "/admin/mfa"
+          : "/admin",
     );
   }
 
@@ -45,6 +55,12 @@ export default async function SettingsPage() {
     maxBookingWindowDays,
     searchTimeRange,
     bookingBufferMinutes,
+    gracePeriodMinutes,
+    businessInfo,
+    gstRate,
+    cancellationPolicy,
+    quoteValidityDays,
+    smsSettings,
   ] = await Promise.all([
     prisma.setting.findUnique({ where: { key: "businessHours" } }),
     prisma.setting.findUnique({ where: { key: "outOfHoursFee" } }),
@@ -59,13 +75,19 @@ export default async function SettingsPage() {
     getMaxBookingWindowDays(),
     getSearchTimeRange(),
     getBookingBufferMinutes(),
+    getGracePeriodMinutes(),
+    getBusinessInfo(),
+    getGstRate(),
+    getCancellationPolicy(),
+    getQuoteValidityDays(),
+    getSmsSettings(),
   ]);
 
   const businessHoursJson = (hours?.valueJson ?? {}) as Record<string, unknown>;
   const hasBusinessHours = Object.keys(businessHoursJson).length > 0;
   const oohFeeCents = ((ooh?.valueJson ?? {}) as { amountCents?: number }).amountCents ?? 5000;
 
-  // ── Tab summaries ──
+  // -- Tab summaries --
   const activeDiscountParts: string[] = [];
   if (lengthRule?.active) activeDiscountParts.push(`Length ${lengthTiers.length} tier${lengthTiers.length === 1 ? "" : "s"}`);
   if (earlyBirdRule.active && earlyBirdRule.config) activeDiscountParts.push(`Early-bird ${earlyBirdRule.config.type === "Percent" ? `${earlyBirdRule.config.value}%` : `$${(earlyBirdRule.config.value / 100).toFixed(2)}`}`);
@@ -76,7 +98,25 @@ export default async function SettingsPage() {
     ? `${Object.keys(businessHoursJson).length} locations · OOH fee $${(oohFeeCents / 100).toFixed(2)}/event`
     : "Not configured";
 
-  const operationalSummary = `Hold ${bookingHoldMinutes} min · One-way $${(oneWayFeeCents / 100).toFixed(2)} · Min age ${minDriverAge}`;
+  const operationalSummary = `Hold ${bookingHoldMinutes} min · Buffer ${bookingBufferMinutes} min · Grace ${gracePeriodMinutes} min`;
+
+  const businessInfoSummary = businessInfo.name || businessInfo.gstNumber
+    ? `${businessInfo.name || "(no name)"} · ${(gstRate * 100).toFixed(0)}% GST`
+    : "Not configured";
+
+  const policySummary = `${cancellationPolicy.tiers.map((t) => t.refundPercent).join("/")}% tiers · Quotes ${quoteValidityDays}d`;
+
+  const smsConfigured = Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+      process.env.TWILIO_AUTH_TOKEN &&
+      process.env.TWILIO_FROM_NUMBER,
+  );
+  const smsParts: string[] = [];
+  if (smsSettings.pickupEnabled) smsParts.push(`Pickup ${smsSettings.pickupHoursBefore}h`);
+  if (smsSettings.returnEnabled) smsParts.push(`Return ${smsSettings.returnHoursBefore}h`);
+  const smsSummary = smsParts.length > 0
+    ? smsParts.join(" · ")
+    : "All SMS off";
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
@@ -93,6 +133,9 @@ export default async function SettingsPage() {
           discounts: discountsSummary,
           businessHours: businessHoursSummary,
           operational: operationalSummary,
+          businessInfo: businessInfoSummary,
+          policy: policySummary,
+          sms: smsSummary,
         }}
         discounts={
           <>
@@ -188,6 +231,8 @@ export default async function SettingsPage() {
               window: maxBookingWindowDays,
               min: searchTimeRange.min,
               max: searchTimeRange.max,
+              buffer: bookingBufferMinutes,
+              grace: gracePeriodMinutes,
             })}`}
             initial={{
               bookingHoldMinutes,
@@ -198,6 +243,58 @@ export default async function SettingsPage() {
               searchTimeMin: searchTimeRange.min,
               searchTimeMax: searchTimeRange.max,
               bookingBufferMinutes,
+              gracePeriodMinutes,
+            }}
+          />
+        }
+        businessInfo={
+          <>
+            {!businessInfo.name && (
+              <p className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+                Business details are not configured. Receipts, invoices, and staff notifications will use placeholder text until you fill this in.
+              </p>
+            )}
+            <BusinessInfoForm
+              key={`business-${JSON.stringify({ ...businessInfo, gstRate })}`}
+              initial={{
+                name: businessInfo.name,
+                gstNumber: businessInfo.gstNumber,
+                email: businessInfo.email,
+                phone: businessInfo.phone,
+                ownerEmail: businessInfo.ownerEmail,
+                gstRatePercent: gstRate * 100,
+              }}
+            />
+          </>
+        }
+        policy={
+          <PolicySettingsForm
+            key={`policy-${JSON.stringify({ tiers: cancellationPolicy.tiers, quoteValidityDays })}`}
+            initial={{
+              tiers:
+                cancellationPolicy.tiers.length === 3
+                  ? cancellationPolicy.tiers
+                  : [
+                      { minHoursBefore: 48, refundPercent: 100, label: "48+ hours before pickup" },
+                      { minHoursBefore: 24, refundPercent: 50, label: "24-48 hours before pickup" },
+                      { minHoursBefore: 0, refundPercent: 0, label: "Under 24 hours before pickup" },
+                    ],
+              quoteValidityDays,
+            }}
+          />
+        }
+        sms={
+          <SmsSettingsForm
+            key={`sms-${JSON.stringify(smsSettings)}`}
+            initial={{
+              pickupEnabled: smsSettings.pickupEnabled,
+              pickupHoursBefore: smsSettings.pickupHoursBefore,
+              pickupTemplate: smsSettings.pickupTemplate,
+              returnEnabled: smsSettings.returnEnabled,
+              returnHoursBefore: smsSettings.returnHoursBefore,
+              returnTemplate: smsSettings.returnTemplate,
+              isConfigured: smsConfigured,
+              testMode: process.env.TWILIO_TEST_MODE === "true",
             }}
           />
         }

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { computeOutOfHoursFee } from "@/lib/business-hours";
 import { getDiscountRule, computeDiscountAmount, getLengthDiscountTiers, type LengthTier } from "@/lib/discounts";
-import { getGstRate } from "@/lib/settings";
+import { getGstRate, getGracePeriodMinutes } from "@/lib/settings";
 
 export type PricingExtras = { extraId: string; quantity: number }[];
 
@@ -57,10 +57,14 @@ export type PricingResult = {
 
 const GRACE_MINUTES = 59; // NZ car rental standard: up to 1h grace before next day
 
-export function computeDays(pickup: Date, ret: Date): number {
+export function computeDays(
+  pickup: Date,
+  ret: Date,
+  graceMinutes: number = GRACE_MINUTES,
+): number {
   const ms = ret.getTime() - pickup.getTime();
   // Subtract grace period before rounding - so 24h 15min = still 1 day
-  const afterGrace = Math.max(0, ms - GRACE_MINUTES * 60_000);
+  const afterGrace = Math.max(0, ms - graceMinutes * 60_000);
   return Math.max(1, Math.ceil(afterGrace / 86_400_000));
 }
 
@@ -72,7 +76,8 @@ function lengthTierForDays(days: number, tiers: LengthTier[]): LengthTier | null
 }
 
 export async function computePricing(input: PricingInput): Promise<PricingResult> {
-  const days = computeDays(input.pickupDate, input.returnDate);
+  const graceMinutes = await getGracePeriodMinutes();
+  const days = computeDays(input.pickupDate, input.returnDate, graceMinutes);
   const baseAmount = input.vehicle.dailyRate * days;
 
   // ── Candidates - every discount computes on baseAmount, no compounding ──

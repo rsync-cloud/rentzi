@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { asciiHyphen } from "@/lib/utils";
 
 // ── Typed getters with sensible defaults ──
 // Any missing setting returns the default; there's always a value to work with.
@@ -78,7 +80,10 @@ export async function getCancellationPolicy(): Promise<{ tiers: CancellationTier
       { minHoursBefore: 0, refundPercent: 0, label: "Under 24 hours before pickup" },
     ] as CancellationTier[],
   });
-  return { tiers: Array.isArray(v.tiers) ? v.tiers : [] };
+  const tiers = Array.isArray(v.tiers) ? v.tiers : [];
+  return {
+    tiers: tiers.map((t) => ({ ...t, label: asciiHyphen(t.label) })),
+  };
 }
 
 export async function getQuoteValidityDays(): Promise<number> {
@@ -86,12 +91,95 @@ export async function getQuoteValidityDays(): Promise<number> {
   return Math.max(1, Math.min(v.days ?? 7, 90));
 }
 
+export type BusinessInfo = {
+  name: string;
+  gstNumber: string;
+  email: string;
+  phone: string;
+  ownerEmail: string;
+};
+
+export async function getBusinessInfo(): Promise<BusinessInfo> {
+  const v = await getSetting<Partial<BusinessInfo>>("business", {});
+  return {
+    name: v.name ?? "",
+    gstNumber: v.gstNumber ?? "",
+    email: v.email ?? "",
+    phone: v.phone ?? "",
+    ownerEmail: v.ownerEmail ?? "",
+  };
+}
+
 export async function getOwnerEmail(): Promise<string | null> {
-  const v = await getSetting("business", { ownerEmail: "" });
-  return v.ownerEmail || null;
+  const b = await getBusinessInfo();
+  return b.ownerEmail || null;
 }
 
 export async function getBookingBufferMinutes(): Promise<number> {
   const v = await getSetting("bookingBufferMinutes", { minutes: 60 });
   return Math.max(0, Math.min(v.minutes ?? 60, 480)); // 0-8 hours
 }
+
+// Grace period before an extra day's rental is charged on return.
+// NZ standard: 59 min. 0 = strict, 240 = lenient up to 4h.
+export async function getGracePeriodMinutes(): Promise<number> {
+  const v = await getSetting("gracePeriodMinutes", { minutes: 59 });
+  return Math.max(0, Math.min(v.minutes ?? 59, 240));
+}
+
+// -- Per-request caches --
+// Header, Footer, page bodies, and receipt all need the same business info.
+// React cache() dedupes to a single DB query per request tree.
+export const getBusinessInfoCached = cache(getBusinessInfo);
+export const getGstRateCached = cache(getGstRate);
+
+// Human-friendly description of a tier, auto-generated from hours + percent.
+// Ignores the stored label so display always matches the actual numbers.
+// Example: { minHoursBefore: 48, refundPercent: 100 } -> "48 or more hours before pickup"
+export function cancellationTierDisplay(
+  tier: { minHoursBefore: number; refundPercent: number },
+  prevTier?: { minHoursBefore: number },
+): string {
+  const { minHoursBefore } = tier;
+  if (minHoursBefore === 0) {
+    return prevTier
+      ? `Under ${prevTier.minHoursBefore} hours before pickup`
+      : "Under 24 hours before pickup";
+  }
+  if (prevTier) {
+    return `${minHoursBefore} to ${prevTier.minHoursBefore} hours before pickup`;
+  }
+  return `${minHoursBefore} or more hours before pickup`;
+}
+
+// -- SMS settings --
+
+export type SmsSettings = {
+  pickupEnabled: boolean;
+  pickupHoursBefore: number;
+  pickupTemplate: string;
+  returnEnabled: boolean;
+  returnHoursBefore: number;
+  returnTemplate: string;
+};
+
+const SMS_DEFAULT_PICKUP_TEMPLATE =
+  "FernDrive: {vehicle} pickup tomorrow at {pickupTime}, {pickupLocation}. Ref {reference}. Questions? {phone}";
+
+const SMS_DEFAULT_RETURN_TEMPLATE =
+  "FernDrive: {vehicle} due back {returnDate} at {returnTime}, {returnLocation}. Running late? {phone}";
+
+export async function getSmsSettings(): Promise<SmsSettings> {
+  const v = await getSetting<Partial<SmsSettings>>("smsSettings", {});
+  return {
+    pickupEnabled: v.pickupEnabled ?? true,
+    pickupHoursBefore: Math.max(1, Math.min(v.pickupHoursBefore ?? 24, 72)),
+    pickupTemplate: v.pickupTemplate ?? SMS_DEFAULT_PICKUP_TEMPLATE,
+    returnEnabled: v.returnEnabled ?? true,
+    returnHoursBefore: Math.max(1, Math.min(v.returnHoursBefore ?? 4, 72)),
+    returnTemplate: v.returnTemplate ?? SMS_DEFAULT_RETURN_TEMPLATE,
+  };
+}
+
+export const SMS_DEFAULT_PICKUP = SMS_DEFAULT_PICKUP_TEMPLATE;
+export const SMS_DEFAULT_RETURN = SMS_DEFAULT_RETURN_TEMPLATE;

@@ -28,7 +28,7 @@ export async function getBookingPricingForDisplay(
     returnLocationName: booking.returnLocation.name,
     insuranceTierId: booking.insuranceTierId,
     extras: booking.items.map((i) => ({ extraId: i.extraId, quantity: i.quantity })),
-    promoCode: null,
+    promoCode: booking.promoCode,
     customerId: booking.customerId,
     hasSecondDriver: booking.hasSecondDriver,
     now: new Date(),

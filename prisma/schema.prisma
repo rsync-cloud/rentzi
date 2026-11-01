@@ -219,6 +219,12 @@ model Booking {
   appliedDiscountKind   String?  // "Length" | "EarlyBird" | "LastMinute" | "Promo"
   appliedDiscountLabel  String?  // e.g. "Early-bird discount (10%)"
   appliedDiscountAmount Int      @default(0)
+  promoCode          String?
+  reviewToken        String?  @unique
+  reviewRequestSentAt DateTime?
+  pickupReminderSentAt DateTime?
+  returnReminderSentAt DateTime?
+  smsOptIn             Boolean  @default(false)
 
   // Abandoned booking reminders
   abandonedEmail1SentAt DateTime?
@@ -449,12 +455,13 @@ model Lead {
   fullName           String
   phone              String
   email              String?
-  pickupDate         DateTime
-  returnDate         DateTime
+  pickupDate         DateTime?
+  returnDate         DateTime?
   location           String
   vehicleNeed        String
   message            String?
   status             String   @default("New")
+  source             String   @default("Inquiry")
   assignedTo         String?
   notes              String?
   convertedBookingId String?

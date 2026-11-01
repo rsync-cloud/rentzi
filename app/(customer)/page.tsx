@@ -5,7 +5,7 @@ import { TrustBadges } from "@/components/customer/trust-badges";
 import { VehicleCard } from "@/components/customer/vehicle-card";
 import { SectionHeading } from "@/components/customer/section-heading";
 import { DiscountBanner } from "@/components/customer/discount-banner";
-import { getFeaturedVehicles, getLocations, getInsuranceTiers } from "@/lib/data";
+import { getFeaturedVehicles, getLocations, getInsuranceTiers, getApprovedReviews } from "@/lib/data";
 import { getSearchTimeRange, getMaxBookingWindowDays } from "@/lib/settings";
 import { formatNZD } from "@/lib/format";
 
@@ -17,19 +17,14 @@ const faqs = [
   { q: "Can I add an additional driver?", a: "Yes, for $10 per day. The second driver must be present at pickup with their licence." },
 ];
 
-const testimonials = [
-  { name: "Marama T.", rating: 5, text: "Picked up a Corolla in Parnell and drove to the Coromandel. Clean car, no surprises at the desk." },
-  { name: "James L.", rating: 5, text: "The team called me back within the hour about a people mover for a family reunion. Sourced it in a day." },
-  { name: "Priya S.", rating: 4, text: "Competitive pricing, honest insurance tiers. Simpler than the big chains." },
-];
-
 export default async function HomePage() {
-  const [vehicles, locations, tiers, timeRange, maxBookingWindowDays] = await Promise.all([
+  const [vehicles, locations, tiers, timeRange, maxBookingWindowDays, reviews] = await Promise.all([
     getFeaturedVehicles(6),
     getLocations(),
     getInsuranceTiers(),
     getSearchTimeRange(),
     getMaxBookingWindowDays(),
+    getApprovedReviews(3),
   ]);
 
   return (
@@ -153,15 +148,34 @@ export default async function HomePage() {
       {/* Reviews */}
       <section className="mx-auto max-w-[1200px] px-4 py-24 md:px-6">
         <SectionHeading eyebrow="REVIEWS" title="From people who drove with us." underline />
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {testimonials.map((t) => (
-            <blockquote key={t.name} className="rounded-sm border border-fog bg-white p-6">
-              <p className="text-xs text-stone">{"★".repeat(t.rating)}{"☆".repeat(5 - t.rating)}</p>
-              <p className="mt-3 text-sm leading-relaxed text-ink">&ldquo;{t.text}&rdquo;</p>
-              <footer className="mt-4 text-xs text-stone">- {t.name}</footer>
-            </blockquote>
-          ))}
-        </div>
+        {reviews.length > 0 ? (
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {reviews.map((r) => (
+              <blockquote key={r.id} className="rounded-sm border border-fog bg-white p-6">
+                <p className="text-xs text-rust">
+                  {"\u2605".repeat(r.rating)}
+                  {"\u2606".repeat(5 - r.rating)}
+                </p>
+                {r.title && <p className="mt-2 text-sm font-medium text-ink">{r.title}</p>}
+                {r.body && <p className="mt-2 text-sm leading-relaxed text-stone">{r.body}</p>}
+                <footer className="mt-4 text-xs text-stone">
+                  - {r.customer.firstName} {r.customer.lastName?.[0] ?? ""}.
+                  {r.vehicle ? ` - ${r.vehicle.make} ${r.vehicle.model}` : ""}
+                </footer>
+                {r.adminResponse && (
+                  <div className="mt-3 border-t border-fog pt-2">
+                    <p className="text-[10px] uppercase tracking-wide text-stone">FernDrive response</p>
+                    <p className="mt-1 text-xs text-stone">{r.adminResponse}</p>
+                  </div>
+                )}
+              </blockquote>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-12 rounded-sm border border-fog bg-white p-8 text-center text-sm text-stone">
+            No reviews yet. Be the first to review a rental!
+          </div>
+        )}
       </section>
 
       {/* Insurance */}

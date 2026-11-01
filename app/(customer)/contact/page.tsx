@@ -1,6 +1,19 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { getBusinessInfoCached } from "@/lib/settings";
+import { ContactForm } from "@/components/customer/contact-form";
+
 export const metadata = { title: "Contact" };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const [business, locations] = await Promise.all([
+    getBusinessInfoCached(),
+    prisma.location.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
   return (
     <article className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
       <p className="eyebrow">CONTACT</p>
@@ -12,46 +25,55 @@ export default function ContactPage() {
 
       <div className="mt-10 grid gap-10 md:grid-cols-2">
         <div className="space-y-6">
-          <div>
-            <p className="eyebrow">AUCKLAND</p>
-            <p className="mt-2 text-sm text-stone">12 Stanley Street, Parnell</p>
-            <p className="text-sm text-stone">09 555 0100</p>
-          </div>
-          <div>
-            <p className="eyebrow">HAMILTON</p>
-            <p className="mt-2 text-sm text-stone">88 Victoria Street, Central</p>
-            <p className="text-sm text-stone">07 555 0200</p>
-          </div>
-          <div>
-            <p className="eyebrow">EMAIL</p>
-            <p className="mt-2 text-sm text-stone">hello@ferndrive.co.nz</p>
-          </div>
+          {locations.map((loc) => (
+            <div key={loc.id}>
+              <p className="eyebrow">{loc.name.toUpperCase()}</p>
+              {loc.address && (
+                <p className="mt-2 text-sm text-stone">{loc.address}</p>
+              )}
+              {loc.phone && (
+                <a
+                  href={`tel:${loc.phone.replace(/\s/g, "")}`}
+                  className="mt-1 inline-block text-sm text-stone hover:text-rust"
+                >
+                  {loc.phone}
+                </a>
+              )}
+              <Link
+                href={`/locations/${loc.name.toLowerCase()}`}
+                className="mt-1 block text-xs text-rust hover:underline"
+              >
+                View on map &rarr;
+              </Link>
+            </div>
+          ))}
+
+          {business.email && (
+            <div>
+              <p className="eyebrow">EMAIL</p>
+              <a
+                href={`mailto:${business.email}`}
+                className="mt-2 inline-block text-sm text-stone hover:text-rust"
+              >
+                {business.email}
+              </a>
+            </div>
+          )}
+
+          {business.phone && (
+            <div>
+              <p className="eyebrow">GENERAL</p>
+              <a
+                href={`tel:${business.phone.replace(/\s/g, "")}`}
+                className="mt-2 inline-block text-sm text-stone hover:text-rust"
+              >
+                {business.phone}
+              </a>
+            </div>
+          )}
         </div>
 
-        <form className="space-y-4 rounded-sm border border-fog bg-white p-6">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone">Name</label>
-            <input className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone">Email</label>
-            <input type="email" className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone">Message</label>
-            <textarea rows={4} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
-          </div>
-          <button
-            type="button"
-            disabled
-            className="w-full rounded-sm bg-rust px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-          >
-            Send message
-          </button>
-          <p className="text-center text-xs text-stone">
-            Contact form ships in Phase 9. Use email for now.
-          </p>
-        </form>
+        <ContactForm />
       </div>
     </article>
   );

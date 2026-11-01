@@ -1,5 +1,7 @@
 "use server";
 
+import { ensurePromoRedemption } from "@/lib/promo-redemption";
+
 import { randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
@@ -151,6 +153,15 @@ async function reloadWithPricing(bookingId: string, overrides?: {
     ? overrides.insuranceTierId
     : booking.insuranceTierId;
 
+  // Resolve which promo code to use:
+  //   overrides.promoCode === undefined  → use stored (preserve across edits)
+  //   overrides.promoCode === null       → explicitly clear
+  //   overrides.promoCode === "CODE"     → use this code (validatePromo path)
+  const effectivePromoCode =
+    overrides?.promoCode !== undefined
+      ? overrides.promoCode
+      : booking.promoCode;
+
   const pricing = await computePricing({
     vehicle: { dailyRate: booking.vehicle.dailyRate, oneWayEligible: booking.vehicle.oneWayEligible },
     pickupDate: booking.pickupDate,
@@ -161,7 +172,7 @@ async function reloadWithPricing(bookingId: string, overrides?: {
     returnLocationName: booking.returnLocation?.name ?? "",
     insuranceTierId,
     extras: currentExtras,
-    promoCode: overrides?.promoCode ?? null,
+    promoCode: effectivePromoCode,
     customerId: booking.customerId,
     hasSecondDriver: booking.hasSecondDriver ?? false,
     now: new Date(),
@@ -246,33 +257,88 @@ export async function updateInsurance(
   return { ok: true };
 }
 
-export async function validatePromo(
-  bookingId: string,
-  code: string,
-): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+export type PromoResult =
+  | {
+      ok: true;
+      total: number;
+      promoWon: boolean;
+      appliedLabel: string | null;
+      appliedAmount: number;
+      promoAmount: number;
+      winnerLabel: string | null;
+    }
+  | { ok: false; error: string };
+
+export async function validatePromo(bookingId: string, code: string): Promise<PromoResult> {
   const access = await requireBookingAccess(bookingId);
   if (!access) return { ok: false, error: "Access expired." };
 
-  const r = await reloadWithPricing(bookingId, { promoCode: code });
+  const trimmed = code.trim().toUpperCase();
+  if (!trimmed) return { ok: false, error: "Enter a promo code." };
+
+  const r = await reloadWithPricing(bookingId, { promoCode: trimmed });
   if (!r) return { ok: false, error: "Booking not found." };
-  if (!r.pricing.promoValid) return { ok: false, error: r.pricing.promoError ?? "Invalid promo." };
+
+  if (!r.pricing.promoValid) {
+    return { ok: false, error: r.pricing.promoError ?? "Invalid promo code." };
+  }
 
   await prisma.booking.update({
     where: { id: bookingId },
     data: {
+      promoCode: trimmed,
       promoDiscount: r.pricing.promoDiscount,
+      appliedDiscountKind: r.pricing.appliedDiscountKind,
+      appliedDiscountLabel: r.pricing.appliedDiscountLabel,
+      appliedDiscountAmount: r.pricing.appliedDiscountAmount,
       gstAmount: r.pricing.gstAmount,
       totalAmount: r.pricing.total,
     },
   });
 
-  return { ok: true, total: r.pricing.total };
+  const promoWon = r.pricing.appliedDiscountKind === "Promo";
+  const promo = r.pricing.candidateDiscounts.find((c) => c.kind === "Promo");
+  const winner = r.pricing.candidateDiscounts.find((c) => c.kind === r.pricing.appliedDiscountKind);
+
+  return {
+    ok: true,
+    total: r.pricing.total,
+    promoWon,
+    appliedLabel: r.pricing.appliedDiscountLabel,
+    appliedAmount: r.pricing.appliedDiscountAmount,
+    promoAmount: promo?.amount ?? 0,
+    winnerLabel: winner?.label ?? null,
+  };
+}
+
+export async function clearPromo(bookingId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  const r = await reloadWithPricing(bookingId, { promoCode: null });
+  if (!r) return { ok: false, error: "Booking not found." };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      promoCode: null,
+      promoDiscount: 0,
+      appliedDiscountKind: r.pricing.appliedDiscountKind,
+      appliedDiscountLabel: r.pricing.appliedDiscountLabel,
+      appliedDiscountAmount: r.pricing.appliedDiscountAmount,
+      gstAmount: r.pricing.gstAmount,
+      totalAmount: r.pricing.total,
+    },
+  });
+
+  return { ok: true };
 }
 
 export async function updateDriverDetails(
   bookingId: string,
   driverInput: unknown,
   driver2Input?: unknown,
+  smsOptIn: boolean = false,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const access = await requireBookingAccess(bookingId);
   if (!access) return { ok: false, error: "Access expired." };
@@ -376,6 +442,7 @@ export async function updateDriverDetails(
       driverJson: d as any,
       driver2Json: d2 as any,
       hasSecondDriver: !!d2,
+      smsOptIn,
     },
   });
 
@@ -585,7 +652,10 @@ export async function finalizeBooking(
     };
   }
 
-  if (access.status === "Confirmed") return { ok: true };
+  if (access.status === "Confirmed") {
+    await ensurePromoRedemption(access);
+    return { ok: true };
+  }
 
   // Buffer-aware conflict re-check inside transaction
   const { getBookingBufferMinutes } = await import("@/lib/settings");
@@ -648,6 +718,9 @@ export async function finalizeBooking(
       error: "Sorry - that vehicle was just booked by someone else. A refund has been issued to your card.",
     };
   }
+
+  // Record promo usage (idempotent - safe if webhook already created it)
+  await ensurePromoRedemption(access);
 
   // Owner/staff notifications
   const staff = await prisma.profile.findMany({

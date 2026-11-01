@@ -15,6 +15,7 @@ const schema = z.object({
   searchTimeMin: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM format"),
   searchTimeMax: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM format"),
   bookingBufferMinutes: z.number().int().min(0).max(480),
+  gracePeriodMinutes: z.number().int().min(0).max(240),
 });
 
 export async function saveOperationalSettingsAction(input: {
@@ -26,6 +27,7 @@ export async function saveOperationalSettingsAction(input: {
   searchTimeMin: string;
   searchTimeMax: string;
   bookingBufferMinutes: number;
+  gracePeriodMinutes: number;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const auth = await requireSuperAdmin();
   if (!auth.ok) return { ok: false, error: "Super Admin access required." };
@@ -47,19 +49,16 @@ export async function saveOperationalSettingsAction(input: {
     };
   }
 
-  if (d.searchTimeMin >= d.searchTimeMax) {
-    return {
-      ok: false,
-      error: `Latest allowed time (${d.searchTimeMax}) must be later than earliest allowed time (${d.searchTimeMin}).`,
-    };
-  }
-
   const keys = [
     "bookingHoldMinutes",
     "bookingResumeHours",
     "oneWayFee",
     "minDriverAge",
     "maxBookingWindowDays",
+    "searchTimeMin",
+    "searchTimeMax",
+    "bookingBufferMinutes",
+    "gracePeriodMinutes",
   ] as const;
   const before = await prisma.setting.findMany({ where: { key: { in: [...keys] } } });
 
@@ -103,6 +102,11 @@ export async function saveOperationalSettingsAction(input: {
       where: { key: "bookingBufferMinutes" },
       update: { valueJson: { minutes: d.bookingBufferMinutes } },
       create: { key: "bookingBufferMinutes", valueJson: { minutes: d.bookingBufferMinutes } },
+    }),
+    prisma.setting.upsert({
+      where: { key: "gracePeriodMinutes" },
+      update: { valueJson: { minutes: d.gracePeriodMinutes } },
+      create: { key: "gracePeriodMinutes", valueJson: { minutes: d.gracePeriodMinutes } },
     }),
   ]);
 

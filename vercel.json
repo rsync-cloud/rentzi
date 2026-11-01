@@ -1,6 +1,8 @@
 {
   "crons": [
     { "path": "/api/cron/expire-drafts", "schedule": "*/15 * * * *" },
-    { "path": "/api/cron/abandoned-bookings", "schedule": "0 * * * *" }
+    { "path": "/api/cron/abandoned-bookings", "schedule": "0 * * * *" },
+    { "path": "/api/cron/review-requests", "schedule": "0 */6 * * *" },
+    { "path": "/api/cron/sms-reminders", "schedule": "0 * * * *" }
   ]
 }

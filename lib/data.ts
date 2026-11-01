@@ -47,3 +47,24 @@ export async function getInsuranceTiers() {
 export async function getExtras() {
   return prisma.extra.findMany({ where: { active: true }, orderBy: { name: "asc" } });
 }
+
+export async function getApprovedReviews(take = 20) {
+  return prisma.review.findMany({
+    where: { status: "Approved" },
+    include: {
+      customer: { select: { firstName: true, lastName: true } },
+      vehicle: { select: { make: true, model: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take,
+  });
+}
+
+export async function getVehicleApprovedReviews(vehicleId: string, take = 10) {
+  return prisma.review.findMany({
+    where: { status: "Approved", vehicleId },
+    include: { customer: { select: { firstName: true, lastName: true } } },
+    orderBy: { createdAt: "desc" },
+    take,
+  });
+}

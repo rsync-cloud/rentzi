@@ -142,6 +142,8 @@ export async function markBookingReturned(input: {
         returnInspectedBy: auth.user.id,
         returnPhotoPaths: d.photoPaths ?? [],
         returnNotes: d.notes || null,
+        // Generate review token now so the review-request cron can use it
+        reviewToken: booking.reviewToken ?? randomBytes(24).toString("base64url"),
       },
     });
     if (booking.vehicleId) {
