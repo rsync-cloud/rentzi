@@ -8,6 +8,8 @@ import { DiscountBanner } from "@/components/customer/discount-banner";
 import { getFeaturedVehicles, getLocations, getInsuranceTiers, getApprovedReviews } from "@/lib/data";
 import { getSearchTimeRange, getMaxBookingWindowDays } from "@/lib/settings";
 import { formatNZD } from "@/lib/format";
+import { JsonLd } from "@/components/seo/json-ld";
+import { buildHomeJsonLd, buildFaqJsonLd } from "@/lib/seo";
 
 const faqs = [
   { q: "How old do I need to be to hire a car?", a: "You must be at least 20 years old and hold a full, current driver licence from New Zealand or an accepted overseas country." },
@@ -27,8 +29,13 @@ export default async function HomePage() {
     getApprovedReviews(3),
   ]);
 
+  const homeJsonLd = await buildHomeJsonLd();
+  const faqJsonLd = buildFaqJsonLd(faqs);
+
   return (
     <>
+      <JsonLd data={homeJsonLd} />
+      <JsonLd data={faqJsonLd} />
       {/* Hero */}
       <section className="paper-grain border-b border-fog">
         <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-16 md:grid-cols-12 md:px-6 md:py-24">

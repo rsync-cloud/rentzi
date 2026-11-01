@@ -5,6 +5,9 @@ import { SpecTable } from "@/components/customer/spec-table";
 import { VehicleCard } from "@/components/customer/vehicle-card";
 import { getVehicleBySlug, getSimilarVehicles, getInsuranceTiers, getExtras, getVehicleApprovedReviews } from "@/lib/data";
 import { formatNZD } from "@/lib/format";
+import { JsonLd } from "@/components/seo/json-ld";
+import { buildVehicleJsonLd } from "@/lib/seo";
+import { getBusinessInfo } from "@/lib/settings";
 
 export async function generateMetadata({
   params,
@@ -14,7 +17,34 @@ export async function generateMetadata({
   const { category, slug } = await params;
   const v = await getVehicleBySlug(category, slug);
   if (!v) return { title: "Vehicle not found" };
-  return { title: `${v.make} ${v.model} ${v.year}` };
+
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://ferndrive.co.nz";
+  const title = `${v.make} ${v.model} ${v.year}`;
+  const dailyRateNzd = (v.dailyRate / 100).toFixed(0);
+  const description =
+    v.description ||
+    `Hire a ${v.year} ${v.make} ${v.model} from FernDrive. From $${dailyRateNzd} per day. Available in Auckland and Hamilton, New Zealand.`;
+  const imageUrl = v.photos.length > 0 ? v.photos[0] : undefined;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: `/fleet/${v.category.slug}/${v.slug}`,
+    },
+    openGraph: {
+      title: `${title} - FernDrive`,
+      description,
+      type: "website",
+      images: [`${baseUrl}/api/og/vehicle/${v.category.slug}/${v.slug}`],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} - FernDrive`,
+      description,
+      images: [`${baseUrl}/api/og/vehicle/${v.category.slug}/${v.slug}`],
+    },
+  };
 }
 
 export default async function VehiclePage({
@@ -26,15 +56,40 @@ export default async function VehiclePage({
   const v = await getVehicleBySlug(category, slug);
   if (!v) notFound();
 
-  const [similar, tiers, extras, reviews] = await Promise.all([
+  const [similar, tiers, extras, reviews, business] = await Promise.all([
     getSimilarVehicles(v.categoryId, v.id, 3),
     getInsuranceTiers(),
     getExtras(),
     getVehicleApprovedReviews(v.id, 5),
+    getBusinessInfo(),
   ]);
+
+  const jsonLdBlocks = buildVehicleJsonLd(
+    {
+      make: v.make,
+      model: v.model,
+      year: v.year,
+      slug: v.slug,
+      rego: v.rego,
+      dailyRate: v.dailyRate,
+      deposit: v.deposit,
+      photos: v.photos,
+      description: v.description,
+      seats: v.seats,
+      doors: v.doors,
+      transmission: v.transmission,
+      fuelType: v.fuelType,
+      category: { name: v.category.name, slug: v.category.slug },
+    },
+    reviews.map((r) => ({ rating: r.rating })),
+    business.email,
+  );
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+      {jsonLdBlocks.map((data, i) => (
+        <JsonLd key={i} data={data} />
+      ))}
       <nav className="mb-6 text-xs text-stone">
         <Link href="/fleet" className="hover:text-ink">Fleet</Link>
         {" / "}
@@ -48,7 +103,7 @@ export default async function VehiclePage({
           <VehicleGallery photos={v.photos} alt={`${v.make} ${v.model}`} />
 
           <div className="mt-10">
-            <p className="eyebrow">{v.category.name.toUpperCase()} · {v.location.name.toUpperCase()}</p>
+            <p className="eyebrow">{v.category.name.toUpperCase()} - {v.location.name.toUpperCase()}</p>
             <h1 className="mt-3 text-ink">{v.make} {v.model} <span className="text-stone">{v.year}</span></h1>
             <p className="mt-4 max-w-2xl text-stone">{v.description}</p>
           </div>
@@ -61,7 +116,7 @@ export default async function VehiclePage({
           <div className="mt-10">
             <h2 className="text-xl text-ink">Features</h2>
             <ul className="mt-4 grid grid-cols-2 gap-2 text-sm text-stone">
-              {v.features.map((f) => <li key={f}>· {f}</li>)}
+              {v.features.map((f) => <li key={f}>- {f}</li>)}
             </ul>
           </div>
 
@@ -110,7 +165,7 @@ export default async function VehiclePage({
             <p className="price-mono mt-1 text-3xl text-ink">
               {formatNZD(v.dailyRate)}<span className="text-sm text-stone">/day</span>
             </p>
-            <p className="mt-1 text-xs text-stone">GST included · {v.location.name}</p>
+            <p className="mt-1 text-xs text-stone">GST included - {v.location.name}</p>
 
             <div className="mt-6 space-y-2">
               <Link href={`/search?vehicleId=${v.id}`} className="block w-full rounded-sm bg-rust px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-rust-dark">
@@ -122,9 +177,9 @@ export default async function VehiclePage({
             </div>
 
             <ul className="mt-6 space-y-2 text-xs text-stone">
-              <li>· Free cancellation up to 48h</li>
-              <li>· {v.oneWayEligible ? "One-way eligible" : "Return to same location"}</li>
-              <li>· Unlimited kilometres</li>
+              <li>- Free cancellation up to 48h</li>
+              <li>- {v.oneWayEligible ? "One-way eligible" : "Return to same location"}</li>
+              <li>- Unlimited kilometres</li>
             </ul>
           </div>
         </aside>
@@ -137,11 +192,11 @@ export default async function VehiclePage({
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {reviews.map((r) => (
               <blockquote key={r.id} className="rounded-sm border border-fog bg-white p-4">
-                <p className="text-xs text-rust">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</p>
+                <p className="text-xs text-rust">{"\u2605".repeat(r.rating)}{"\u2606".repeat(5 - r.rating)}</p>
                 {r.title && <p className="mt-2 text-sm font-medium text-ink">{r.title}</p>}
                 {r.body && <p className="mt-2 text-sm text-stone">{r.body}</p>}
                 <footer className="mt-3 text-xs text-stone">
-                  — {r.customer.firstName} {r.customer.lastName?.[0] ?? ""}.
+                  - {r.customer.firstName} {r.customer.lastName?.[0] ?? ""}.
                 </footer>
               </blockquote>
             ))}

@@ -21,7 +21,7 @@ export async function adminLogin(
   const ip = await getClientIp(h);
 
   // 5 attempts per 15 minutes per IP. Covers password guessing + TOTP brute force.
-  const limit = checkRateLimit(`admin-login:${ip}`, 5, 900_000);
+  const limit = await checkRateLimit(`admin-login:${ip}`, 5, 900_000);
   if (!limit.ok) {
     await writeAuditLog({
       userId: null,

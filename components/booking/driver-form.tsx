@@ -233,9 +233,9 @@ export function DriverForm({
             className="mt-0.5 h-4 w-4"
           />
           <span>
-            <span className="font-medium">Send me SMS reminders for this booking</span>
+            <span className="font-medium">SMS reminders</span>
             <span className="mt-1 block text-xs text-stone">
-              Up to 2 messages to the phone above: one before pickup, one before return. NZ mobile numbers only.
+              We will remind you before pickup and return. NZ mobile numbers only.
             </span>
           </span>
         </label>

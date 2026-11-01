@@ -27,7 +27,7 @@ export async function submitQuote(
   const ip = await getClientIp(h);
 
   // 3 quotes per IP per hour
-  const limit = checkRateLimit(`quote:${ip}`, 3, 3_600_000);
+  const limit = await checkRateLimit(`quote:${ip}`, 3, 3_600_000);
   if (!limit.ok) {
     return { ok: false, error: "Too many quote requests. Please try again later." };
   }

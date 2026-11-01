@@ -18,7 +18,7 @@ export async function submitInquiry(
   const ip = await getClientIp(h);
 
   // Rate limit: 5 inquiries per IP per hour
-  const limit = checkRateLimit(`inquiry:${ip}`, 5, 3_600_000);
+  const limit = await checkRateLimit(`inquiry:${ip}`, 5, 3_600_000);
   if (!limit.ok) {
     return {
       ok: false,

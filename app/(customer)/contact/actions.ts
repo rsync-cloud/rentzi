@@ -16,7 +16,7 @@ export async function submitContact(
   const h = await headers();
   const ip = await getClientIp(h);
 
-  const limit = checkRateLimit(`contact:${ip}`, 5, 3_600_000);
+  const limit = await checkRateLimit(`contact:${ip}`, 5, 3_600_000);
   if (!limit.ok) {
     return {
       ok: false,
