@@ -27,30 +27,30 @@ export function FleetFilters({
   return (
     <aside className="space-y-6">
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-stone">Category</p>
-        <select className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("category") ?? ""} onChange={(e) => set("category", e.target.value)}>
+        <label htmlFor="filter-category" className="mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">Category</label>
+        <select id="filter-category" className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("category") ?? ""} onChange={(e) => set("category", e.target.value)}>
           <option value="">All categories</option>
           {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
         </select>
       </div>
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-stone">Location</p>
-        <select className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("location") ?? ""} onChange={(e) => set("location", e.target.value)}>
+        <label htmlFor="filter-location" className="mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">Location</label>
+        <select id="filter-location" className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("location") ?? ""} onChange={(e) => set("location", e.target.value)}>
           <option value="">All locations</option>
           {locations.map((l) => <option key={l.id} value={l.name}>{l.name}</option>)}
         </select>
       </div>
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-stone">Transmission</p>
-        <select className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("transmission") ?? ""} onChange={(e) => set("transmission", e.target.value)}>
+        <label htmlFor="filter-transmission" className="mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">Transmission</label>
+        <select id="filter-transmission" className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("transmission") ?? ""} onChange={(e) => set("transmission", e.target.value)}>
           <option value="">Any</option>
           <option value="Automatic">Automatic</option>
           <option value="Manual">Manual</option>
         </select>
       </div>
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-stone">Seats</p>
-        <select className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("seats") ?? ""} onChange={(e) => set("seats", e.target.value)}>
+        <label htmlFor="filter-seats" className="mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">Seats</label>
+        <select id="filter-seats" className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" value={params.get("seats") ?? ""} onChange={(e) => set("seats", e.target.value)}>
           <option value="">Any</option>
           <option value="5">5 or more</option>
           <option value="7">7 or more</option>

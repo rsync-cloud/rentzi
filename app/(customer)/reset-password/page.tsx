@@ -4,7 +4,13 @@ import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export const metadata = { title: "Set new password" };
 
-export default function ResetPasswordPage() {
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ after?: string }>;
+}) {
+  const sp = await searchParams;
+  const after: "customer" | "admin" = sp.after === "admin" ? "admin" : "customer";
   return (
     <AuthShell
       eyebrow="ACCOUNT"
@@ -14,7 +20,7 @@ export default function ResetPasswordPage() {
         <Link href="/login" className="text-rust hover:underline">Back to sign in</Link>
       }
     >
-      <ResetPasswordForm />
+      <ResetPasswordForm after={after} />
     </AuthShell>
   );
 }

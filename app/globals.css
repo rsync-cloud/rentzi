@@ -5,10 +5,10 @@
   --color-bone: #f7f4ee;
   --color-white: #ffffff;
   --color-fog: #d6d2c7;
-  --color-stone: #7a756c;
+  --color-stone: #6b6660;
   --color-bush: #2a4d3a;
   --color-bush-dark: #1a3526;
-  --color-rust: #b8542a;
+  --color-rust: #a54b26;
   --color-rust-dark: #963e1c;
   --color-sage: #8fa898;
   --color-clay: #c9a18a;
@@ -32,7 +32,7 @@
     --bone: #f7f4ee;
     --white: #ffffff;
     --fog: #d6d2c7;
-    --stone: #7a756c;
+    --stone: #6b6660;
     --bush: #2a4d3a;
     --bush-dark: #1a3526;
     --rust: #b8542a;
@@ -98,7 +98,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--rust);
+    color: var(--rust-dark);
   }
 
   .price-mono {

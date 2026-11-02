@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
@@ -57,6 +57,7 @@ export async function saveBusinessSettingsAction(input: {
     after: { hours: parsedHours.data, fee: { amountCents: input.outOfHoursFeeCents } },
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }
@@ -87,6 +88,7 @@ export async function saveBusinessHoursAction(input: {
     after: { hours: parsed.data },
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }
@@ -118,6 +120,7 @@ export async function saveOutOfHoursFeeAction(input: {
     after: { fee: { amountCents: input.amountCents } },
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }
@@ -191,6 +194,7 @@ export async function saveBusinessInfoAction(input: {
     after: { business: businessValue, tax: { gstRate: d.gstRate } },
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }
@@ -285,6 +289,7 @@ export async function savePolicySettingsAction(input: {
     after: { policy: { tiers: enrichedTiers }, quote: { days: d.quoteValidityDays } },
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }
@@ -356,6 +361,7 @@ export async function saveSmsSettingsAction(input: {
     after: d,
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }

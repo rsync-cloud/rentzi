@@ -142,3 +142,39 @@ export async function togglePromoCodeActive(id: string): Promise<{ ok: true } | 
   revalidatePath("/admin/discounts");
   return { ok: true };
 }
+
+// -- Phase 3d-2b: Delete promo code (only if never redeemed) --
+
+export async function deletePromoCodeAction(
+  promoId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireRole(["super_admin", "manager"]);
+  if (!auth.ok) return { ok: false, error: "Manager or Super Admin required." };
+
+  const promo = await prisma.promoCode.findUnique({ where: { id: promoId } });
+  if (!promo) return { ok: false, error: "Promo not found." };
+
+  const redemptionCount = await prisma.promoRedemption.count({
+    where: { promoCodeId: promoId },
+  });
+
+  if (redemptionCount > 0) {
+    return {
+      ok: false,
+      error: `Cannot delete - this code has ${redemptionCount} redemption${redemptionCount === 1 ? "" : "s"}. Deactivate it instead.`,
+    };
+  }
+
+  await prisma.promoCode.delete({ where: { id: promoId } });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "promo.delete",
+    entity: "PromoCode",
+    entityId: promoId,
+    before: promo,
+  });
+
+  revalidatePath("/admin/discounts");
+  return { ok: true };
+}

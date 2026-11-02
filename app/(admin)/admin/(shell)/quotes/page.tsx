@@ -8,6 +8,7 @@ import {
   type QuoteExpiryFilter,
 } from "@/lib/admin/quotes-data";
 import { formatNZD, formatDate } from "@/lib/format";
+import { ResendQuoteButton } from "@/components/admin/resend-quote-button";
 
 export const metadata = { title: "Quotes" };
 
@@ -208,6 +209,7 @@ export default async function QuotesPage({
                       >
                         PDF
                       </a>
+                      <span className="ml-1.5"><ResendQuoteButton quoteId={q.id} /></span>
                     </td>
                   </tr>
                 );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { adminLogin } from "@/app/(admin)/admin/login/actions";
 
@@ -72,6 +73,12 @@ export function AdminLoginForm() {
       >
         {pending ? "Signing in..." : "Sign in"}
       </button>
+
+      <p className="mt-4 text-center text-xs">
+        <Link href="/admin/forgot-password" className="text-stone hover:text-rust hover:underline">
+          Forgot password?
+        </Link>
+      </p>
     </form>
   );
 }

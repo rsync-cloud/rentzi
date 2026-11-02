@@ -6,7 +6,11 @@ import { createClient } from "@/lib/supabase/client";
 import { PasswordField } from "./password-field";
 import { newPasswordSchema, scoreStrength } from "@/lib/validations/password";
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({
+  after = "customer",
+}: {
+  after?: "customer" | "admin";
+}) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -33,11 +37,24 @@ export function ResetPasswordForm() {
     const supabase = createClient();
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
+      const msg = error.message.toLowerCase();
+      if (
+        msg.includes("session") ||
+        msg.includes("missing") ||
+        msg.includes("jwt") ||
+        msg.includes("auth")
+      ) {
+        setError(
+          "Your reset session has expired or was opened in a different browser. Please request a new reset link.",
+        );
+        setPending(false);
+        return;
+      }
       setError(error.message);
       setPending(false);
       return;
     }
-    router.push("/account");
+    router.push(after === "admin" ? "/admin/login" : "/account");
     router.refresh();
   }
 
@@ -59,16 +76,27 @@ export function ResetPasswordForm() {
         showMeter={false}
       />
       {error && (
-        <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
-          {error}
-        </p>
+        <div className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
+          <p>{error}</p>
+          {(error.toLowerCase().includes("expired") ||
+            error.toLowerCase().includes("session")) && (
+            <p className="mt-2">
+              <a
+                href={after === "admin" ? "/admin/forgot-password" : "/forgot-password"}
+                className="font-medium text-rust underline"
+              >
+                Request a new reset link
+              </a>
+            </p>
+          )}
+        </div>
       )}
       <button
         type="submit"
         disabled={pending}
         className="w-full rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
       >
-        {pending ? "Saving…" : "Set new password"}
+        {pending ? "Saving..." : "Set new password"}
       </button>
     </form>
   );

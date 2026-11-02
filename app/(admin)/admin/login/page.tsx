@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { getCurrentUser, getCurrentProfile } from "@/lib/auth/customer";
 
-export const metadata = { title: "Sign in" };
+export const metadata = {
+  title: "Admin sign in",
+  description: "Staff sign-in for the FernDrive admin portal. Authorized personnel only.",
+};
 
 const ADMIN_ROLES = ["super_admin", "manager", "staff", "read_only"];
 
@@ -17,11 +20,11 @@ export default async function AdminLoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-bone px-4">
+    <main className="flex min-h-dvh items-center justify-center bg-bone px-4">
       <div className="w-full max-w-md">
         <p className="eyebrow mb-3 text-center">FERNDRIVE</p>
         <AdminLoginForm />
       </div>
-    </div>
+    </main>
   );
 }

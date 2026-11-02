@@ -1,17 +1,15 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { asciiHyphen } from "@/lib/utils";
 
-// ── Typed getters with sensible defaults ──
-// Any missing setting returns the default; there's always a value to work with.
-
+// ── Raw getter (uncached) ──
 export async function getSetting<T>(key: string, defaultValue: T): Promise<T> {
   const row = await prisma.setting.findUnique({ where: { key } });
   if (!row || row.valueJson === null) return defaultValue;
   return row.valueJson as T;
 }
 
-// Batch - one round-trip for multiple settings
 export async function getSettings<K extends string>(
   keys: K[],
 ): Promise<Record<K, unknown>> {
@@ -24,47 +22,80 @@ export async function getSettings<K extends string>(
   return out;
 }
 
-export async function getBookingHoldMinutes(): Promise<number> {
-  const v = await getSetting("bookingHoldMinutes", { minutes: 15 });
-  return Math.max(1, Math.min(v.minutes ?? 15, 120));
-}
+// ── Cached getters (60s, tag: "settings") ──
+// Every page hits these 4-5 times. Caching across requests eliminates
+// repeat Supabase roundtrips. Invalidation happens via revalidateTag("settings")
+// from the admin settings save actions.
 
-export async function getBookingResumeHours(): Promise<number> {
-  const v = await getSetting("bookingResumeHours", { hours: 24 });
-  return Math.max(1, Math.min(v.hours ?? 24, 720));
-}
+export const getBookingHoldMinutes = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("bookingHoldMinutes", { minutes: 15 });
+    return Math.max(1, Math.min(v.minutes ?? 15, 120));
+  },
+  ["booking-hold-minutes"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-export async function getOneWayFeeCents(): Promise<number> {
-  const v = await getSetting("oneWayFee", { amountCents: 7500 });
-  return Math.max(0, v.amountCents ?? 7500);
-}
+export const getBookingResumeHours = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("bookingResumeHours", { hours: 24 });
+    return Math.max(1, Math.min(v.hours ?? 24, 720));
+  },
+  ["booking-resume-hours"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-export async function getGstRate(): Promise<number> {
-  const v = await getSetting("tax", { gstRate: 0.15 });
-  return Math.max(0, Math.min(v.gstRate ?? 0.15, 0.5));
-}
+export const getOneWayFeeCents = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("oneWayFee", { amountCents: 7500 });
+    return Math.max(0, v.amountCents ?? 7500);
+  },
+  ["one-way-fee"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-export async function getMinDriverAge(): Promise<number> {
-  const v = await getSetting("minDriverAge", { years: 20 });
-  return Math.max(16, Math.min(v.years ?? 20, 30));
-}
+export const getGstRate = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("tax", { gstRate: 0.15 });
+    return Math.max(0, Math.min(v.gstRate ?? 0.15, 0.5));
+  },
+  ["gst-rate"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-export async function getMaxBookingWindowDays(): Promise<number> {
-  const v = await getSetting("maxBookingWindowDays", { days: 365 });
-  return Math.max(1, Math.min(v.days ?? 365, 730));
-}
+export const getMinDriverAge = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("minDriverAge", { years: 20 });
+    return Math.max(16, Math.min(v.years ?? 20, 30));
+  },
+  ["min-driver-age"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-export async function getSearchTimeRange(): Promise<{ min: string; max: string }> {
-  const [minV, maxV] = await Promise.all([
-    getSetting("searchTimeMin", { time: "05:00" }),
-    getSetting("searchTimeMax", { time: "23:00" }),
-  ]);
-  const valid = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-  return {
-    min: valid(minV.time) ? minV.time : "05:00",
-    max: valid(maxV.time) ? maxV.time : "23:00",
-  };
-}
+export const getMaxBookingWindowDays = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("maxBookingWindowDays", { days: 365 });
+    return Math.max(1, Math.min(v.days ?? 365, 730));
+  },
+  ["max-booking-window"],
+  { revalidate: 60, tags: ["settings"] },
+);
+
+export const getSearchTimeRange = unstable_cache(
+  async (): Promise<{ min: string; max: string }> => {
+    const [minV, maxV] = await Promise.all([
+      getSetting("searchTimeMin", { time: "05:00" }),
+      getSetting("searchTimeMax", { time: "23:00" }),
+    ]);
+    const valid = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+    return {
+      min: valid(minV.time) ? minV.time : "05:00",
+      max: valid(maxV.time) ? maxV.time : "23:00",
+    };
+  },
+  ["search-time-range"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
 export type CancellationTier = {
   minHoursBefore: number;
@@ -72,24 +103,32 @@ export type CancellationTier = {
   label: string;
 };
 
-export async function getCancellationPolicy(): Promise<{ tiers: CancellationTier[] }> {
-  const v = await getSetting("cancellationPolicy", {
-    tiers: [
-      { minHoursBefore: 48, refundPercent: 100, label: "48+ hours before pickup" },
-      { minHoursBefore: 24, refundPercent: 50, label: "24-48 hours before pickup" },
-      { minHoursBefore: 0, refundPercent: 0, label: "Under 24 hours before pickup" },
-    ] as CancellationTier[],
-  });
-  const tiers = Array.isArray(v.tiers) ? v.tiers : [];
-  return {
-    tiers: tiers.map((t) => ({ ...t, label: asciiHyphen(t.label) })),
-  };
-}
+export const getCancellationPolicy = unstable_cache(
+  async (): Promise<{ tiers: CancellationTier[] }> => {
+    const v = await getSetting("cancellationPolicy", {
+      tiers: [
+        { minHoursBefore: 48, refundPercent: 100, label: "48+ hours before pickup" },
+        { minHoursBefore: 24, refundPercent: 50, label: "24-48 hours before pickup" },
+        { minHoursBefore: 0, refundPercent: 0, label: "Under 24 hours before pickup" },
+      ] as CancellationTier[],
+    });
+    const tiers = Array.isArray(v.tiers) ? v.tiers : [];
+    return {
+      tiers: tiers.map((t) => ({ ...t, label: asciiHyphen(t.label) })),
+    };
+  },
+  ["cancellation-policy"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-export async function getQuoteValidityDays(): Promise<number> {
-  const v = await getSetting("quoteValidityDays", { days: 7 });
-  return Math.max(1, Math.min(v.days ?? 7, 90));
-}
+export const getQuoteValidityDays = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("quoteValidityDays", { days: 7 });
+    return Math.max(1, Math.min(v.days ?? 7, 90));
+  },
+  ["quote-validity-days"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
 export type BusinessInfo = {
   name: string;
@@ -99,43 +138,49 @@ export type BusinessInfo = {
   ownerEmail: string;
 };
 
-export async function getBusinessInfo(): Promise<BusinessInfo> {
-  const v = await getSetting<Partial<BusinessInfo>>("business", {});
-  return {
-    name: v.name ?? "",
-    gstNumber: v.gstNumber ?? "",
-    email: v.email ?? "",
-    phone: v.phone ?? "",
-    ownerEmail: v.ownerEmail ?? "",
-  };
-}
+export const getBusinessInfo = unstable_cache(
+  async (): Promise<BusinessInfo> => {
+    const v = await getSetting<Partial<BusinessInfo>>("business", {});
+    return {
+      name: v.name ?? "",
+      gstNumber: v.gstNumber ?? "",
+      email: v.email ?? "",
+      phone: v.phone ?? "",
+      ownerEmail: v.ownerEmail ?? "",
+    };
+  },
+  ["business-info"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
 export async function getOwnerEmail(): Promise<string | null> {
   const b = await getBusinessInfo();
   return b.ownerEmail || null;
 }
 
-export async function getBookingBufferMinutes(): Promise<number> {
-  const v = await getSetting("bookingBufferMinutes", { minutes: 60 });
-  return Math.max(0, Math.min(v.minutes ?? 60, 480)); // 0-8 hours
-}
+export const getBookingBufferMinutes = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("bookingBufferMinutes", { minutes: 60 });
+    return Math.max(0, Math.min(v.minutes ?? 60, 480));
+  },
+  ["booking-buffer-minutes"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-// Grace period before an extra day's rental is charged on return.
-// NZ standard: 59 min. 0 = strict, 240 = lenient up to 4h.
-export async function getGracePeriodMinutes(): Promise<number> {
-  const v = await getSetting("gracePeriodMinutes", { minutes: 59 });
-  return Math.max(0, Math.min(v.minutes ?? 59, 240));
-}
+export const getGracePeriodMinutes = unstable_cache(
+  async (): Promise<number> => {
+    const v = await getSetting("gracePeriodMinutes", { minutes: 59 });
+    return Math.max(0, Math.min(v.minutes ?? 59, 240));
+  },
+  ["grace-period-minutes"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
-// -- Per-request caches --
-// Header, Footer, page bodies, and receipt all need the same business info.
-// React cache() dedupes to a single DB query per request tree.
+// -- Per-request caches (harmless layering on top of cross-request) --
 export const getBusinessInfoCached = cache(getBusinessInfo);
 export const getGstRateCached = cache(getGstRate);
 
-// Human-friendly description of a tier, auto-generated from hours + percent.
-// Ignores the stored label so display always matches the actual numbers.
-// Example: { minHoursBefore: 48, refundPercent: 100 } -> "48 or more hours before pickup"
+// Human-friendly description of a tier
 export function cancellationTierDisplay(
   tier: { minHoursBefore: number; refundPercent: number },
   prevTier?: { minHoursBefore: number },
@@ -153,7 +198,6 @@ export function cancellationTierDisplay(
 }
 
 // -- SMS settings --
-
 export type SmsSettings = {
   pickupEnabled: boolean;
   pickupHoursBefore: number;
@@ -169,17 +213,21 @@ const SMS_DEFAULT_PICKUP_TEMPLATE =
 const SMS_DEFAULT_RETURN_TEMPLATE =
   "FernDrive: {vehicle} due back {returnDate} at {returnTime}, {returnLocation}. Running late? {phone}";
 
-export async function getSmsSettings(): Promise<SmsSettings> {
-  const v = await getSetting<Partial<SmsSettings>>("smsSettings", {});
-  return {
-    pickupEnabled: v.pickupEnabled ?? true,
-    pickupHoursBefore: Math.max(1, Math.min(v.pickupHoursBefore ?? 24, 72)),
-    pickupTemplate: v.pickupTemplate ?? SMS_DEFAULT_PICKUP_TEMPLATE,
-    returnEnabled: v.returnEnabled ?? true,
-    returnHoursBefore: Math.max(1, Math.min(v.returnHoursBefore ?? 4, 72)),
-    returnTemplate: v.returnTemplate ?? SMS_DEFAULT_RETURN_TEMPLATE,
-  };
-}
+export const getSmsSettings = unstable_cache(
+  async (): Promise<SmsSettings> => {
+    const v = await getSetting<Partial<SmsSettings>>("smsSettings", {});
+    return {
+      pickupEnabled: v.pickupEnabled ?? true,
+      pickupHoursBefore: Math.max(1, Math.min(v.pickupHoursBefore ?? 24, 72)),
+      pickupTemplate: v.pickupTemplate ?? SMS_DEFAULT_PICKUP_TEMPLATE,
+      returnEnabled: v.returnEnabled ?? true,
+      returnHoursBefore: Math.max(1, Math.min(v.returnHoursBefore ?? 4, 72)),
+      returnTemplate: v.returnTemplate ?? SMS_DEFAULT_RETURN_TEMPLATE,
+    };
+  },
+  ["sms-settings"],
+  { revalidate: 60, tags: ["settings"] },
+);
 
 export const SMS_DEFAULT_PICKUP = SMS_DEFAULT_PICKUP_TEMPLATE;
 export const SMS_DEFAULT_RETURN = SMS_DEFAULT_RETURN_TEMPLATE;

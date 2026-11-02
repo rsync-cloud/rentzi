@@ -1,5 +1,7 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWrite, requireRole } from "@/lib/auth/guard";
@@ -8,6 +10,11 @@ import { getStripe } from "@/lib/stripe";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isFuelLevel } from "@/lib/booking-inspection";
 import { z } from "zod";
+import { nzDateTimeToUtc } from "@/lib/nz-time";
+import { getMaxBookingWindowDays } from "@/lib/settings";
+import { findBookingConflict } from "@/lib/booking-conflicts";
+import { computePricing } from "@/lib/pricing";
+import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmation";
 
 async function loadBooking(id: string) {
   return prisma.booking.findUnique({
@@ -437,4 +444,194 @@ export async function getInspectionPhotoUrl(path: string): Promise<string | null
     .createSignedUrl(path, 3600);
   if (error || !data) return null;
   return data.signedUrl;
+}
+
+
+// -- Phase 3d-2a: Resend confirmation + Extend booking --
+
+export async function resendBookingConfirmation(
+  bookingId: string,
+): Promise<{ ok: true; email: string } | { ok: false; error: string }> {
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: "Unauthorized." };
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: {
+      vehicle: { include: { category: true, location: true } },
+      pickupLocation: true,
+      returnLocation: true,
+    },
+  });
+  if (!booking) return { ok: false, error: "Booking not found." };
+  if (!booking.vehicle) return { ok: false, error: "No vehicle allocated." };
+  if (booking.status === "Reserved") {
+    return { ok: false, error: "Booking is still Reserved (unpaid). Confirm payment first." };
+  }
+  if (!booking.guestEmail) {
+    return { ok: false, error: "Booking has no customer email on file." };
+  }
+
+  await sendBookingConfirmationEmail({
+    booking,
+    vehicle: booking.vehicle,
+    pickupLocation: booking.pickupLocation,
+    returnLocation: booking.returnLocation,
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "booking.resend_confirmation",
+    entity: "Booking",
+    entityId: bookingId,
+    after: { to: booking.guestEmail },
+  });
+
+  revalidatePath("/admin/bookings/" + bookingId);
+  return { ok: true, email: booking.guestEmail };
+}
+
+
+const extendSchema = z.object({
+  bookingId: z.string().min(1),
+  newReturnDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date (YYYY-MM-DD)"),
+  newReturnTime: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time (HH:MM)"),
+});
+
+export async function extendBooking(input: {
+  bookingId: string;
+  newReturnDate: string;
+  newReturnTime: string;
+}): Promise<
+  | { ok: true; newTotal: number; additionalCharge: number }
+  | { ok: false; error: string }
+> {
+  const auth = await requireRole(["super_admin", "manager"]);
+  if (!auth.ok)
+    return { ok: false, error: "Manager or Super Admin required to extend bookings." };
+
+  const parsed = extendSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
+  }
+  const d = parsed.data;
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: d.bookingId },
+    include: {
+      vehicle: true,
+      pickupLocation: true,
+      returnLocation: true,
+      items: true,
+    },
+  });
+  if (!booking) return { ok: false, error: "Booking not found." };
+  if (!booking.vehicle) return { ok: false, error: "Booking has no vehicle allocated." };
+  if (booking.status !== "Confirmed" && booking.status !== "Hired") {
+    return {
+      ok: false,
+      error: `Cannot extend a ${booking.status} booking. Only Confirmed or Hired bookings can be extended.`,
+    };
+  }
+
+  let newReturnUtc: Date;
+  try {
+    newReturnUtc = nzDateTimeToUtc(d.newReturnDate, d.newReturnTime);
+  } catch {
+    return { ok: false, error: "Invalid date/time combination." };
+  }
+
+  if (newReturnUtc <= booking.returnDate) {
+    return { ok: false, error: "New return must be after the current return date." };
+  }
+  if (newReturnUtc <= booking.pickupDate) {
+    return { ok: false, error: "Return must be after pickup." };
+  }
+
+  const maxWindow = await getMaxBookingWindowDays();
+  const maxReturn = new Date(booking.pickupDate.getTime() + maxWindow * 86_400_000);
+  if (newReturnUtc > maxReturn) {
+    return {
+      ok: false,
+      error: `Return date is too far out (max ${maxWindow} days from pickup).`,
+    };
+  }
+
+  const conflict = await findBookingConflict({
+    vehicleId: booking.vehicleId!,
+    pickupAt: booking.pickupDate,
+    returnAt: newReturnUtc,
+    excludeBookingId: booking.id,
+  });
+  if (conflict && !conflict.isExpiredDraft) {
+    return {
+      ok: false,
+      error: `Conflicts with booking ${conflict.reference}. Reschedule that booking or pick a different date.`,
+    };
+  }
+
+  const pricing = await computePricing({
+    vehicle: {
+      dailyRate: booking.vehicle.dailyRate,
+      oneWayEligible: booking.vehicle.oneWayEligible,
+    },
+    pickupDate: booking.pickupDate,
+    returnDate: newReturnUtc,
+    pickupLocationId: booking.pickupLocationId,
+    returnLocationId: booking.returnLocationId,
+    pickupLocationName: booking.pickupLocation.name,
+    returnLocationName: booking.returnLocation.name,
+    insuranceTierId: booking.insuranceTierId,
+    extras: booking.items.map((i) => ({ extraId: i.extraId, quantity: i.quantity })),
+    promoCode: booking.promoCode,
+    customerId: booking.customerId,
+    hasSecondDriver: booking.hasSecondDriver,
+    now: new Date(),
+  });
+
+  const oldTotal = booking.totalAmount;
+  const newTotal = pricing.total;
+  const additionalCharge = newTotal - oldTotal;
+
+  await prisma.booking.update({
+    where: { id: booking.id },
+    data: {
+      returnDate: newReturnUtc,
+      returnTime: d.newReturnTime,
+      baseAmount: pricing.baseAmount,
+      lengthDiscount: pricing.lengthDiscount,
+      promoDiscount: pricing.promoDiscount,
+      appliedDiscountKind: pricing.appliedDiscountKind,
+      appliedDiscountLabel: pricing.appliedDiscountLabel,
+      appliedDiscountAmount: pricing.appliedDiscountAmount,
+      extrasAmount: pricing.extrasAmount,
+      insuranceAmount: pricing.insuranceAmount,
+      oneWayFee: pricing.oneWayFee,
+      outOfHoursFee: pricing.outOfHoursFee,
+      gstAmount: pricing.gstAmount,
+      totalAmount: pricing.total,
+    },
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "booking.extend",
+    entity: "Booking",
+    entityId: booking.id,
+    before: { returnDate: booking.returnDate.toISOString(), totalAmount: oldTotal },
+    after: {
+      returnDate: newReturnUtc.toISOString(),
+      returnTime: d.newReturnTime,
+      totalAmount: newTotal,
+      additionalCharge,
+    },
+  });
+
+  revalidatePath(`/admin/bookings/${booking.id}`);
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin/calendar");
+  revalidatePath("/admin");
+  revalidatePath("/admin/pickups");
+
+  return { ok: true, newTotal, additionalCharge };
 }

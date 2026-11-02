@@ -10,9 +10,31 @@ function isAdminPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-function isMfaExempt(pathname: string): boolean {
+function isPublicAdminAuth(pathname: string): boolean {
   return (
     pathname === "/admin/login" ||
+    pathname === "/admin/forgot-password"
+  );
+}
+
+function shouldSkipAdminRewrite(pathname: string): boolean {
+  // Paths that exist at the app root and must not be prefixed with /admin
+  // when accessed via the admin subdomain.
+  return (
+    pathname.startsWith("/auth/") ||
+    pathname.startsWith("/api/") ||
+    pathname === "/reset-password" ||
+    pathname.startsWith("/reset-password/") ||
+    pathname === "/opengraph-image" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/favicon.ico"
+  );
+}
+
+function isMfaExempt(pathname: string): boolean {
+  return (
+    isPublicAdminAuth(pathname) ||
     pathname === "/admin/mfa" ||
     pathname.startsWith("/admin/mfa/") ||
     pathname === "/admin/profile/mfa" ||
@@ -25,23 +47,48 @@ export async function middleware(request: NextRequest) {
   const host = request.headers.get("host");
   const isDev = process.env.NODE_ENV === "development";
 
-  // 1. Rewrite admin subdomain to /admin
-  if (isAdminHost(host) && !isAdminPath(url.pathname)) {
+  // 1. Rewrite admin subdomain paths to /admin/* (except app-root paths
+  //    like /auth/callback, /reset-password, /api/*)
+  if (
+    isAdminHost(host) &&
+    !isAdminPath(url.pathname) &&
+    !shouldSkipAdminRewrite(url.pathname)
+  ) {
     const rewriteUrl = url.clone();
     rewriteUrl.pathname = `/admin${url.pathname}`;
     return NextResponse.rewrite(rewriteUrl);
   }
 
-  // 2. Block direct /admin on the main domain in production
+  // 2. Block direct /admin on main domain in production
   if (!isDev && isAdminPath(url.pathname) && !isAdminHost(host)) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // 3. Refresh Supabase session
-  const { supabaseResponse, user } = await updateSession(request);
+  // 3. Refresh Supabase session (with stale-token recovery)
+  let supabaseResponse: NextResponse = NextResponse.next({ request });
+  let user: Awaited<ReturnType<typeof updateSession>>["user"] = null;
+  try {
+    const result = await updateSession(request);
+    supabaseResponse = result.supabaseResponse;
+    user = result.user;
+  } catch (e) {
+    // Stale or invalid refresh token — clear auth cookies and treat as logged out
+    console.warn(
+      "[middleware] session refresh failed, clearing:",
+      (e as Error).message,
+    );
+    request.cookies.getAll().forEach((cookie) => {
+      if (
+        cookie.name.startsWith("sb-") &&
+        cookie.name.includes("auth-token")
+      ) {
+        supabaseResponse.cookies.delete(cookie.name);
+      }
+    });
+  }
 
-  // 4. Require auth for /admin (except login)
-  if (isAdminPath(url.pathname) && url.pathname !== "/admin/login" && !user) {
+  // 4. Require auth for /admin (except public auth pages)
+  if (isAdminPath(url.pathname) && !isPublicAdminAuth(url.pathname) && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/admin/login";
     return NextResponse.redirect(loginUrl);
@@ -60,11 +107,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/account", request.url));
   }
 
-  // 5. If user has MFA enrolled, require aal2 (except on MFA pages)
+  // 5. MFA enforcement for admin
   if (user && isAdminPath(url.pathname) && !isMfaExempt(url.pathname)) {
-    const hasVerified = (user.factors ?? []).some((f) => f.status === "verified");
+    const hasVerified = (user.factors ?? []).some(
+      (f) => f.status === "verified",
+    );
     if (hasVerified) {
-      // Assay level is stored on the session JWT - `getAuthenticatorAssuranceLevel` reads it
       const { createServerClient } = await import("@supabase/ssr");
       const supabase = createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -76,7 +124,8 @@ export async function middleware(request: NextRequest) {
           },
         },
       );
-      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const { data: aal } =
+        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (aal?.currentLevel !== "aal2") {
         const mfaUrl = request.nextUrl.clone();
         mfaUrl.pathname = "/admin/mfa";

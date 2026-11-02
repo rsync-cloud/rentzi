@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
@@ -65,6 +65,7 @@ export async function saveDiscountRuleAction(input: {
     after: { active: d.active, configJson: jsonValue },
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }
@@ -125,6 +126,7 @@ export async function saveLengthDiscountAction(input: {
     after: { active: d.active, configJson: jsonValue },
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }

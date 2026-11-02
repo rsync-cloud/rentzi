@@ -68,6 +68,7 @@ export default async function FleetPage({
             <FleetSort currentSort={sort} />
           </div>
 
+          <h2 className="sr-only">Available vehicles</h2>
           {sorted.length === 0 ? (
             <FleetEmptyState
               categoryName={activeCategoryName}
@@ -87,7 +88,7 @@ export default async function FleetPage({
       </div>
 
       <section className="mt-16 rounded-sm border border-fog bg-bush p-8 text-bone md:p-12">
-        <p className="eyebrow text-bone/60">CAN&rsquo;T SEE WHAT YOU NEED?</p>
+        <p className="eyebrow text-bone/80">CAN&rsquo;T SEE WHAT YOU NEED?</p>
         <h2 className="mt-3 max-w-2xl text-bone">
           People movers, utes, EVs, long-term - we source on request.
         </h2>

@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 import { PromoCodeForm } from "@/components/admin/promo-code-form";
 import { formatNZD, formatDate } from "@/lib/format";
+import { DeletePromoButton } from "@/components/admin/delete-promo-button";
 
 export const metadata = { title: "Edit promo code" };
 
@@ -68,6 +69,18 @@ export default async function EditPromoPage({ params }: { params: Promise<{ id: 
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {used === 0 && (
+        <section className="rounded-sm border border-error/40 bg-error/5 p-5">
+          <p className="eyebrow text-error">DANGER ZONE</p>
+          <p className="mt-2 text-sm text-stone">
+            This code has never been redeemed. You can delete it permanently.
+          </p>
+          <div className="mt-3">
+            <DeletePromoButton promoId={promo.id} promoCode={promo.code} />
+          </div>
         </section>
       )}
     </div>

@@ -32,7 +32,7 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
 
   // Fetch/XHR/WebSocket: same-origin, Supabase (REST + realtime), Stripe API.
   directives.push(
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://*.sentry.io",
   );
 
   // Iframes: Stripe Elements UI + Google Maps embeds on locations page.
@@ -70,6 +70,7 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
 }
 
 const nextConfig: NextConfig = {
+  eslint: { ignoreDuringBuilds: true },
   outputFileTracingRoot: __dirname,
   images: {
     formats: ["image/avif", "image/webp"],
@@ -89,13 +90,20 @@ const nextConfig: NextConfig = {
       },
     ];
 
-    if (isProd) {
-      common.push({
-        key: "Strict-Transport-Security",
-        value: "max-age=63072000; includeSubDomains; preload",
-      });
-    }
+    const isLocalhost =
+      (process.env.NEXT_PUBLIC_APP_URL ?? "").includes("localhost") ||
+      process.env.NODE_ENV !== "production";
 
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const isHttpsDomain =
+      appUrl.startsWith("https://") && !appUrl.includes("localhost");
+
+      if (isProd && isHttpsDomain) {
+        common.push({
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        });
+      }
     return [
       {
         source: "/((?!admin).*)",

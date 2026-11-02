@@ -6,9 +6,11 @@ import {
   markBookingClosed,
   cancelBookingAdmin,
   refundBooking,
+  resendBookingConfirmation,
 } from "@/app/(admin)/admin/(shell)/bookings/actions";
 import { formatNZD } from "@/lib/format";
 import { InspectionModal } from "@/components/admin/inspection-modal";
+import { ExtendBookingModal } from "@/components/admin/extend-booking-modal";
 
 type Role = "super_admin" | "manager" | "staff" | "read_only";
 
@@ -49,6 +51,9 @@ export function BookingActions({
   const [modalMode, setModalMode] = useState<"pickup" | "return" | null>(null);
   const [refundOpen, setRefundOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [resendPending, setResendPending] = useState(false);
+  const [resendEmail, setResendEmail] = useState<string | null>(null);
   const [refundAmountStr, setRefundAmountStr] = useState((refundableAmount / 100).toFixed(2));
   const [refundReason, setRefundReason] = useState("");
   const [cancelReason, setCancelReason] = useState("");
@@ -75,6 +80,18 @@ export function BookingActions({
       () => refundBooking(bookingId, cents, refundReason.trim()),
       () => { setRefundOpen(false); setRefundReason(""); },
     );
+  }
+
+  function onResendConfirmation() {
+    setError(null);
+    setResendEmail(null);
+    setResendPending(true);
+    (async () => {
+      const res = await resendBookingConfirmation(bookingId);
+      setResendPending(false);
+      if (!res.ok) { setError(res.error); return; }
+      setResendEmail(res.email);
+    })();
   }
 
   function onCancelSubmit(e: React.FormEvent) {
@@ -146,6 +163,24 @@ export function BookingActions({
             Issue refund
           </button>
         )}
+        {(status === "Confirmed" || status === "Hired" || status === "Returned" || status === "Closed") && (
+          <button
+            onClick={onResendConfirmation}
+            disabled={pending || resendPending}
+            className="rounded-sm border border-fog px-4 py-2 text-sm font-medium text-stone hover:border-stone hover:text-ink disabled:opacity-60"
+          >
+            {resendPending ? "Sending..." : "Resend confirmation email"}
+          </button>
+        )}
+        {canManagePayments && (status === "Confirmed" || status === "Hired") && (
+          <button
+            onClick={() => setExtendOpen(true)}
+            disabled={pending}
+            className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60"
+          >
+            Extend booking
+          </button>
+        )}
         {canCancel && (
           <button
             onClick={() => setCancelOpen(true)}
@@ -164,6 +199,11 @@ export function BookingActions({
       )}
 
       {error && <p className="mt-3 rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{error}</p>}
+      {resendEmail && (
+        <p className="mt-3 rounded-sm border border-success/40 bg-success/10 px-3 py-2 text-xs text-success">
+          Confirmation email sent to {resendEmail}
+        </p>
+      )}
 
       {modalMode && (
         <InspectionModal
@@ -179,6 +219,18 @@ export function BookingActions({
           pickupDateIso={pickupDateIso}
           returnDateIso={returnDateIso}
           onClose={() => setModalMode(null)}
+        />
+      )}
+
+      {extendOpen && (
+        <ExtendBookingModal
+          bookingId={bookingId}
+          reference={reference}
+          vehicleName={vehicleName}
+          currentReturnDateIso={returnDateIso}
+          pickupDateIso={pickupDateIso}
+          currentTotal={paidAmount}
+          onClose={() => setExtendOpen(false)}
         />
       )}
 

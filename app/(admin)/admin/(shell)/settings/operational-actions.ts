@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
@@ -119,6 +119,7 @@ export async function saveOperationalSettingsAction(input: {
     after: d,
   });
 
+  revalidateTag("settings");
   revalidatePath("/admin/settings");
   return { ok: true };
 }

@@ -53,7 +53,7 @@ export async function Footer() {
 
         {columns.map((col) => (
           <div key={col.title}>
-            <p className="eyebrow text-bone/60">{col.title}</p>
+            <p className="eyebrow text-bone/80">{col.title}</p>
             <ul className="mt-4 space-y-2">
               {col.links.map((link) => (
                 <li key={link.href}>
@@ -71,7 +71,7 @@ export async function Footer() {
       </div>
 
       <div className="border-t border-bone/15">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/60 md:flex-row md:items-center md:justify-between md:px-6">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/80 md:flex-row md:items-center md:justify-between md:px-6">
           <p>
             &copy; {year} {displayName}.{gstLine}
           </p>
