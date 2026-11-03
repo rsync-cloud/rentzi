@@ -3,6 +3,7 @@ import { FernMark } from "@/components/brand/fern-mark";
 import { getCurrentUser } from "@/lib/auth/customer";
 import { getBusinessInfoCached } from "@/lib/settings";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { MobileNav } from "@/components/customer/mobile-nav";
 
 const nav = [
   { href: "/fleet", label: "Fleet" },
@@ -25,7 +26,7 @@ export async function Header() {
     : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-fog bg-bone/95 backdrop-blur-none">
+    <header className="sticky top-0 z-40 border-b border-fog bg-bone/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 md:px-6">
         <Link href="/" className="flex items-center gap-2" aria-label="FernDrive home">
           <FernMark className="h-7 w-7 text-bush" />
@@ -50,23 +51,25 @@ export async function Header() {
           {displayPhone && telHref && (
             <a
               href={telHref}
-              className="hidden text-sm font-medium text-stone hover:text-ink sm:block"
+              className="hidden text-sm font-medium text-stone hover:text-ink md:block"
             >
               {displayPhone}
             </a>
           )}
-          <ThemeToggle />
+          <div className="hidden md:block">
+            <ThemeToggle />
+          </div>
           {user ? (
             <Link
               href="/account"
-              className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink transition-colors duration-200 hover:bg-ink hover:text-bone"
+              className="hidden rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink transition-colors duration-200 hover:bg-ink hover:text-bone md:inline-block"
             >
               My account
             </Link>
           ) : (
             <Link
               href="/login"
-              className="hidden text-sm font-medium text-stone hover:text-ink sm:block"
+              className="hidden text-sm font-medium text-stone hover:text-ink md:block"
             >
               Sign in
             </Link>
@@ -77,6 +80,12 @@ export async function Header() {
           >
             Book now
           </Link>
+          <MobileNav
+            navItems={nav}
+            isSignedIn={!!user}
+            phone={displayPhone}
+            telHref={telHref}
+          />
         </div>
       </div>
     </header>
