@@ -37,9 +37,15 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
-    return NextResponse.redirect(
-      new URL(`/search?error=${encodeURIComponent(res.error)}`, url.origin),
-    );
+    const qs = new URLSearchParams({
+      pickupLocation: sp.get("pickupLocationName")!,
+      pickupDate: sp.get("pickupDate")!,
+      pickupTime: sp.get("pickupTime")!,
+      returnDate: sp.get("returnDate")!,
+      returnTime: sp.get("returnTime")!,
+      error: res.error,
+    });
+    return NextResponse.redirect(new URL(`/search?${qs.toString()}`, url.origin));
   }
 
   // Set cookie on the redirect response - this is what a Route Handler can do

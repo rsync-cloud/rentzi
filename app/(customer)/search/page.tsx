@@ -19,6 +19,7 @@ export default async function SearchPage({
     pickupTime?: string;
     returnDate?: string;
     returnTime?: string;
+    error?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -155,6 +156,12 @@ export default async function SearchPage({
           }}
         />
       </section>
+
+      {sp.error && (
+        <div className="mb-6 rounded-sm border border-error/40 bg-error/10 px-4 py-3 text-sm text-error">
+          {sp.error}
+        </div>
+      )}
 
       <div className="mb-6">
         <DiscountBanner context="search" />
