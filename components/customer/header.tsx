@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FernMark } from "@/components/brand/fern-mark";
 import { getCurrentUser } from "@/lib/auth/customer";
 import { getBusinessInfoCached } from "@/lib/settings";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const nav = [
   { href: "/fleet", label: "Fleet" },
@@ -54,6 +55,7 @@ export async function Header() {
               {displayPhone}
             </a>
           )}
+          <ThemeToggle />
           {user ? (
             <Link
               href="/account"

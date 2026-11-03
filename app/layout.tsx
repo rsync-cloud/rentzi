@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { fraunces, instrumentSans, jetbrainsMono } from "@/lib/fonts";
 import "./globals.css";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://ferndrive.co.nz"),
@@ -23,9 +24,12 @@ export default function RootLayout({
   return (
     <html
       lang="en-NZ"
+      suppressHydrationWarning
       className={`${fraunces.variable} ${instrumentSans.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-dvh bg-bone text-ink antialiased">{children}</body>
+      <body className="min-h-dvh bg-bone text-ink antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

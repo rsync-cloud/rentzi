@@ -91,6 +91,54 @@
   }
 }
 
+/* ── Dark mode overrides ── */
+/* Only the semantic tokens are overridden. Brand identity (bush green,
+   rust accent, Fraunces serif, Instrument Sans) is preserved — this is
+   FernDrive at night, not a different brand. */
+
+   .dark {
+    --color-ink: #f5f1e9;      /* warm ivory (was warm black) */
+    --color-bone: #16130f;     /* warm near-black (was warm off-white) */
+    --color-white: #23201a;    /* elevated card surface */
+    --color-fog: #3f3b34;      /* border */
+    --color-stone: #a8a297;    /* muted text */
+    --color-bush: #4a7c59;     /* brighter bush for visibility on dark */
+    --color-bush-dark: #3a6650;
+    --color-rust: #e88356;     /* brighter rust for text contrast on dark */
+    --color-rust-dark: #d4663a;
+    --color-sage: #a4b8ab;
+    --color-clay: #d9b89f;
+    --color-success: #78b99a;
+    --color-warning: #e6b56b;
+    --color-error: #e48b8b;
+    --color-info: #7da1c4;
+
+    /* :root variable mirrors — these are used by some components */
+    --ink: #f5f1e9;
+    --bone: #16130f;
+    --white: #23201a;
+    --fog: #3f3b34;
+    --stone: #a8a297;
+    --bush: #4a7c59;
+    --bush-dark: #3a6650;
+    --rust: #e88356;
+    --rust-dark: #d4663a;
+    --sage: #a4b8ab;
+    --clay: #d9b89f;
+    --success: #78b99a;
+    --warning: #e6b56b;
+    --error: #e48b8b;
+    --info: #7da1c4;
+  }
+
+  /* Background and text color transition (subtle, respects reduced-motion) */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      transition: background-color 220ms cubic-bezier(.2, .7, .2, 1),
+                  color 220ms cubic-bezier(.2, .7, .2, 1);
+    }
+  }
+
 @layer utilities {
   .eyebrow {
     font-family: var(--font-sans);
