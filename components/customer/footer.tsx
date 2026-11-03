@@ -39,27 +39,27 @@ export async function Footer() {
   const gstLine = business.gstNumber ? ` NZ GST ${business.gstNumber}.` : "";
 
   return (
-    <footer className="mt-24 border-t border-fog bg-bush text-bone">
+    <footer className="mt-24 border-t border-fog bg-bush text-bone dark:bg-white dark:text-ink">
       <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-16 md:grid-cols-4 md:px-6">
         <div className="md:col-span-1">
           <div className="flex items-center gap-2">
-            <FernMark className="h-7 w-7 text-bone" />
+            <FernMark className="h-7 w-7 text-bone dark:text-ink" />
             <span className="font-display text-xl font-semibold">FernDrive</span>
           </div>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-bone/70">
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-bone/80 dark:text-ink/70">
             New Zealand car rental. Auckland and Hamilton. NZ owned, no hidden fees.
           </p>
         </div>
 
         {columns.map((col) => (
           <div key={col.title}>
-            <p className="eyebrow text-bone/80">{col.title}</p>
+            <p className="eyebrow text-bone/80 dark:text-ink/70">{col.title}</p>
             <ul className="mt-4 space-y-2">
               {col.links.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-bone/80 transition-colors hover:text-bone"
+                    className="text-sm text-bone/80 transition-colors hover:text-bone dark:text-ink/70 dark:hover:text-ink"
                   >
                     {link.label}
                   </Link>
@@ -70,8 +70,8 @@ export async function Footer() {
         ))}
       </div>
 
-      <div className="border-t border-bone/15">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/80 md:flex-row md:items-center md:justify-between md:px-6">
+      <div className="border-t border-bone/15 dark:border-ink/15">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/80 dark:text-ink/70 md:flex-row md:items-center md:justify-between md:px-6">
           <p>
             &copy; {year} {displayName}.{gstLine}
           </p>
