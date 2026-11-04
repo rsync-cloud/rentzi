@@ -7,6 +7,7 @@ import { formatNZD } from "@/lib/format";
 import { getMaxBookingWindowDays, getSearchTimeRange } from "@/lib/settings";
 import { SearchWidget } from "@/components/customer/search-widget";
 import { DiscountBanner } from "@/components/customer/discount-banner";
+import { SearchRevalidator } from "@/components/customer/search-revalidator";
 
 export const metadata = { title: "Search" };
 
@@ -130,6 +131,7 @@ export default async function SearchPage({
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+      <SearchRevalidator />
       <header className="mb-6">
         <p className="eyebrow">SEARCH RESULTS</p>
         <h1 className="mt-2 text-ink">
@@ -198,6 +200,7 @@ export default async function SearchPage({
               <li key={vehicle.id}>
                 <Link
                   href={`/booking/new?${qs}`}
+                  prefetch={false}
                   className="grid gap-4 rounded-sm border border-fog bg-white p-4 hover:border-stone sm:grid-cols-[160px_1fr_auto] sm:items-center"
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden rounded-sm border border-fog bg-fog/40">

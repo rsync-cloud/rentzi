@@ -49,16 +49,33 @@ export async function createDraftBooking(input: {
   const now = new Date();
 
   // Availability check AT DRAFT CREATION - catch conflicts earlier than payment
-  const { hasBookingConflict } = await import("@/lib/booking-conflicts");
-  if (await hasBookingConflict({
+  const { findBookingConflict } = await import("@/lib/booking-conflicts");
+  const conflict = await findBookingConflict({
     vehicleId: vehicle.id,
     pickupAt,
     returnAt,
-  })) {
+  });
+  if (conflict && !conflict.isExpiredDraft) {
+    console.warn(
+      "[createDraftBooking] active conflict:",
+      conflict.reference,
+      "vehicle=", vehicle.id,
+      "pickup=", pickupAt.toISOString(),
+      "return=", returnAt.toISOString(),
+    );
     return {
       ok: false,
-      error: "This vehicle is no longer available for those dates. Please start a new search.",
+      error: `This vehicle is currently on hold for those dates. If you started a booking recently, use the link in your email to resume. Otherwise try again shortly, or contact us and we'll book it for you.`,
     };
+  }
+  if (conflict && conflict.isExpiredDraft) {
+    console.warn(
+      "[createDraftBooking] ignoring expired draft (not blocking):",
+      conflict.reference,
+      "vehicle=", vehicle.id,
+      "pickup=", pickupAt.toISOString(),
+      "return=", returnAt.toISOString(),
+    );
   }
 
   // Server-side: pickup must be in the future with a lead-time buffer
@@ -115,7 +132,7 @@ export async function createDraftBooking(input: {
       pickupTime: input.pickupTime,
       returnDate: returnAt,
       returnTime: input.returnTime,
-      status: "Reserved",
+      status: "Draft",
       source: "Web",
       baseAmount: pricing.baseAmount,
       lengthDiscount: pricing.lengthDiscount,

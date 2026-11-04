@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   // First reminder: created 55-65 min ago
   const firstReminderDue = await prisma.booking.findMany({
     where: {
-      status: "Reserved",
+      status: "Draft",
       guestEmail: { not: null },
       accessToken: { not: null },
       abandonedEmail1SentAt: null,

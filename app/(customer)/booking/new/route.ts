@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createDraftBooking } from "../actions";
 import { bookingCookieName, bookingCookieOptions } from "@/lib/booking-access";
+import { prisma } from "@/lib/prisma";
+import { nzDateTimeToUtc } from "@/lib/nz-time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,30 +28,73 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const vehicleId = sp.get("vehicleId")!;
+  const pickupLocationName = sp.get("pickupLocationName")!;
+  const returnLocationName = sp.get("returnLocationName")!;
+  const pickupDate = sp.get("pickupDate")!;
+  const pickupTime = sp.get("pickupTime")!;
+  const returnDate = sp.get("returnDate")!;
+  const returnTime = sp.get("returnTime")!;
+
+  // Resume-own-draft: if this browser holds an active draft for the same
+  // vehicle + dates, redirect into it instead of creating a duplicate.
+  const existingDraftIds = request.cookies
+    .getAll()
+    .filter((c) => c.name.startsWith("bk_"))
+    .map((c) => c.name.slice(3));
+
+  if (existingDraftIds.length > 0) {
+    try {
+      const pickupAt = nzDateTimeToUtc(pickupDate, pickupTime);
+      const returnAt = nzDateTimeToUtc(returnDate, returnTime);
+      const existing = await prisma.booking.findFirst({
+        where: {
+          id: { in: existingDraftIds },
+          vehicleId,
+          status: "Draft",
+          pickupDate: pickupAt,
+          returnDate: returnAt,
+          OR: [{ expiresAt: { gt: new Date() } }, { expiresAt: null }],
+          accessToken: { not: null },
+        },
+        select: { id: true, accessToken: true },
+      });
+      if (existing && existing.accessToken) {
+        const redirect = NextResponse.redirect(new URL(`/booking/${existing.id}`, url.origin));
+        redirect.cookies.set(
+          bookingCookieName(existing.id),
+          existing.accessToken,
+          bookingCookieOptions(),
+        );
+        return redirect;
+      }
+    } catch {
+      // Fall through to fresh draft on any lookup error
+    }
+  }
+
   const res = await createDraftBooking({
-    vehicleId: sp.get("vehicleId")!,
-    pickupLocationName: sp.get("pickupLocationName")!,
-    returnLocationName: sp.get("returnLocationName")!,
-    pickupDate: sp.get("pickupDate")!,
-    pickupTime: sp.get("pickupTime")!,
-    returnDate: sp.get("returnDate")!,
-    returnTime: sp.get("returnTime")!,
+    vehicleId,
+    pickupLocationName,
+    returnLocationName,
+    pickupDate,
+    pickupTime,
+    returnDate,
+    returnTime,
   });
 
   if (!res.ok) {
     const qs = new URLSearchParams({
-      pickupLocation: sp.get("pickupLocationName")!,
-      pickupDate: sp.get("pickupDate")!,
-      pickupTime: sp.get("pickupTime")!,
-      returnDate: sp.get("returnDate")!,
-      returnTime: sp.get("returnTime")!,
+      pickupLocation: pickupLocationName,
+      pickupDate,
+      pickupTime,
+      returnDate,
+      returnTime,
       error: res.error,
     });
     return NextResponse.redirect(new URL(`/search?${qs.toString()}`, url.origin));
   }
 
-  // Set cookie on the redirect response - this is what a Route Handler can do
-  // and a Server Component cannot.
   const redirect = NextResponse.redirect(new URL(`/booking/${res.id}`, url.origin));
   redirect.cookies.set(
     bookingCookieName(res.id),

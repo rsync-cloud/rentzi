@@ -12,14 +12,15 @@ declare global {
 export function LeaveGuard() {
   const pathname = usePathname();
 
-  const isTerminal =
-    pathname.endsWith("/confirmation") ||
-    pathname.endsWith("/expired") ||
-    pathname.endsWith("/cancel") ||
-    pathname.endsWith("/receipt");
+  // Only warn when the customer is on Step 5 (review/consent) or Step 6 (payment).
+  // Steps 1-4 are cheap to rebuild from a fresh draft - a browser-back from
+  // those should be silent. Step 5 records legal consent; Step 6 creates a
+  // Stripe payment intent. Losing progress on those two is expensive.
+  const isCommittedStep =
+    pathname.endsWith("/review") || pathname.endsWith("/payment");
 
   useEffect(() => {
-    if (isTerminal) return;
+    if (!isCommittedStep) return;
 
     const handler = (e: BeforeUnloadEvent) => {
       // Don't warn while payment is actively being submitted - Stripe is
@@ -33,7 +34,7 @@ export function LeaveGuard() {
 
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [isTerminal]);
+  }, [isCommittedStep]);
 
   return null;
 }

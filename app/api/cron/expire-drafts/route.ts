@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const cutoff = new Date(Date.now() - 3_600_000);
   const result = await prisma.booking.deleteMany({
     where: {
-      status: "Reserved",
+      status: "Draft",
       expiresAt: { not: null, lte: cutoff },
     },
   });

@@ -53,7 +53,14 @@ export async function getApprovedReviews(take = 20) {
     where: { status: "Approved" },
     include: {
       customer: { select: { firstName: true, lastName: true } },
-      vehicle: { select: { make: true, model: true } },
+      vehicle: {
+        select: {
+          make: true,
+          model: true,
+          slug: true,
+          category: { select: { slug: true } },
+        },
+      },
     },
     orderBy: { createdAt: "desc" },
     take,

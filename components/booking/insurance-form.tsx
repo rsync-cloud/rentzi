@@ -69,7 +69,6 @@ export function InsuranceForm({
       </ul>
       <div className="flex items-center gap-3">
         <p className="text-xs text-stone">
-          {saving ? "Saving…" : "Price updates as you change cover"}
         </p>
         <button onClick={saveAndContinue} disabled={pending || saving} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
           {pending ? "Saving…" : "Save and continue"}
