@@ -176,7 +176,7 @@ export default async function VehiclePage({
 
           <div className="mt-10">
             <h2 className="text-xl text-ink">Optional extras</h2>
-            <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+            <ul className="mt-4 grid gap-x-10 gap-y-3 text-sm sm:grid-cols-2">
               {extras.map((e) => (
                 <li key={e.id} className="flex justify-between border-b border-fog/60 pb-2">
                   <span className="text-ink">{e.name}</span>

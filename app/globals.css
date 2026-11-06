@@ -204,3 +204,120 @@ select:not([multiple]):not([size]) {
 .dark select:not([multiple]):not([size]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23A8A297' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
 }
+
+
+/* === C6: Accessibility & mobile foundations === */
+
+/* Universal focus ring - consistent, high-contrast, visible on every
+   interactive element. Individual components can override but nothing
+   should end up with no visible focus. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-rust);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Dark mode: rust sits on dark bone, use the brighter variant */
+.dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: #E88356;
+}
+
+/* Remove the outline for mouse focus (focus-visible only shows keyboard) */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Smooth scrolling - only if the user hasn't asked for reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Skip link target - hidden until focused */
+.sr-skip:focus,
+.sr-skip:focus-visible {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  width: auto;
+  height: auto;
+  padding: 10px 18px;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  background: var(--color-ink);
+  color: var(--color-bone);
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Prevent iOS auto-zoom on input focus - font-size must be >= 16px on mobile */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Minimum tap target - applies to compact icon buttons and inline actions
+   where the visual box is smaller than 44x44 */
+:where(button, a[role="button"], [role="button"]) {
+  min-height: 40px;
+}
+
+/* Never cause horizontal scroll on small screens - safegaurd */
+html,
+body {
+  overflow-x: hidden;
+}
+
+/* Disabled states - cursor feedback + reduce opacity uniformly */
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+
+/* === C6: Fun mode - car cursor === */
+/* Opt-in via footer toggle. Off by default. Interactive elements keep the
+   standard pointer (hand) so hover feedback is preserved. Text inputs,
+   selection, and admin pages are unaffected. */
+
+/* Car silhouette, side profile facing right. 32x32 viewBox, hotspot at
+   front-center for a natural "leading" position. Dark ink body with
+   rust accent stripe. */
+.fun-mode-car-cursor {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M2 22 L3 17 L8 15 L13 11 L22 11 L26 15 L30 17 L30 22 L27 22 A3 3 0 0 0 21 22 L11 22 A3 3 0 0 0 5 22 Z' fill='%231C1B18' stroke='%23B8542A' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M13 15 L18 15' stroke='%23B8542A' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='22' r='2.2' fill='%231C1B18' stroke='%23B8542A' stroke-width='1'/%3E%3Ccircle cx='24' cy='22' r='2.2' fill='%231C1B18' stroke='%23B8542A' stroke-width='1'/%3E%3C/svg%3E") 16 20, auto;
+}
+
+/* Interactive elements keep a working cursor - hand pointer */
+.fun-mode-car-cursor a,
+.fun-mode-car-cursor button,
+.fun-mode-car-cursor [role="button"],
+.fun-mode-car-cursor select,
+.fun-mode-car-cursor summary,
+.fun-mode-car-cursor input[type="submit"],
+.fun-mode-car-cursor input[type="button"],
+.fun-mode-car-cursor input[type="checkbox"],
+.fun-mode-car-cursor input[type="radio"],
+.fun-mode-car-cursor input[type="file"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M2 22 L3 17 L8 15 L13 11 L22 11 L26 15 L30 17 L30 22 L27 22 A3 3 0 0 0 21 22 L11 22 A3 3 0 0 0 5 22 Z' fill='%231C1B18' stroke='%23F5F1E9' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M13 15 L18 15' stroke='%23F5F1E9' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='22' r='2.2' fill='%231C1B18' stroke='%23F5F1E9' stroke-width='1'/%3E%3Ccircle cx='24' cy='22' r='2.2' fill='%231C1B18' stroke='%23F5F1E9' stroke-width='1'/%3E%3C/svg%3E") 16 20, pointer;
+}
+
+/* Text inputs and textareas keep the caret cursor - critical for usability */
+.fun-mode-car-cursor input[type="text"],
+.fun-mode-car-cursor input[type="email"],
+.fun-mode-car-cursor input[type="tel"],
+.fun-mode-car-cursor input[type="date"],
+.fun-mode-car-cursor input[type="time"],
+.fun-mode-car-cursor input[type="number"],
+.fun-mode-car-cursor input[type="password"],
+.fun-mode-car-cursor input[type="search"],
+.fun-mode-car-cursor textarea {
+  cursor: text;
+}

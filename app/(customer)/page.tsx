@@ -7,6 +7,7 @@ import { SectionHeading } from "@/components/customer/section-heading";
 import { DiscountBanner } from "@/components/customer/discount-banner";
 import { getFeaturedVehicles, getLocations, getInsuranceTiers, getApprovedReviews } from "@/lib/data";
 import { getSearchTimeRange, getMaxBookingWindowDays, getFreeCancellationHours } from "@/lib/settings";
+import { getActiveOffers } from "@/lib/discounts";
 import { formatNZD } from "@/lib/format";
 import { JsonLd } from "@/components/seo/json-ld";
 import { buildHomeJsonLd, buildFaqJsonLd } from "@/lib/seo";
@@ -52,7 +53,7 @@ const whyItems = [
 ];
 
 export default async function HomePage() {
-  const [vehicles, locations, tiers, timeRange, maxBookingWindowDays, reviews, reviewStats, freeCancelHours] = await Promise.all([
+  const [vehicles, locations, tiers, timeRange, maxBookingWindowDays, reviews, reviewStats, freeCancelHours, activeOffers] = await Promise.all([
     getFeaturedVehicles(6),
     getLocations(),
     getInsuranceTiers(),
@@ -70,6 +71,7 @@ export default async function HomePage() {
         count: r._count._all,
       })),
     getFreeCancellationHours(),
+    getActiveOffers(),
   ]);
 
   const homeJsonLd = await buildHomeJsonLd();
@@ -132,12 +134,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Discount banner - state, no animation */}
-      <section className="border-b border-fog bg-bone">
-        <div className="mx-auto max-w-[1200px] px-4 py-4 md:px-6">
-          <DiscountBanner context="home" />
-        </div>
-      </section>
+      {/* Discount banner - only render if there are active offers */}
+      {activeOffers.length > 0 && (
+        <section className="border-b border-fog bg-bone">
+          <div className="mx-auto max-w-[1200px] px-4 py-4 md:px-6">
+            <DiscountBanner context="home" />
+          </div>
+        </section>
+      )}
 
       <TrustBadges freeCancelHours={freeCancelHours} />
 

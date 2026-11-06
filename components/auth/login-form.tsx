@@ -76,7 +76,7 @@ export function LoginForm() {
             href="/forgot-password"
             className="text-xs text-rust hover:underline"
           >
-            Forgot?
+            Forgot Password?
           </a>
         </div>
         <input

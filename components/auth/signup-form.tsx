@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { PasswordField } from "./password-field";
 import { newPasswordSchema, scoreStrength } from "@/lib/validations/password";
 
-export function SignupForm() {
+function SignupFormInner() {
   const router = useRouter();
+  const params = useSearchParams();
+  // Honor ?next= so a signup started mid-booking returns to the same
+  // booking step. Fallback to /account/welcome for organic signups from
+  // /signup with no context.
+  const next = params.get("next") ?? "/account/welcome";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -37,11 +43,11 @@ export function SignupForm() {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/account/welcome`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
     if (error) { setError(error.message); setPending(false); return; }
-    if (data.session) { router.push("/account/welcome"); router.refresh(); return; }
+    if (data.session) { router.push(next); router.refresh(); return; }
     setSent(true); setPending(false);
   }
 
@@ -78,11 +84,20 @@ export function SignupForm() {
         <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{error}</p>
       )}
 
+      <div className="rounded-sm border border-fog bg-bone p-3">
+        <p className="text-xs font-medium text-ink">With an account you get:</p>
+        <ul className="mt-1.5 space-y-1 text-xs text-stone">
+          <li>- All bookings in one place</li>
+          <li>- Saved driver details for faster checkout</li>
+          <li>- Self-service cancellation and document upload</li>
+        </ul>
+      </div>
+
       <button
         type="submit" disabled={pending}
         className="w-full rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
       >
-        {pending ? "Creating account…" : "Create account"}
+        {pending ? "Creating account..." : "Create account"}
       </button>
 
       <p className="text-[11px] leading-relaxed text-stone">
@@ -92,5 +107,13 @@ export function SignupForm() {
         You can also book as a guest - an account just keeps your bookings together.
       </p>
     </form>
+  );
+}
+
+export function SignupForm() {
+  return (
+    <Suspense fallback={<div className="min-h-96" />}>
+      <SignupFormInner />
+    </Suspense>
   );
 }

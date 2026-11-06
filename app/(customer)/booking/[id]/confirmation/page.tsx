@@ -8,6 +8,7 @@ import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { formatNZD } from "@/lib/format";
 import { WhatsAppShare } from "@/components/booking/whatsapp-share";
 import { getBusinessInfoCached } from "@/lib/settings";
+import { ConfirmationCelebration } from "@/components/fun/confirmation-celebration";
 
 export default async function ConfirmationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -160,6 +161,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-16 md:px-6">
+      <ConfirmationCelebration bookingId={booking.id} />
       <p className="eyebrow text-success">BOOKING CONFIRMED</p>
       <h1 className="mt-2 font-display text-3xl text-ink md:text-4xl">
         You&apos;re booked.

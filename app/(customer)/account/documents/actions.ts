@@ -46,3 +46,46 @@ export async function recordLicenceUpload(
   revalidatePath("/account/documents");
   return { ok: true };
 }
+
+export async function deleteLicencePhoto(
+  side: "front" | "back",
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireCustomer();
+  if (!auth.ok || !auth.customer) return { ok: false, error: "Not signed in." };
+
+  const customer = await prisma.customer.findUnique({
+    where: { id: auth.customer.id },
+  });
+  if (!customer) return { ok: false, error: "Customer record not found." };
+
+  const currentUrl = side === "front" ? customer.licenceImageFront : customer.licenceImageBack;
+  if (!currentUrl) return { ok: true }; // already empty
+
+  // Extract the storage path
+  let path: string | null = null;
+  if (currentUrl.startsWith("http")) {
+    const match = currentUrl.match(/\/object\/(?:public|sign|authenticated)\/[^/]+\/([^?]+)/);
+    if (match) path = decodeURIComponent(match[1]);
+  } else {
+    path = currentUrl;
+  }
+
+  // Delete from storage (best-effort - if the file is gone, we still clear the DB field)
+  if (path) {
+    try {
+      const admin = createSupabaseAdminClient();
+      await admin.storage.from(BUCKET).remove([path]);
+    } catch (e) {
+      console.warn("[deleteLicencePhoto] storage delete failed (continuing):", e);
+    }
+  }
+
+  await prisma.customer.update({
+    where: { id: auth.customer.id },
+    data: side === "front" ? { licenceImageFront: null } : { licenceImageBack: null },
+  });
+
+  revalidatePath("/account/documents");
+  return { ok: true };
+}
+

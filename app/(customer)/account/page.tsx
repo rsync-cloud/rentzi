@@ -137,6 +137,50 @@ export default async function AccountDashboard() {
           </div>
         </section>
       )}
+
+      {past.length > 0 && (
+        <section className="border-t border-fog pt-6">
+          <div className="flex items-baseline justify-between">
+            <p className="eyebrow">RECENT RENTALS</p>
+            <Link href="/account/bookings?tab=past" className="text-xs text-rust hover:underline">
+              See all &rarr;
+            </Link>
+          </div>
+          <div className="mt-3 space-y-2">
+            {past.slice(0, 2).map((b) => (
+              <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-fog bg-white p-3">
+                <div>
+                  <p className="text-sm text-ink">
+                    {b.vehicle?.make} {b.vehicle?.model}
+                  </p>
+                  <p className="text-xs text-stone">Returned {fmtNZ(b.returnDate)}</p>
+                </div>
+                <Link
+                  href={`/search?pickupLocation=${encodeURIComponent(b.pickupLocation.name)}`}
+                  className="text-xs font-medium text-rust hover:underline"
+                >
+                  Book again &rarr;
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="border-t border-fog pt-6">
+        <p className="eyebrow">QUICK ACTIONS</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <Link href="/fleet" className="rounded-sm border border-fog bg-white p-3 text-sm text-ink transition-colors hover:border-stone">
+            Browse the fleet &rarr;
+          </Link>
+          <Link href="/quote" className="rounded-sm border border-fog bg-white p-3 text-sm text-ink transition-colors hover:border-stone">
+            Get an instant quote &rarr;
+          </Link>
+          <Link href="/account/documents" className="rounded-sm border border-fog bg-white p-3 text-sm text-ink transition-colors hover:border-stone">
+            Upload driver licence &rarr;
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

@@ -402,25 +402,39 @@ export async function updateDriverDetails(
       if (existingLinked) {
         customerId = existingLinked.id;
       } else {
-        const created = await prisma.customer.create({
-          data: {
-            userId: authUserId,
-            firstName: d.firstName,
-            lastName: d.lastName,
-            phone: d.phone,
-            dob: new Date(d.dob),
-            licenceNumber: d.licenceNumber,
-            licenceCountry: d.licenceCountry,
-            licenceClass: d.licenceClass,
-            licenceExpiry: new Date(d.licenceExpiry),
-            address1: d.address1,
-            address2: d.address2 || null,
-            city: d.city,
-            postcode: d.postcode,
-            country: d.country,
-          },
-        });
-        customerId = created.id;
+        try {
+          const created = await prisma.customer.create({
+            data: {
+              userId: authUserId,
+              firstName: d.firstName,
+              lastName: d.lastName,
+              phone: d.phone,
+              dob: new Date(d.dob),
+              licenceNumber: d.licenceNumber,
+              licenceCountry: d.licenceCountry,
+              licenceClass: d.licenceClass,
+              licenceExpiry: new Date(d.licenceExpiry),
+              address1: d.address1,
+              address2: d.address2 || null,
+              city: d.city,
+              postcode: d.postcode,
+              country: d.country,
+            },
+          });
+          customerId = created.id;
+        } catch (e) {
+          // Race with ensureCustomerRecord or a second tab - the unique
+          // constraint on userId is our friend. Re-fetch.
+          if (e instanceof Error && e.message.includes("Customer_userId_key")) {
+            const refetched = await prisma.customer.findUnique({
+              where: { userId: authUserId },
+            });
+            if (!refetched) throw e;
+            customerId = refetched.id;
+          } else {
+            throw e;
+          }
+        }
       }
     } else {
       // Guest checkout path - unchanged

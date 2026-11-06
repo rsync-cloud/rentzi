@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getLicenceUploadUrl, recordLicenceUpload } from "@/app/(customer)/account/documents/actions";
+import {
+  getLicenceUploadUrl,
+  recordLicenceUpload,
+  deleteLicencePhoto,
+} from "@/app/(customer)/account/documents/actions";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 function Slot({
   side, label, currentUrl,
@@ -13,7 +18,9 @@ function Slot({
 }) {
   const router = useRouter();
   const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   async function handleFile(file: File) {
     setError(null);
@@ -38,9 +45,47 @@ function Slot({
     }
   }
 
+  function doDelete() {
+    setError(null);
+    setDeleting(true);
+    (async () => {
+      const res = await deleteLicencePhoto(side);
+      setDeleting(false);
+      setConfirmOpen(false);
+      if (!res.ok) { setError(res.error); return; }
+      router.refresh();
+    })();
+  }
+
+  const busy = uploading || deleting;
+
   return (
     <div>
-      <p className="mb-2 text-xs font-medium text-stone">{label}</p>
+      <div className="mb-2 flex items-baseline justify-between">
+        <p className="text-xs font-medium text-stone">{label}</p>
+        {currentUrl && !busy && (
+          <div className="flex items-center gap-2">
+            <label className="cursor-pointer text-xs font-medium text-rust hover:underline">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+              />
+              Replace
+            </label>
+            <span className="text-stone/40">|</span>
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              className="text-xs font-medium text-error hover:underline"
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+
       {currentUrl ? (
         <div className="relative aspect-[4/3] overflow-hidden rounded-sm border border-fog bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -55,10 +100,22 @@ function Slot({
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
             disabled={uploading}
           />
-          {uploading ? "Uploading…" : "+ Upload"}
+          {uploading ? "Uploading..." : "+ Upload"}
         </label>
       )}
+
       {error && <p className="mt-2 text-xs text-error">{error}</p>}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Delete ${label.toLowerCase()}?`}
+        message="This permanently removes the uploaded photo. You can upload a new one any time."
+        confirmLabel="Delete"
+        cancelLabel="Keep"
+        onConfirm={doDelete}
+        onCancel={() => setConfirmOpen(false)}
+        pending={deleting}
+      />
     </div>
   );
 }

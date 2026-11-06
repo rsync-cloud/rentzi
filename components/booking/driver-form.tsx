@@ -10,6 +10,23 @@ import {
 const LICENCE_CLASSES = ["Full", "Restricted", "International"] as const;
 const MIN_DRIVER_AGE = 20;
 
+export type ProfileDefaults = {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  dob: string;
+  licenceNumber: string;
+  licenceCountry: string;
+  licenceClass: string;
+  licenceExpiry: string;
+  address1: string;
+  address2: string;
+  city: string;
+  postcode: string;
+  country: string;
+};
+
 function todayLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -68,10 +85,12 @@ function FormField({
 export function DriverForm({
   bookingId,
   smsAvailable,
+  profileDefaults,
   initial,
 }: {
   bookingId: string;
   smsAvailable: boolean;
+  profileDefaults: ProfileDefaults | null;
   initial: {
     driver: Record<string, string>;
     driver2: Record<string, string> | null;
@@ -83,7 +102,19 @@ export function DriverForm({
   const [smsOptIn, setSmsOptIn] = useState(initial.smsOptIn ?? false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const d = initial.driver;
+  // Merge: profile defaults fill empty fields; saved driverJson wins (user edited it)
+  const mergedDriver: Record<string, string> = {};
+  const fields: (keyof ProfileDefaults)[] = [
+    "firstName", "lastName", "email", "phone", "dob",
+    "licenceNumber", "licenceCountry", "licenceClass", "licenceExpiry",
+    "address1", "address2", "city", "postcode", "country",
+  ];
+  for (const f of fields) {
+    const saved = initial.driver[f] ?? "";
+    const fromProfile = profileDefaults?.[f] ?? "";
+    mergedDriver[f] = saved || fromProfile;
+  }
+  const d = mergedDriver;
   const d2 = initial.driver2 ?? {};
 
   function extract(form: HTMLFormElement, prefix: string): Record<string, string> {

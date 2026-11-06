@@ -9,6 +9,7 @@ import { getMaxBookingWindowDays, getSearchTimeRange } from "@/lib/settings";
 import { SearchWidget } from "@/components/customer/search-widget";
 import { DiscountBanner } from "@/components/customer/discount-banner";
 import { SearchRevalidator } from "@/components/customer/search-revalidator";
+import { BookingStartLink } from "@/components/customer/booking-start-link";
 
 export const metadata = { title: "Search" };
 
@@ -292,15 +293,14 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                       total for {days} day{days === 1 ? "" : "s"}
                     </p>
                     <div className="mt-3 flex flex-col gap-2">
-                      <Link
+                      <BookingStartLink
                         href={`/booking/new?${qs}`}
-                        prefetch={false}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="block rounded-sm bg-rust px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-rust-dark"
                       >
                         Book Now
-                      </Link>
+                      </BookingStartLink>
                       <Link
                         href={`/fleet/${vehicle.category.slug}/${vehicle.slug}`}
                         target="_blank"

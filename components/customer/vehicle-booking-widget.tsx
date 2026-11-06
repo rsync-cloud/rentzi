@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFunMode } from "@/lib/fun/fun-preference";
+import { playBookingStart } from "@/lib/fun/sounds";
 
 function todayNz(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -72,6 +74,7 @@ export function VehicleBookingWidget({
   maxBookingWindowDays: number;
 }) {
   const router = useRouter();
+  const { enabled: funEnabled } = useFunMode();
   const [pickupDate, setPickupDate] = useState("");
   const [pickupTime, setPickupTime] = useState("09:00");
   const [returnDate, setReturnDate] = useState("");
@@ -116,6 +119,7 @@ export function VehicleBookingWidget({
     }
 
     setPending(true);
+    if (funEnabled) playBookingStart();
     const params = new URLSearchParams({
       vehicleId,
       pickupLocationName: vehicleLocationName,

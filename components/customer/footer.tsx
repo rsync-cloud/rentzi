@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FernMark } from "@/components/brand/fern-mark";
 import { getBusinessInfoCached } from "@/lib/settings";
+import { FunModeToggle } from "@/components/fun/fun-mode-toggle";
 
 const columns = [
   {
@@ -75,7 +76,10 @@ export async function Footer() {
           <p>
             &copy; {year} {displayName}.{gstLine}
           </p>
-          <p>Prices in NZD, GST inclusive.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <p>Prices in NZD, GST inclusive.</p>
+            <FunModeToggle />
+          </div>
         </div>
       </div>
     </footer>
