@@ -61,10 +61,22 @@ export default async function EditPromoPage({ params }: { params: Promise<{ id: 
       {promo.redemptions.length > 0 && (
         <section className="rounded-sm border border-fog bg-white p-5">
           <p className="eyebrow mb-3">RECENT REDEMPTIONS</p>
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-2 text-sm">
             {promo.redemptions.map((r) => (
-              <li key={r.id} className="flex justify-between border-b border-fog/60 pb-1">
-                <span className="text-stone">{formatDate(r.createdAt)}</span>
+              <li key={r.id} className="flex items-center justify-between gap-3 border-b border-fog/60 pb-2">
+                <div className="flex items-center gap-3">
+                  {r.bookingId ? (
+                    <Link
+                      href={`/admin/bookings/${r.bookingId}`}
+                      className="price-mono text-xs text-rust hover:underline"
+                    >
+                      View booking &rarr;
+                    </Link>
+                  ) : (
+                    <span className="text-xs text-stone">Booking removed</span>
+                  )}
+                  <span className="text-xs text-stone">{formatDate(r.createdAt)}</span>
+                </div>
                 <span className="price-mono text-ink">{formatNZD(r.discountAmount)}</span>
               </li>
             ))}

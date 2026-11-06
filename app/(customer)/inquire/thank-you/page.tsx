@@ -17,7 +17,7 @@ export default async function ThankYouPage({
         We&rsquo;ve got your request.
       </h1>
       <p className="mt-4 text-lg leading-relaxed text-stone">
-        We&rsquo;ll call you back within one business hour on{" "}
+        We&rsquo;ll call you back within a few hours on{" "}
         <span className="price-mono text-ink">{phone}</span>.
       </p>
       <p className="mt-3 text-sm text-stone">

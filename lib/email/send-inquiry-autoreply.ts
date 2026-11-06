@@ -16,7 +16,7 @@ export async function sendInquiryAutoReply(args: {
       <p style="color:#7A756C;line-height:1.6;margin:0 0 16px">
         Thanks ${args.fullName} - your request has landed and we'll call you back
         on <strong style="font-family:ui-monospace,monospace;color:#1C1B18">${args.phone}</strong>
-        within one business hour.
+        within a few hours.
       </p>
 
       <table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #D6D2C7;margin:16px 0">

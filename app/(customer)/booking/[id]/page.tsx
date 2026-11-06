@@ -48,11 +48,19 @@ export default async function BookingStep1({ params }: { params: Promise<{ id: s
             <div><dt className="text-stone">Return location</dt><dd className="text-ink">{booking.returnLocation.name}</dd></div>
           </dl>
 
-          <div className="mt-8 flex gap-3">
+          <div className="mt-8 flex flex-wrap gap-3">
             <Link href={`/booking/${booking.id}/extras`} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark">
               Continue to extras
             </Link>
-            <Link href="/" className="rounded-sm border border-ink px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink hover:text-bone">
+            <Link
+              href={`/fleet/${booking.vehicle.category.slug}/${booking.vehicle.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-sm border border-ink px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink hover:text-bone"
+            >
+              View car details
+            </Link>
+            <Link href="/" className="rounded-sm border border-fog px-5 py-2.5 text-sm font-medium text-stone hover:border-stone hover:text-ink">
               Start over
             </Link>
           </div>

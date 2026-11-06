@@ -16,6 +16,8 @@ import {
   getQuoteValidityDays,
   getGracePeriodMinutes,
   getSmsSettings,
+  getReservationSettings,
+  getCancellationRefundSettings,
 } from "@/lib/settings";
 import { BusinessHoursForm } from "@/components/admin/business-settings-form";
 import { OutOfHoursFeeForm } from "@/components/admin/out-of-hours-fee-form";
@@ -61,6 +63,8 @@ export default async function SettingsPage() {
     cancellationPolicy,
     quoteValidityDays,
     smsSettings,
+    reservationSettings,
+    cancellationRefundSettings,
   ] = await Promise.all([
     prisma.setting.findUnique({ where: { key: "businessHours" } }),
     prisma.setting.findUnique({ where: { key: "outOfHoursFee" } }),
@@ -81,6 +85,8 @@ export default async function SettingsPage() {
     getCancellationPolicy(),
     getQuoteValidityDays(),
     getSmsSettings(),
+    getReservationSettings(),
+    getCancellationRefundSettings(),
   ]);
 
   const businessHoursJson = (hours?.valueJson ?? {}) as Record<string, unknown>;
@@ -98,7 +104,7 @@ export default async function SettingsPage() {
     ? `${Object.keys(businessHoursJson).length} locations · OOH fee $${(oohFeeCents / 100).toFixed(2)}/event`
     : "Not configured";
 
-  const operationalSummary = `Hold ${bookingHoldMinutes} min · Buffer ${bookingBufferMinutes} min · Grace ${gracePeriodMinutes} min`;
+  const operationalSummary = `Hold ${bookingHoldMinutes} min · Buffer ${bookingBufferMinutes} min · Grace ${gracePeriodMinutes} min · Deposit ${reservationSettings.depositPercent}% · Strict ${reservationSettings.strictReservationMode ? "ON" : "OFF"}`;
 
   const businessInfoSummary = businessInfo.name || businessInfo.gstNumber
     ? `${businessInfo.name || "(no name)"} · ${(gstRate * 100).toFixed(0)}% GST`
@@ -233,6 +239,10 @@ export default async function SettingsPage() {
               max: searchTimeRange.max,
               buffer: bookingBufferMinutes,
               grace: gracePeriodMinutes,
+              deposit: reservationSettings.depositPercent,
+              expiry: reservationSettings.reservationExpiryHours,
+              strict: reservationSettings.strictReservationMode,
+              autoRefund: cancellationRefundSettings.autoRefundOnCustomerCancel,
             })}`}
             initial={{
               bookingHoldMinutes,
@@ -244,6 +254,10 @@ export default async function SettingsPage() {
               searchTimeMax: searchTimeRange.max,
               bookingBufferMinutes,
               gracePeriodMinutes,
+              depositPercent: reservationSettings.depositPercent,
+              reservationExpiryHours: reservationSettings.reservationExpiryHours,
+              strictReservationMode: reservationSettings.strictReservationMode,
+              autoRefundOnCustomerCancel: cancellationRefundSettings.autoRefundOnCustomerCancel,
             }}
           />
         }

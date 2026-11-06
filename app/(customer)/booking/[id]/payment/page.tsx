@@ -6,27 +6,27 @@ import { getBookingPricingForDisplay } from "@/lib/booking-pricing";
 import { ProgressBar } from "@/components/booking/progress-bar";
 import { SummarySidebar } from "@/components/booking/summary-sidebar";
 import { StripePaymentForm } from "@/components/booking/stripe-payment-form";
+import { ReserveButton } from "@/components/booking/reserve-button";
 import { createOrRetrievePaymentIntent } from "@/app/(customer)/booking/actions";
+import { getReservationSettings } from "@/lib/settings";
+import { formatNZD } from "@/lib/format";
+import { isPaymentMode, type PaymentMode } from "@/lib/booking-types";
 
-export default async function BookingStep6({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingStep6({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ mode?: string }>;
+}) {
   const { id } = await params;
+
+  // === Redirects FIRST - before any searchParams await ===
   const access = await requireBookingAccess(id);
   if (!access) redirect("/booking/expired");
-
-  // Already paid? Go to confirmation
-  if (access.status === "Confirmed") {
-    redirect(`/booking/${id}/confirmation`);
-  }
-  if (access.status === "Cancelled") {
-    redirect(`/booking/${id}/cancel`);
-  }
-
-  // Driver details required
-  if (!access.customerId) {
-    redirect(`/booking/${id}/details`);
-  }
-
-  // Terms must be accepted BEFORE we let them pay
+  if (access.status === "Confirmed") redirect(`/booking/${id}/confirmation`);
+  if (access.status === "Cancelled") redirect(`/booking/${id}/cancel`);
+  if (!access.customerId) redirect(`/booking/${id}/details`);
   if (!access.acceptedTermsAt || !access.acceptedCancellationAt) {
     redirect(`/booking/${id}/review`);
   }
@@ -46,8 +46,98 @@ export default async function BookingStep6({ params }: { params: Promise<{ id: s
     : null;
 
   const _pricing = await getBookingPricingForDisplay(id);
+  const reservationSettings = await getReservationSettings();
+  const depositAvailable =
+    reservationSettings.depositPercent > 0 && reservationSettings.depositPercent < 100;
+  const depositAmount = depositAvailable
+    ? Math.round((booking.totalAmount * reservationSettings.depositPercent) / 100)
+    : 0;
 
-  const pi = await createOrRetrievePaymentIntent(id);
+  // === searchParams awaited LAST - after all redirects/notFound resolved ===
+  const sp = await searchParams;
+  const mode: PaymentMode | null = isPaymentMode(sp?.mode) ? sp.mode : null;
+
+  // Mode not selected yet: show picker. No PI created.
+  if (!mode) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+        <ProgressBar current={6} />
+        <div className="grid gap-8 md:grid-cols-[1fr_360px]">
+          <div>
+            <p className="eyebrow">
+              <Link href={`/booking/${booking.id}/review`} className="text-stone hover:text-ink">{"<-"} Back to review</Link>
+              <span className="ml-3">STEP 6 OF 7</span>
+            </p>
+            <h1 className="mt-2 text-3xl text-ink">How would you like to pay?</h1>
+            <p className="mt-3 max-w-xl text-stone">
+              Choose how you want to lock in this booking.
+            </p>
+
+            <div className="mt-8 space-y-3">
+              <Link
+                href={`/booking/${booking.id}/payment?mode=full`}
+                className="block rounded-sm border border-fog bg-white p-5 transition-colors hover:border-rust hover:bg-bone"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-base font-medium text-ink">Pay full now</p>
+                    <p className="mt-1 text-xs text-stone">
+                      Card charged today. Instant confirmation.
+                    </p>
+                  </div>
+                  <p className="price-mono text-lg text-ink">{formatNZD(booking.totalAmount)}</p>
+                </div>
+              </Link>
+
+              {depositAvailable && (
+                <Link
+                  href={`/booking/${booking.id}/payment?mode=deposit`}
+                  className="block rounded-sm border border-fog bg-white p-5 transition-colors hover:border-rust hover:bg-bone"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-base font-medium text-ink">
+                        Pay {reservationSettings.depositPercent}% deposit now
+                      </p>
+                      <p className="mt-1 text-xs text-stone">
+                        Balance of {formatNZD(booking.totalAmount - depositAmount)} collected at pickup.
+                      </p>
+                    </div>
+                    <p className="price-mono text-lg text-ink">{formatNZD(depositAmount)}</p>
+                  </div>
+                </Link>
+              )}
+
+              <div className="rounded-sm border border-fog bg-white p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <p className="text-base font-medium text-ink">Reserve - pay later</p>
+                    <p className="mt-1 text-xs text-stone">
+                      We&apos;ll hold this vehicle and call you within 24 hours to confirm and take payment.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <ReserveButton bookingId={booking.id} />
+                </div>
+              </div>
+            </div>
+          </div>
+          <SummarySidebar
+            booking={booking}
+            vehicle={booking.vehicle}
+            pickupLocation={booking.pickupLocation}
+            returnLocation={booking.returnLocation}
+            insuranceTier={tier}
+            breakdown={_pricing?.breakdown}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // Mode selected: create PI and render Stripe form
+  const pi = await createOrRetrievePaymentIntent(id, mode);
   if (!pi.ok) {
     return (
       <div className="mx-auto max-w-[1200px] px-4 py-16 md:px-6">
@@ -55,11 +145,18 @@ export default async function BookingStep6({ params }: { params: Promise<{ id: s
           {pi.error}
         </p>
         <p className="mt-4 text-sm text-stone">
-          <Link href="/" className="text-rust hover:underline">← Start a new search</Link>
+          <Link href={`/booking/${id}/payment`} className="text-rust hover:underline">
+            {"<-"} Choose a different payment option
+          </Link>
+          {" or "}
+          <Link href="/" className="text-rust hover:underline">start a new search</Link>
         </p>
       </div>
     );
   }
+
+  const amountDue = mode === "deposit" ? depositAmount : booking.totalAmount;
+  const balanceLater = mode === "deposit" ? booking.totalAmount - depositAmount : 0;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
@@ -67,15 +164,37 @@ export default async function BookingStep6({ params }: { params: Promise<{ id: s
       <div className="grid gap-8 md:grid-cols-[1fr_360px]">
         <div>
           <p className="eyebrow">
-            <Link href={`/booking/${booking.id}/review`} className="text-stone hover:text-ink">← Back to review</Link>
+            <Link href={`/booking/${booking.id}/payment`} className="text-stone hover:text-ink">{"<-"} Change payment option</Link>
             <span className="ml-3">STEP 6 OF 7</span>
           </p>
-          <h1 className="mt-2 text-3xl text-ink">Payment</h1>
+          <h1 className="mt-2 text-3xl text-ink">
+            {mode === "deposit" ? "Pay deposit" : "Payment"}
+          </h1>
           <p className="mt-3 max-w-xl text-stone">
-            Card or Afterpay. Your card is charged when you click Pay below.
+            {mode === "deposit"
+              ? `Pay ${formatNZD(amountDue)} now to confirm. The remaining ${formatNZD(balanceLater)} is collected at pickup.`
+              : "Card or Afterpay. Your card is charged when you click Pay below."}
           </p>
+
+          {mode === "deposit" && (
+            <div className="mt-6 rounded-sm border border-bush/40 bg-bush/5 p-4">
+              <p className="text-xs font-medium text-bush">DEPOSIT BOOKING</p>
+              <p className="mt-1 text-sm text-ink">
+                Balance due at pickup: <span className="price-mono font-medium">{formatNZD(balanceLater)}</span>
+              </p>
+            </div>
+          )}
+
           <div className="mt-8 rounded-sm border border-fog bg-white p-6">
-            <StripePaymentForm clientSecret={pi.clientSecret} bookingId={id} />
+            <StripePaymentForm
+              clientSecret={pi.clientSecret}
+              bookingId={id}
+              buttonLabel={
+                mode === "deposit"
+                  ? `Pay ${formatNZD(amountDue)} deposit`
+                  : `Pay ${formatNZD(amountDue)}`
+              }
+            />
           </div>
         </div>
         <SummarySidebar

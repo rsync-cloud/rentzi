@@ -6,6 +6,7 @@ import { requireBookingAccess } from "@/lib/booking-access";
 import { ProgressBar } from "@/components/booking/progress-bar";
 import { SummarySidebar } from "@/components/booking/summary-sidebar";
 import { InsuranceForm } from "@/components/booking/insurance-form";
+import { computeDays } from "@/lib/pricing";
 
 export default async function BookingStep3({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,7 +40,7 @@ export default async function BookingStep3({ params }: { params: Promise<{ id: s
           <h1 className="mt-2 text-3xl text-ink">Choose your cover</h1>
           <p className="mt-3 max-w-xl text-stone">Exactly one tier per booking. Limited is the default.</p>
           <div className="mt-8">
-            <InsuranceForm bookingId={booking.id} tiers={tiers} initial={booking.insuranceTierId} />
+            <InsuranceForm bookingId={booking.id} tiers={tiers} initial={booking.insuranceTierId} days={computeDays(booking.pickupDate, booking.returnDate)} />
           </div>
         </div>
         <SummarySidebar

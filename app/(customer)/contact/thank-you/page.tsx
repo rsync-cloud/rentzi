@@ -25,7 +25,7 @@ export default function ContactThankYouPage() {
       <p className="eyebrow text-success">MESSAGE RECEIVED</p>
       <h1 className="mt-3 text-ink">Thanks. We&apos;ll be in touch.</h1>
       <p className="mt-4 max-w-xl text-stone">
-        We&apos;ve received your message and will reply within one business hour
+        We&apos;ve received your message and will reply within a few hours
         during opening times. For anything urgent, call us or drop by.
       </p>
 

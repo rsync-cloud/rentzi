@@ -10,8 +10,9 @@ import { requireBookingAccess, newAccessToken } from "@/lib/booking-access";
 import { computePricing } from "@/lib/pricing";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 import { getStripe } from "@/lib/stripe";
-import { getBookingHoldMinutes, getBookingResumeHours, getMaxBookingWindowDays, getMinDriverAge, getCancellationPolicy } from "@/lib/settings";
+import { getBookingHoldMinutes, getBookingResumeHours, getMaxBookingWindowDays, getMinDriverAge, getCancellationPolicy, getCancellationRefundSettings } from "@/lib/settings";
 import { getResend, FROM_EMAIL } from "@/lib/email/resend";
+import { formatNZD } from "@/lib/format";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -65,7 +66,7 @@ export async function createDraftBooking(input: {
     );
     return {
       ok: false,
-      error: `This vehicle is currently on hold for those dates. If you started a booking recently, use the link in your email to resume. Otherwise try again shortly, or contact us and we'll book it for you.`,
+      error: "This vehicle was just booked. Try different dates, or choose another vehicle.",
     };
   }
   if (conflict && conflict.isExpiredDraft) {
@@ -480,12 +481,32 @@ export async function updateDriverDetails(
   return { ok: true };
 }
 
+import type { PaymentMode } from "@/lib/booking-types";
+
 export async function createOrRetrievePaymentIntent(
   bookingId: string,
+  mode: PaymentMode = "full",
 ): Promise<{ ok: true; clientSecret: string; publishableKey: string } | { ok: false; error: string }> {
   const access = await requireBookingAccess(bookingId);
   if (!access) return { ok: false, error: "Access expired." };
   if (access.totalAmount <= 0) return { ok: false, error: "Invalid booking amount." };
+
+  // Compute target charge based on mode
+  let targetAmount = access.totalAmount;
+  if (mode === "deposit") {
+    const { getReservationSettings } = await import("@/lib/settings");
+    const { depositPercent } = await getReservationSettings();
+    if (depositPercent <= 0 || depositPercent >= 100) {
+      return {
+        ok: false,
+        error: "Deposit option is not configured. Please choose pay in full or reserve.",
+      };
+    }
+    targetAmount = Math.round((access.totalAmount * depositPercent) / 100);
+    if (targetAmount <= 0) {
+      return { ok: false, error: "Deposit amount is invalid. Please contact us." };
+    }
+  }
 
   const stripe = getStripe();
 
@@ -520,21 +541,21 @@ export async function createOrRetrievePaymentIntent(
       return {
         ok: false,
         error:
-          `This vehicle is already booked for overlapping dates (ref ${conflict.reference}). ` +
-          `Please choose different dates or a different vehicle.`,
+          "This vehicle is already booked for overlapping dates. " +
+          "Please choose different dates or a different vehicle.",
       };
     }
     // Expired draft - safe to proceed (the customer's own new draft is what matters)
   }
 
-  // Reuse existing PI only if still open AND amount is unchanged
+  // Reuse existing PI only if still open AND amount matches AND mode matches
   if (access.paymentIntentId) {
     try {
       const existing = await stripe.paymentIntents.retrieve(access.paymentIntentId);
+      const existingMode = existing.metadata?.paymentMode ?? "full";
 
       // Already charged for a different amount → user edited booking after paying.
-      // Treat as error so they don't end up charged twice or short.
-      if (existing.status === "succeeded" && existing.amount !== access.totalAmount) {
+      if (existing.status === "succeeded" && existing.amount !== targetAmount) {
         return {
           ok: false,
           error:
@@ -543,11 +564,12 @@ export async function createOrRetrievePaymentIntent(
         };
       }
 
-      // Still reusable? Only if amount matches
+      // Still reusable? Amount matches AND mode matches
       if (
         existing.status !== "canceled" &&
         existing.status !== "succeeded" &&
-        existing.amount === access.totalAmount &&
+        existing.amount === targetAmount &&
+        existingMode === mode &&
         existing.client_secret
       ) {
         return {
@@ -568,17 +590,18 @@ export async function createOrRetrievePaymentIntent(
 
   const pi = await stripe.paymentIntents.create(
     {
-    amount: access.totalAmount,
+    amount: targetAmount,
     currency: "nzd",
     automatic_payment_methods: { enabled: true },
     metadata: {
       bookingId: access.id,
       reference: access.reference,
+      paymentMode: mode,
     },
-    description: `FernDrive booking ${access.reference}`,
+    description: `FernDrive booking ${access.reference}${mode === "deposit" ? " (deposit)" : ""}`,
     receipt_email: access.guestEmail ?? undefined,
   },
-    { idempotencyKey: `pi_${access.id}_${randomUUID()}` }
+    { idempotencyKey: `pi_${access.id}_${mode}_${randomUUID()}` }
   );
 
   await prisma.booking.update({
@@ -614,7 +637,7 @@ export async function acceptTermsAndProceed(
   if (access.status === "Cancelled") {
     return { ok: false, error: "This booking is cancelled." };
   }
-  if (access.status !== "Reserved") {
+  if (access.status !== "Draft" && access.status !== "Reserved") {
     return { ok: false, error: "This booking is no longer modifiable." };
   }
 
@@ -662,10 +685,22 @@ export async function finalizeBooking(
   if (pi.status !== "succeeded") {
     return { ok: false, error: `Payment not completed (${pi.status}).` };
   }
-  if (pi.amount !== access.totalAmount) {
+  // PI amount may be less than total if customer paid deposit. Accept either
+  // full or deposit; anything else is a mismatch.
+  const isFullPayment = pi.amount === access.totalAmount;
+  const isDepositPayment = pi.amount > 0 && pi.amount < access.totalAmount;
+  if (!isFullPayment && !isDepositPayment) {
     return {
       ok: false,
-      error: "Price has changed since payment was started. Please review and pay again.",
+      error: "Payment amount doesn't match the booking. Please contact us at hello@ferndrive.co.nz.",
+    };
+  }
+  const paymentMode = pi.metadata?.paymentMode ?? (isFullPayment ? "full" : "deposit");
+  const expectedAmount = paymentMode === "deposit" ? null : access.totalAmount;
+  if (expectedAmount !== null && pi.amount !== expectedAmount) {
+    return {
+      ok: false,
+      error: "Payment amount doesn't match the expected amount. Please try again or contact us.",
     };
   }
 
@@ -680,8 +715,26 @@ export async function finalizeBooking(
   const expandedPickup = new Date(access.pickupDate.getTime() - bufferMs);
   const expandedReturn = new Date(access.returnDate.getTime() + bufferMs);
 
+  const { getReservationSettings } = await import("@/lib/settings");
+  const { strictReservationMode } = await getReservationSettings();
+
   const conflicting = await prisma.$transaction(async (tx) => {
     const now = new Date();
+    const statusFilter = strictReservationMode
+      ? {
+          OR: [
+            { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
+            {
+              status: "Reserved",
+              OR: [
+                { expiresAt: { gt: now } },
+                { paymentDueAt: { gt: now } },
+                { expiresAt: null, paymentDueAt: null },
+              ],
+            },
+          ],
+        }
+      : { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } };
     const overlap = await tx.booking.findFirst({
       where: {
         id: { not: bookingId },
@@ -689,15 +742,7 @@ export async function finalizeBooking(
         AND: [
           { pickupDate: { lt: expandedReturn } },
           { returnDate: { gt: expandedPickup } },
-          {
-            OR: [
-              { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
-              {
-                status: "Reserved",
-                OR: [{ expiresAt: { gt: now } }, { expiresAt: null }],
-              },
-            ],
-          },
+          statusFilter,
         ],
       },
     });
@@ -718,7 +763,10 @@ export async function finalizeBooking(
       data: {
         status: "Confirmed",
         paidAmount: pi.amount,
+        paymentStatus: isFullPayment ? "paid_full" : "deposit_paid",
+        depositPaidAmount: isFullPayment ? 0 : pi.amount,
         expiresAt: null,
+        accessTokenExpiresAt: null,
       },
     });
     return { conflict: false };
@@ -861,9 +909,16 @@ export async function cancelBooking(
     }
   }
 
-  // Refund via Stripe if there's paid amount to return
+  // Auto-refund behaviour depends on admin setting
+  const refundSettings = await getCancellationRefundSettings();
+  const isAutoRefund = refundSettings.autoRefundOnCustomerCancel;
+  const refundStatus: "auto_processed" | "pending_review" =
+    refundAmount > 0 && isAutoRefund ? "auto_processed" :
+    refundAmount > 0 ? "pending_review" : "auto_processed";
+
+  // Refund via Stripe only if auto-refund is ON
   let stripeRefundId: string | null = null;
-  if (refundAmount > 0 && access.paymentIntentId) {
+  if (refundAmount > 0 && access.paymentIntentId && isAutoRefund) {
     try {
       const stripe = getStripe();
       const refund = await stripe.refunds.create({
@@ -895,7 +950,7 @@ export async function cancelBooking(
         cancellationReason: reason || null,
       },
     }),
-    ...(refundAmount > 0 && paymentRow
+    ...(refundAmount > 0 && paymentRow && refundStatus === "auto_processed"
       ? [
           prisma.refund.create({
             data: {
@@ -909,6 +964,22 @@ export async function cancelBooking(
         ]
       : []),
   ]);
+
+  // Notify staff - refund pending review is a priority (bypasses quiet hours)
+  if (refundStatus === "pending_review") {
+    try {
+      const { notifyStaff } = await import("@/lib/notifications");
+      await notifyStaff({
+        type: "refund_pending_review",
+        title: `Refund pending: ${access.reference}`,
+        body: `Customer cancelled ${access.reference}. Refund of ${formatNZD(refundAmount)} (${tier.refundPercent}%) needs review and manual processing via Stripe.`,
+        link: `/admin/bookings/${bookingId}`,
+        email: true,
+      });
+    } catch (e) {
+      console.error("[cancel] staff notification failed:", e);
+    }
+  }
 
   // Confirmation email to customer
   try {
@@ -929,6 +1000,7 @@ export async function cancelBooking(
         returnLocation: full.returnLocation,
         refundAmount,
         refundPercent: tier.refundPercent,
+        refundStatus,
       });
     }
   } catch (e) {
@@ -936,4 +1008,122 @@ export async function cancelBooking(
   }
 
   return { ok: true, refundAmount, refundPercent: tier.refundPercent };
+}
+
+export async function reserveBooking(
+  bookingId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  if (access.status === "Cancelled") {
+    return { ok: false, error: "This booking is cancelled." };
+  }
+  if (access.status === "Confirmed") {
+    return { ok: false, error: "This booking is already confirmed." };
+  }
+  if (access.status === "Reserved") {
+    return { ok: true };
+  }
+  if (access.status !== "Draft") {
+    return { ok: false, error: "This booking cannot be reserved." };
+  }
+  if (!access.acceptedTermsAt || !access.acceptedCancellationAt) {
+    return {
+      ok: false,
+      error: "Please accept the rental terms and cancellation policy first.",
+    };
+  }
+  if (!access.vehicleId) {
+    return { ok: false, error: "No vehicle assigned to this booking." };
+  }
+
+  if (access.paymentIntentId) {
+    try {
+      const stripe = getStripe();
+      const pi = await stripe.paymentIntents.retrieve(access.paymentIntentId);
+      if (pi.status !== "succeeded" && pi.status !== "canceled") {
+        await stripe.paymentIntents.cancel(access.paymentIntentId);
+      }
+    } catch (e) {
+      console.warn("[reserveBooking] could not cancel existing PI:", e);
+    }
+  }
+
+  const { findBookingConflict } = await import("@/lib/booking-conflicts");
+  const conflict = await findBookingConflict({
+    vehicleId: access.vehicleId,
+    pickupAt: access.pickupDate,
+    returnAt: access.returnDate,
+    excludeBookingId: bookingId,
+  });
+  if (conflict && !conflict.isExpiredDraft) {
+    const conflictingBooking = await prisma.booking.findFirst({
+      where: { reference: conflict.reference },
+      select: { guestEmail: true },
+    });
+    const isOwnBooking = conflictingBooking?.guestEmail === access.guestEmail;
+    if (isOwnBooking) {
+      return {
+        ok: false,
+        error: `You already have booking ${conflict.reference} on this vehicle for overlapping dates.`,
+      };
+    }
+    return {
+      ok: false,
+      error: "This vehicle is already booked for overlapping dates. Please choose different dates or a different vehicle.",
+    };
+  }
+
+  const { getReservationSettings } = await import("@/lib/settings");
+  const { reservationExpiryHours } = await getReservationSettings();
+  const paymentDueAt = new Date(Date.now() + reservationExpiryHours * 3_600_000);
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      status: "Reserved",
+      paymentStatus: "unpaid",
+      paymentDueAt,
+      expiresAt: null,
+      paymentIntentId: null,
+    },
+  });
+
+  try {
+    const fullBooking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        vehicle: true,
+        pickupLocation: true,
+        returnLocation: true,
+      },
+    });
+    if (fullBooking?.vehicle) {
+      const { notifyStaff } = await import("@/lib/notifications");
+      await notifyStaff({
+        type: "booking_reserved",
+        title: `New reservation ${fullBooking.reference}`,
+        body: `${fullBooking.guestName ?? "Guest"} reserved ${fullBooking.vehicle.make} ${fullBooking.vehicle.model} - awaiting payment`,
+        link: `/admin/bookings/${bookingId}`,
+        email: false,
+      });
+
+      const { sendReservationHeldEmail } = await import("@/lib/email/send-reservation-held");
+      const { fmtNZ, fmtNZTime } = await import("@/lib/nz-time");
+      await sendReservationHeldEmail({
+        booking: fullBooking,
+        vehicle: fullBooking.vehicle,
+        pickupLocation: fullBooking.pickupLocation,
+        returnLocation: fullBooking.returnLocation,
+        expiresAtLabel: `${fmtNZ(paymentDueAt)} at ${fmtNZTime(paymentDueAt)}`,
+      });
+    }
+  } catch (e) {
+    console.error("[reserveBooking] notification failed:", e);
+  }
+
+  revalidatePath(`/booking/${bookingId}`);
+  revalidatePath("/admin/bookings");
+  return { ok: true };
 }

@@ -78,6 +78,84 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         <p className="price-mono text-xl text-ink">{formatNZD(booking.totalAmount)}</p>
       </header>
 
+      {booking.paymentStatus === "deposit_paid" &&
+       booking.totalAmount > booking.paidAmount &&
+       booking.status !== "Cancelled" && (
+        <div className="rounded-sm border border-warning/40 bg-warning/5 p-4">
+          <p className="eyebrow text-warning">DEPOSIT PAID - BALANCE DUE</p>
+          <div className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-stone">Deposit paid</p>
+              <p className="price-mono text-ink">{formatNZD(booking.paidAmount)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-stone">Total</p>
+              <p className="price-mono text-ink">{formatNZD(booking.totalAmount)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-stone">Balance to collect</p>
+              <p className="price-mono font-medium text-warning">
+                {formatNZD(booking.totalAmount - booking.paidAmount)}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {booking.status === "Cancelled" && refundableAmount > 0 && (
+        <div className="rounded-sm border border-error/40 bg-error/5 p-4">
+          <p className="eyebrow text-error">REFUND PENDING - REVIEW AND PROCESS</p>
+          <div className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-stone">Customer paid</p>
+              <p className="price-mono text-ink">{formatNZD(booking.paidAmount)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-stone">Already refunded</p>
+              <p className="price-mono text-ink">
+                {formatNZD(booking.paidAmount - refundableAmount)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-stone">Pending refund</p>
+              <p className="price-mono font-medium text-error">
+                {formatNZD(refundableAmount)}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-stone">
+            Customer cancelled per policy. Auto-refund is OFF in settings - use
+            &quot;Issue refund&quot; below to process via Stripe.
+          </p>
+        </div>
+      )}
+
+      {booking.status === "Reserved" && booking.paymentStatus === "unpaid" && (
+        <div className="rounded-sm border border-warning/40 bg-warning/5 p-4">
+          <p className="eyebrow text-warning">PENDING PAYMENT - AWAITING CUSTOMER</p>
+          <div className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-stone">Amount due</p>
+              <p className="price-mono font-medium text-ink">{formatNZD(booking.totalAmount)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-stone">Reservation expires</p>
+              <p className="price-mono text-ink">
+                {booking.paymentDueAt ? fmtNZ(booking.paymentDueAt) : "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-stone">Created</p>
+              <p className="price-mono text-ink">{fmtNZ(booking.createdAt)}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-stone">
+            Customer was emailed a payment link. If they don&apos;t pay before expiry,
+            the reservation is auto-cancelled and the vehicle freed.
+          </p>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Section title="CUSTOMER">
@@ -169,7 +247,13 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
               </div>
               <p className="text-xs text-stone">GST included - {formatNZD(booking.gstAmount)}</p>
               <p className="text-xs text-stone">
-                Paid {formatNZD(booking.paidAmount)}{alreadyRefunded > 0 ? ` - refunded ${formatNZD(alreadyRefunded)}` : ""}
+                Paid {formatNZD(booking.paidAmount)}
+                {booking.paymentStatus === "deposit_paid" && (
+                  <span className="ml-1 text-warning">
+                    (balance {formatNZD(booking.totalAmount - booking.paidAmount)} due)
+                  </span>
+                )}
+                {alreadyRefunded > 0 ? ` - refunded ${formatNZD(alreadyRefunded)}` : ""}
               </p>
             </div>
           </Section>
@@ -325,6 +409,8 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             reference={booking.reference}
             status={booking.status}
             paidAmount={booking.paidAmount}
+            totalAmount={booking.totalAmount}
+            paymentStatus={booking.paymentStatus}
             refundableAmount={refundableAmount}
             role={auth.role}
             vehicleName={booking.vehicle ? `${booking.vehicle.make} ${booking.vehicle.model}` : "Unallocated"}

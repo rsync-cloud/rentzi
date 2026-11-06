@@ -14,6 +14,10 @@ type Initial = {
   searchTimeMax: string;
   bookingBufferMinutes: number;
   gracePeriodMinutes: number;
+  depositPercent: number;
+  reservationExpiryHours: number;
+  strictReservationMode: boolean;
+  autoRefundOnCustomerCancel: boolean;
 };
 
 export function OperationalSettingsForm({ initial }: { initial: Initial }) {
@@ -28,6 +32,10 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
   const [searchTimeMax, setSearchTimeMax] = useState(initial.searchTimeMax);
   const [bookingBufferMinutes, setBookingBufferMinutes] = useState(initial.bookingBufferMinutes ?? 60);
   const [gracePeriodMinutes, setGracePeriodMinutes] = useState(initial.gracePeriodMinutes ?? 59);
+  const [depositPercent, setDepositPercent] = useState(initial.depositPercent ?? 20);
+  const [reservationExpiryHours, setReservationExpiryHours] = useState(initial.reservationExpiryHours ?? 24);
+  const [strictReservationMode, setStrictReservationMode] = useState(initial.strictReservationMode ?? false);
+  const [autoRefundOnCustomerCancel, setAutoRefundOnCustomerCancel] = useState(initial.autoRefundOnCustomerCancel ?? false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -42,7 +50,11 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
     searchTimeMin !== snapshot.searchTimeMin ||
     searchTimeMax !== snapshot.searchTimeMax ||
     bookingBufferMinutes !== (snapshot.bookingBufferMinutes ?? 60) ||
-    gracePeriodMinutes !== (snapshot.gracePeriodMinutes ?? 59);
+    gracePeriodMinutes !== (snapshot.gracePeriodMinutes ?? 59) ||
+    depositPercent !== (snapshot.depositPercent ?? 20) ||
+    reservationExpiryHours !== (snapshot.reservationExpiryHours ?? 24) ||
+    strictReservationMode !== (snapshot.strictReservationMode ?? false) ||
+    autoRefundOnCustomerCancel !== (snapshot.autoRefundOnCustomerCancel ?? false);
 
   function openConfirm(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +77,10 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
         searchTimeMax,
         bookingBufferMinutes,
         gracePeriodMinutes,
+        depositPercent,
+        reservationExpiryHours,
+        strictReservationMode,
+        autoRefundOnCustomerCancel,
       });
       if (!res.ok) {
         setError(res.error);
@@ -116,9 +132,84 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone">Earliest allowed time</label>
+        <div className="border-t border-fog pt-4">
+          <p className="eyebrow mb-3">RESERVATION & DEPOSIT</p>
+
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-stone">Deposit percentage (%)</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={5}
+                value={depositPercent}
+                onChange={(e) => setDepositPercent(Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0)))}
+                className="w-32 rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+              />
+              <p className="mt-1 text-[11px] text-stone">
+                Percentage of total the customer can pay upfront to lock in the booking. Balance collected at pickup. Default: 20. Set 0 to disable deposit option.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-stone">Reservation expiry (hours)</label>
+              <input
+                type="number"
+                min={1}
+                max={168}
+                value={reservationExpiryHours}
+                onChange={(e) => setReservationExpiryHours(Math.max(1, Math.min(168, parseInt(e.target.value, 10) || 24)))}
+                className="w-32 rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+              />
+              <p className="mt-1 text-[11px] text-stone">
+                How long an unpaid reservation is held before the vehicle is released. Default: 24 hours.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={strictReservationMode}
+                onChange={(e) => setStrictReservationMode(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded-sm border border-fog"
+              />
+              <span>
+                <span className="block text-xs font-medium text-stone">Strict reservation mode</span>
+                <span className="mt-0.5 block text-[11px] text-stone">
+                  When ON, an unpaid reservation blocks other customers from booking the same vehicle for overlapping dates. When OFF, only Confirmed bookings block. Default: OFF (recommended - reduces lost sales).
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div className="border-t border-fog pt-4">
+          <p className="eyebrow mb-3">CANCELLATION & REFUNDS</p>
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={autoRefundOnCustomerCancel}
+              onChange={(e) => setAutoRefundOnCustomerCancel(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded-sm border border-fog"
+            />
+            <span>
+              <span className="block text-xs font-medium text-stone">Auto-refund on customer cancellation</span>
+              <span className="mt-0.5 block text-[11px] text-stone">
+                When ON, customer cancellations trigger an immediate Stripe refund per the cancellation policy tier.
+                When OFF (default), the refund is queued for admin review - the customer is emailed that the refund
+                is being processed, and staff are notified (priority, bypasses quiet hours) to issue it manually from
+                the booking detail page.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div className="border-t border-fog pt-4">
+          <p className="eyebrow mb-3">SEARCH TIME RANGE</p>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-stone">Earliest allowed time</label>
             <input type="time" value={searchTimeMin} onChange={(e) => setSearchTimeMin(e.target.value)}
               className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono" />
             <p className="mt-1 text-[11px] text-stone">
@@ -129,9 +220,10 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
             <label className="mb-1 block text-xs font-medium text-stone">Latest allowed time</label>
             <input type="time" value={searchTimeMax} onChange={(e) => setSearchTimeMax(e.target.value)}
               className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono" />
-            <p className="mt-1 text-[11px] text-stone">
-              Must be later than the earliest time. Default: 23:00
-            </p>
+              <p className="mt-1 text-[11px] text-stone">
+                Must be later than the earliest time. Default: 23:00
+              </p>
+            </div>
           </div>
         </div>
 
@@ -158,6 +250,10 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           <li>- Max window: <span className="price-mono text-ink">{maxWindow} days</span></li>
           <li>- Booking buffer: <span className="price-mono text-ink">{bookingBufferMinutes} min</span></li>
           <li>- Return grace: <span className="price-mono text-ink">{gracePeriodMinutes} min</span></li>
+          <li>- Deposit: <span className="price-mono text-ink">{depositPercent}%</span></li>
+          <li>- Reservation expiry: <span className="price-mono text-ink">{reservationExpiryHours} hrs</span></li>
+          <li>- Strict reservation mode: <span className="price-mono text-ink">{strictReservationMode ? "ON" : "OFF"}</span></li>
+          <li>- Auto-refund on cancel: <span className="price-mono text-ink">{autoRefundOnCustomerCancel ? "ON" : "OFF"}</span></li>
           <li>- Search time range: <span className="price-mono text-ink">{searchTimeMin}-{searchTimeMax} NZ</span></li>
         </ul>
         <div className="mt-6 flex justify-end gap-3">

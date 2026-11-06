@@ -9,6 +9,7 @@ export async function sendCancellationEmail({
   pickupLocation,
   refundAmount,
   refundPercent,
+  refundStatus = "auto_processed",
 }: {
   booking: Booking;
   vehicle: Vehicle & { category: VehicleCategory; location: Location };
@@ -16,17 +17,27 @@ export async function sendCancellationEmail({
   returnLocation: Location;
   refundAmount: number;
   refundPercent: number;
+  refundStatus?: "auto_processed" | "pending_review";
 }) {
   const to = booking.guestEmail;
   if (!to) return;
 
-  const refundLine = refundAmount > 0
-    ? `<p style="margin:16px 0;padding:16px;background:#F0F8F2;border-left:3px solid #4A7C59;color:#1C1B18">
+  let refundLine = `<p style="color:#7A756C;font-size:13px">No refund applies for this cancellation window.</p>`;
+  if (refundAmount > 0) {
+    if (refundStatus === "auto_processed") {
+      refundLine = `<p style="margin:16px 0;padding:16px;background:#F0F8F2;border-left:3px solid #4A7C59;color:#1C1B18">
         <strong>Refund: ${formatNZD(refundAmount)} NZD</strong><br>
         <span style="font-size:13px;color:#7A756C">${refundPercent}% of ${formatNZD(booking.paidAmount)} paid.
         Refunds appear on your card within 5-10 business days.</span>
-      </p>`
-    : `<p style="color:#7A756C;font-size:13px">No refund applies for this cancellation window.</p>`;
+      </p>`;
+    } else {
+      refundLine = `<p style="margin:16px 0;padding:16px;background:#FBF3E5;border-left:3px solid #B8542A;color:#1C1B18">
+        <strong>Refund pending: ${formatNZD(refundAmount)} NZD</strong><br>
+        <span style="font-size:13px;color:#7A756C">${refundPercent}% of ${formatNZD(booking.paidAmount)} paid.
+        Our team will process this refund within 2 business days. Once issued, it appears on your card within 5-10 business days.</span>
+      </p>`;
+    }
+  }
 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">

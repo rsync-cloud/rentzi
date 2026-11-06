@@ -34,7 +34,14 @@ export default async function BookingsListPage({
   const locations = await prisma.location.findMany({ orderBy: { name: "asc" } });
 
   const where = {
-    ...(sp.status ? { status: sp.status } : {}),
+    ...(sp.status
+      ? { status: sp.status }
+      : {
+          OR: [
+            { status: { not: "Draft" } },
+            { status: "Draft", customerId: { not: null } },
+          ],
+        }),
     ...(sp.location ? { pickupLocation: { name: sp.location } } : {}),
     ...(sp.q
       ? {
@@ -56,6 +63,7 @@ export default async function BookingsListPage({
         vehicle: true,
         pickupLocation: true,
         customer: { select: { firstName: true, lastName: true } },
+        refunds: { select: { amount: true } },
       },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
@@ -101,19 +109,48 @@ export default async function BookingsListPage({
               <th className="p-3">Return</th>
               <th className="p-3">Status</th>
               <th className="p-3 text-right">Total</th>
+              <th className="p-3 text-right">Balance</th>
               <th className="p-3"></th>
             </tr>
           </thead>
           <tbody>
             {bookings.length === 0 ? (
-              <tr><td colSpan={8} className="p-6 text-center text-stone">No bookings match those filters.</td></tr>
+              <tr><td colSpan={9} className="p-6 text-center text-stone">No bookings match those filters.</td></tr>
             ) : bookings.map((b) => {
               const customerName = b.guestName
                 ? b.guestName
                 : `${b.customer?.firstName ?? ""} ${b.customer?.lastName ?? ""}`.trim() || "Guest";
+
+              const refundedTotal = b.refunds.reduce((s, r) => s + r.amount, 0);
+              const refundable = b.paidAmount - refundedTotal;
+
+              // Balance column: what the customer still owes OR what's owed back
+              let balanceAmount = 0;
+              let balanceKind: "due" | "refund" | "none" = "none";
+              if (b.status === "Cancelled" && refundable > 0) {
+                balanceAmount = refundable;
+                balanceKind = "refund";
+              } else if (
+                b.status !== "Cancelled" &&
+                b.status !== "Closed" &&
+                b.totalAmount > b.paidAmount
+              ) {
+                balanceAmount = b.totalAmount - b.paidAmount;
+                balanceKind = "due";
+              }
+
               return (
                 <tr key={b.id} className="border-t border-fog hover:bg-bone/40">
-                  <td className="p-3 price-mono text-xs">{b.reference}</td>
+                  <td className="p-3">
+                    <Link
+                      href={`/admin/bookings/${b.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="price-mono text-xs text-rust hover:underline"
+                    >
+                      {b.reference}
+                    </Link>
+                  </td>
                   <td className="p-3">
                     <p className="text-ink">{customerName}</p>
                     {b.guestPhone && <p className="text-xs text-stone">{b.guestPhone}</p>}
@@ -135,13 +172,41 @@ export default async function BookingsListPage({
                     {fmtNZ(b.returnDate)}<br />{fmtNZTime(b.returnDate)}
                   </td>
                   <td className="p-3">
-                    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES[b.status] ?? ""}`}>
-                      {b.status}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES[b.status] ?? ""}`}>
+                        {b.status}
+                      </span>
+                      {b.status === "Reserved" && b.paymentStatus === "unpaid" && (
+                        <span className="rounded-sm bg-warning/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-warning">
+                          Pending payment
+                        </span>
+                      )}
+                      {b.status === "Cancelled" && refundable > 0 && (
+                        <span className="rounded-sm bg-success/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-success">
+                          Refund pending
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="p-3 text-right price-mono text-xs">{formatNZD(b.totalAmount)}</td>
+                  <td className="p-3 text-right price-mono text-xs">
+                    {balanceKind === "due" && (
+                      <span className="text-error font-medium">{formatNZD(balanceAmount)}</span>
+                    )}
+                    {balanceKind === "refund" && (
+                      <span className="text-success font-medium">+{formatNZD(balanceAmount)}</span>
+                    )}
+                    {balanceKind === "none" && <span className="text-stone">-</span>}
+                  </td>
                   <td className="p-3 text-right">
-                    <Link href={`/admin/bookings/${b.id}`} className="text-xs font-medium text-rust hover:underline">View</Link>
+                    <Link
+                      href={`/admin/bookings/${b.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-medium text-rust hover:underline"
+                    >
+                      View
+                    </Link>
                   </td>
                 </tr>
               );

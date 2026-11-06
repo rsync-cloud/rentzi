@@ -13,7 +13,7 @@ export async function sendContactAutoReply({
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">Thanks for reaching out.</h1>
       <p style="color:#7A756C;line-height:1.6">
         Hi ${fullName}, we've received your message and will reply within one
-        business hour during opening times.
+        a few hours during opening times.
       </p>
       <p style="color:#7A756C;line-height:1.6">
         For anything urgent, call us directly:

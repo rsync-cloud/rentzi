@@ -48,6 +48,7 @@ export function BookingsFilters({
         className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
       >
         <option value="">All statuses</option>
+        <option value="Draft">Draft</option>
         <option value="Reserved">Reserved</option>
         <option value="Confirmed">Confirmed</option>
         <option value="Hired">Hired</option>

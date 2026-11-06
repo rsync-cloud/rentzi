@@ -99,7 +99,7 @@
 
 /* ── Dark mode overrides ── */
 /* Only the semantic tokens are overridden. Brand identity (bush green,
-   rust accent, Fraunces serif, Instrument Sans) is preserved — this is
+   rust accent, Fraunces serif, Instrument Sans) is preserved - this is
    FernDrive at night, not a different brand. */
 
    .dark {
@@ -183,4 +183,24 @@
   .print\:p-0 { padding: 0 !important; }
   .print\:rounded-none { border-radius: 0 !important; }
   .print\:border-0 { border: 0 !important; }
+}
+
+
+/* === Select arrow (global inset) === */
+/* Native select arrow sits flush against the right border in Chrome/Safari.
+   Replace with a custom inset arrow, theme-aware. Applies to every non-multiple
+   <select> across customer + admin. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%236B6660' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 12px 8px;
+  padding-right: 2.25rem;
+}
+
+.dark select:not([multiple]):not([size]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23A8A297' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
 }

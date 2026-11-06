@@ -635,3 +635,65 @@ export async function extendBooking(input: {
 
   return { ok: true, newTotal, additionalCharge };
 }
+
+export async function markBalancePaid(
+  bookingId: string,
+  method: "cash" | "card" | "eftpos" | "external",
+): Promise<{ ok: true; amount: number } | { ok: false; error: string }> {
+  const auth = await requireRole(["super_admin", "manager"]);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      error: auth.reason === "unauthenticated" ? "Not signed in." : "Manager or Super Admin access required.",
+    };
+  }
+
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (!booking) return { ok: false, error: "Booking not found." };
+
+  if (booking.paymentStatus !== "deposit_paid") {
+    return { ok: false, error: "This booking does not have a deposit to collect." };
+  }
+
+  const balance = booking.totalAmount - booking.paidAmount;
+  if (balance <= 0) {
+    return { ok: false, error: "No balance remaining on this booking." };
+  }
+
+  const extId = `ext_${method}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+  await prisma.$transaction([
+    prisma.payment.create({
+      data: {
+        bookingId,
+        stripeIntentId: extId,
+        amount: balance,
+        currency: "nzd",
+        status: "succeeded",
+        method,
+      },
+    }),
+    prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        paidAmount: booking.totalAmount,
+        paymentStatus: "paid_full",
+        depositPaidAmount: 0,
+      },
+    }),
+  ]);
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "booking.balance_collected",
+    entity: "Booking",
+    entityId: bookingId,
+    before: { paymentStatus: "deposit_paid", paidAmount: booking.paidAmount },
+    after: { paymentStatus: "paid_full", paidAmount: booking.totalAmount, method },
+  });
+
+  revalidatePath(`/admin/bookings/${bookingId}`);
+  revalidatePath("/admin/bookings");
+  return { ok: true, amount: balance };
+}
+

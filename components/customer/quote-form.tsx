@@ -14,6 +14,11 @@ function daysBetween(a: string, b: string): number {
   return Math.max(0, Math.ceil((d2 - d1) / 86_400_000));
 }
 
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function QuoteForm({
   categories,
   lengthTiers,
@@ -32,7 +37,13 @@ export function QuoteForm({
   const [categorySlug, setCategorySlug] = useState(categories[0]?.slug ?? "");
 
   const category = categories.find((c) => c.slug === categorySlug);
-  const days = daysBetween(pickupDate, returnDate);
+  const days = (() => {
+    if (!pickupDate || !returnDate) return 0;
+    const d1 = new Date(`${pickupDate}T${pickupTime}:00Z`).getTime();
+    const d2 = new Date(`${returnDate}T${returnTime}:00Z`).getTime();
+    if (d2 <= d1) return 0;
+    return Math.max(1, Math.ceil((d2 - d1) / 86_400_000));
+  })();
 
   const estimate = useMemo(() => {
     if (!category || days <= 0) return null;
@@ -103,7 +114,20 @@ export function QuoteForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-medium text-stone">Pickup date (NZ) <span className="text-rust">*</span></label>
-          <input name="pickupDate" type="date" required value={pickupDate} onChange={(e) => setPickupDate(e.target.value)} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+          <input
+            name="pickupDate"
+            type="date"
+            required
+            value={pickupDate}
+            min={todayIso()}
+            onChange={(e) => {
+              setPickupDate(e.target.value);
+              if (returnDate && e.target.value && returnDate < e.target.value) {
+                setReturnDate("");
+              }
+            }}
+            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+          />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-stone">Pickup time (NZ) <span className="text-rust">*</span></label>
@@ -114,7 +138,15 @@ export function QuoteForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-medium text-stone">Return date (NZ) <span className="text-rust">*</span></label>
-          <input name="returnDate" type="date" required value={returnDate} onChange={(e) => setReturnDate(e.target.value)} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+          <input
+            name="returnDate"
+            type="date"
+            required
+            value={returnDate}
+            min={pickupDate || todayIso()}
+            onChange={(e) => setReturnDate(e.target.value)}
+            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+          />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-stone">Return time (NZ) <span className="text-rust">*</span></label>

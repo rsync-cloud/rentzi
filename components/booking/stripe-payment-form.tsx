@@ -14,7 +14,7 @@ declare global {
   }
 }
 
-function Inner({ bookingId }: { bookingId: string }) {
+function Inner({ bookingId, buttonLabel }: { bookingId: string; buttonLabel?: string }) {
   const router = useRouter();
   const stripe = useStripe();
   const elements = useElements();
@@ -77,16 +77,24 @@ function Inner({ bookingId }: { bookingId: string }) {
         disabled={!stripe || busy}
         className="w-full rounded-sm bg-rust px-5 py-3 text-base font-medium text-white hover:bg-rust-dark disabled:opacity-60"
       >
-        {busy ? "Processing payment…" : "Pay now"}
+        {busy ? "Processing payment..." : (buttonLabel ?? "Pay now")}
       </button>
     </form>
   );
 }
 
-export function StripePaymentForm({ clientSecret, bookingId }: { clientSecret: string; bookingId: string }) {
+export function StripePaymentForm({
+  clientSecret,
+  bookingId,
+  buttonLabel,
+}: {
+  clientSecret: string;
+  bookingId: string;
+  buttonLabel?: string;
+}) {
   return (
     <Elements stripe={stripePromise} options={{ clientSecret }}>
-      <Inner bookingId={bookingId} />
+      <Inner bookingId={bookingId} buttonLabel={buttonLabel} />
     </Elements>
   );
 }

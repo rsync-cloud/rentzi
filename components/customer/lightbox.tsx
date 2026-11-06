@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+// Lightbox is theme-agnostic: always renders on a dark photo backdrop.
+// Controls use fixed light ivory (#F5F1E9) instead of theme tokens so they
+// stay visible in both light and dark site modes.
+
 export function Lightbox({
   photos,
   alt,
@@ -137,7 +141,7 @@ export function Lightbox({
       aria-label={`Photo viewer: ${alt}`}
       className="fixed inset-0 z-[100] flex flex-col bg-black/95"
     >
-      <div className="flex items-center justify-between px-4 py-3 text-white">
+      <div className="flex items-center justify-between px-4 py-3 text-[#F5F1E9]">
         <p className="text-sm opacity-80 tabular-nums">
           {index + 1} / {photos.length}
         </p>
@@ -147,7 +151,7 @@ export function Lightbox({
             onClick={zoomOut}
             disabled={zoom <= 1}
             aria-label="Zoom out"
-            className="flex h-9 w-9 items-center justify-center rounded-sm border border-white/30 text-white hover:bg-white/10 disabled:opacity-30"
+            className="flex h-9 w-9 items-center justify-center rounded-sm border border-[#F5F1E9]/30 text-[#F5F1E9] hover:bg-[#F5F1E9]/10 disabled:opacity-30"
           >
             <span aria-hidden="true">&minus;</span>
           </button>
@@ -159,7 +163,7 @@ export function Lightbox({
             onClick={zoomIn}
             disabled={zoom >= 5}
             aria-label="Zoom in"
-            className="flex h-9 w-9 items-center justify-center rounded-sm border border-white/30 text-white hover:bg-white/10 disabled:opacity-30"
+            className="flex h-9 w-9 items-center justify-center rounded-sm border border-[#F5F1E9]/30 text-[#F5F1E9] hover:bg-[#F5F1E9]/10 disabled:opacity-30"
           >
             <span aria-hidden="true">+</span>
           </button>
@@ -167,7 +171,7 @@ export function Lightbox({
             type="button"
             onClick={resetZoom}
             disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
-            className="flex h-9 items-center justify-center rounded-sm border border-white/30 px-3 text-xs text-white hover:bg-white/10 disabled:opacity-30"
+            className="flex h-9 items-center justify-center rounded-sm border border-[#F5F1E9]/30 px-3 text-xs text-[#F5F1E9] hover:bg-[#F5F1E9]/10 disabled:opacity-30"
           >
             Reset
           </button>
@@ -175,7 +179,7 @@ export function Lightbox({
             type="button"
             onClick={close}
             aria-label="Close"
-            className="ml-2 flex h-9 w-9 items-center justify-center rounded-sm border border-white/30 text-white hover:bg-white/10"
+            className="ml-2 flex h-9 w-9 items-center justify-center rounded-sm border border-[#F5F1E9]/30 text-[#F5F1E9] hover:bg-[#F5F1E9]/10"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -225,7 +229,7 @@ export function Lightbox({
               type="button"
               onClick={(e) => { e.stopPropagation(); prev(); }}
               aria-label="Previous photo"
-              className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#F5F1E9]/10 text-[#F5F1E9] hover:bg-[#F5F1E9]/20"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -235,7 +239,7 @@ export function Lightbox({
               type="button"
               onClick={(e) => { e.stopPropagation(); next(); }}
               aria-label="Next photo"
-              className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#F5F1E9]/10 text-[#F5F1E9] hover:bg-[#F5F1E9]/20"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -245,7 +249,7 @@ export function Lightbox({
         )}
       </div>
 
-      <div className="px-4 py-2 text-center text-[11px] text-white/60">
+      <div className="px-4 py-2 text-center text-[11px] text-[#F5F1E9]/60">
         Click image to zoom - Scroll or pinch - Drag to pan - Esc to close
       </div>
     </div>

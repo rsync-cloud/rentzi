@@ -186,12 +186,29 @@ export default async function ReceiptPage({
                   {formatNZD(booking.gstAmount)}
                 </td>
               </tr>
-              <tr>
-                <td className="text-xs text-stone">Paid</td>
-                <td className="text-right price-mono text-xs text-stone">
-                  {formatNZD(booking.paidAmount)}
-                </td>
-              </tr>
+              {booking.paymentStatus === "deposit_paid" ? (
+                <>
+                  <tr>
+                    <td className="text-xs text-stone">Deposit paid</td>
+                    <td className="text-right price-mono text-xs text-stone">
+                      {formatNZD(booking.paidAmount)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="text-xs font-medium text-warning">Balance due at pickup</td>
+                    <td className="text-right price-mono text-xs font-medium text-warning">
+                      {formatNZD(booking.totalAmount - booking.paidAmount)}
+                    </td>
+                  </tr>
+                </>
+              ) : (
+                <tr>
+                  <td className="text-xs text-stone">Paid</td>
+                  <td className="text-right price-mono text-xs text-stone">
+                    {formatNZD(booking.paidAmount)}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </section>

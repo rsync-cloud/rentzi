@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FernMark } from "@/components/brand/fern-mark";
 import { getCurrentUser } from "@/lib/auth/customer";
+import { prisma } from "@/lib/prisma";
 import { getBusinessInfoCached } from "@/lib/settings";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { MobileNav } from "@/components/customer/mobile-nav";
@@ -8,10 +9,10 @@ import { MobileNav } from "@/components/customer/mobile-nav";
 const nav = [
   { href: "/fleet", label: "Fleet" },
   { href: "/quote", label: "Get a quote" },
+  { href: "/inquire", label: "Inquire" },
   { href: "/locations", label: "Locations" },
   { href: "/insurance", label: "Insurance" },
   { href: "/faq", label: "FAQ" },
-  { href: "/contact", label: "Contact" },
 ];
 
 export async function Header() {
@@ -19,6 +20,16 @@ export async function Header() {
     getCurrentUser(),
     getBusinessInfoCached(),
   ]);
+
+  let isStaff = false;
+  if (user) {
+    const profile = await prisma.profile.findUnique({
+      where: { id: user.id },
+      select: { role: true },
+    });
+    const staffRoles = ["super_admin", "manager", "staff", "read_only"];
+    isStaff = !!profile?.role && staffRoles.includes(profile.role);
+  }
 
   const displayPhone = business.phone || null;
   const telHref = business.phone
@@ -59,7 +70,14 @@ export async function Header() {
           <div className="hidden md:block">
             <ThemeToggle />
           </div>
-          {user ? (
+          {isStaff ? (
+            <Link
+              href="/admin"
+              className="hidden rounded-sm border border-bush px-4 py-2 text-sm font-medium text-bush transition-colors duration-200 hover:bg-bush hover:text-bone md:inline-block"
+            >
+              Admin portal
+            </Link>
+          ) : user ? (
             <Link
               href="/account"
               className="hidden rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink transition-colors duration-200 hover:bg-ink hover:text-bone md:inline-block"

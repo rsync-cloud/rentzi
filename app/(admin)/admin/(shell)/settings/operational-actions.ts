@@ -16,6 +16,10 @@ const schema = z.object({
   searchTimeMax: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM format"),
   bookingBufferMinutes: z.number().int().min(0).max(480),
   gracePeriodMinutes: z.number().int().min(0).max(240),
+  depositPercent: z.number().int().min(0).max(100),
+  reservationExpiryHours: z.number().int().min(1).max(168),
+  strictReservationMode: z.boolean(),
+  autoRefundOnCustomerCancel: z.boolean(),
 });
 
 export async function saveOperationalSettingsAction(input: {
@@ -28,6 +32,10 @@ export async function saveOperationalSettingsAction(input: {
   searchTimeMax: string;
   bookingBufferMinutes: number;
   gracePeriodMinutes: number;
+  depositPercent: number;
+  reservationExpiryHours: number;
+  strictReservationMode: boolean;
+  autoRefundOnCustomerCancel: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const auth = await requireSuperAdmin();
   if (!auth.ok) return { ok: false, error: "Super Admin access required." };
@@ -59,6 +67,8 @@ export async function saveOperationalSettingsAction(input: {
     "searchTimeMax",
     "bookingBufferMinutes",
     "gracePeriodMinutes",
+    "reservationSettings",
+    "cancellationRefundSettings",
   ] as const;
   const before = await prisma.setting.findMany({ where: { key: { in: [...keys] } } });
 
@@ -107,6 +117,29 @@ export async function saveOperationalSettingsAction(input: {
       where: { key: "gracePeriodMinutes" },
       update: { valueJson: { minutes: d.gracePeriodMinutes } },
       create: { key: "gracePeriodMinutes", valueJson: { minutes: d.gracePeriodMinutes } },
+    }),
+    prisma.setting.upsert({
+      where: { key: "reservationSettings" },
+      update: {
+        valueJson: {
+          depositPercent: d.depositPercent,
+          reservationExpiryHours: d.reservationExpiryHours,
+          strictReservationMode: d.strictReservationMode,
+        },
+      },
+      create: {
+        key: "reservationSettings",
+        valueJson: {
+          depositPercent: d.depositPercent,
+          reservationExpiryHours: d.reservationExpiryHours,
+          strictReservationMode: d.strictReservationMode,
+        },
+      },
+    }),
+    prisma.setting.upsert({
+      where: { key: "cancellationRefundSettings" },
+      update: { valueJson: { autoRefundOnCustomerCancel: d.autoRefundOnCustomerCancel } },
+      create: { key: "cancellationRefundSettings", valueJson: { autoRefundOnCustomerCancel: d.autoRefundOnCustomerCancel } },
     }),
   ]);
 

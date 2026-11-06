@@ -1,12 +1,32 @@
 import { prisma } from "@/lib/prisma";
-import { getBookingBufferMinutes } from "@/lib/settings";
+import { getBookingBufferMinutes, getReservationSettings } from "@/lib/settings";
 
 /**
- * Returns true if any booking on `vehicleId` conflicts with `[pickupAt, returnAt)`.
- * Applies the configured buffer on both sides of the requested window - a
- * booking that returns at 9am blocks new pickups until 10am (when buffer = 60).
- * Excludes the current booking and any expired drafts.
+ * Batch 2b-2b: conflict filter respects strictReservationMode.
+ * - Confirmed / Hired / Returned / Closed always block.
+ * - Reserved blocks ONLY when strictReservationMode = true (and not expired).
+ * - Draft never blocks.
  */
+async function buildStatusFilter(now: Date) {
+  const { strictReservationMode } = await getReservationSettings();
+  if (strictReservationMode) {
+    return {
+      OR: [
+        { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
+        {
+          status: "Reserved",
+          OR: [
+            { expiresAt: { gt: now } },
+            { paymentDueAt: { gt: now } },
+            { expiresAt: null, paymentDueAt: null },
+          ],
+        },
+      ],
+    };
+  }
+  return { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } };
+}
+
 export async function hasBookingConflict(args: {
   vehicleId: string;
   pickupAt: Date;
@@ -15,9 +35,9 @@ export async function hasBookingConflict(args: {
 }): Promise<boolean> {
   const now = new Date();
   const bufferMs = (await getBookingBufferMinutes()) * 60_000;
-
   const expandedPickup = new Date(args.pickupAt.getTime() - bufferMs);
   const expandedReturn = new Date(args.returnAt.getTime() + bufferMs);
+  const statusFilter = await buildStatusFilter(now);
 
   const conflict = await prisma.booking.findFirst({
     where: {
@@ -26,15 +46,7 @@ export async function hasBookingConflict(args: {
       AND: [
         { pickupDate: { lt: expandedReturn } },
         { returnDate: { gt: expandedPickup } },
-        {
-          OR: [
-            { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
-            {
-              status: "Reserved",
-              OR: [{ expiresAt: { gt: now } }, { expiresAt: null }],
-            },
-          ],
-        },
+        statusFilter,
       ],
     },
     select: { reference: true },
@@ -43,10 +55,6 @@ export async function hasBookingConflict(args: {
   return !!conflict;
 }
 
-/**
- * Returns the conflicting booking reference, or null. Also distinguishes
- * expired drafts (which don't block) from active conflicts.
- */
 export async function findBookingConflict(args: {
   vehicleId: string;
   pickupAt: Date;
@@ -55,9 +63,9 @@ export async function findBookingConflict(args: {
 }): Promise<{ reference: string; isExpiredDraft: boolean } | null> {
   const now = new Date();
   const bufferMs = (await getBookingBufferMinutes()) * 60_000;
-
   const expandedPickup = new Date(args.pickupAt.getTime() - bufferMs);
   const expandedReturn = new Date(args.returnAt.getTime() + bufferMs);
+  const statusFilter = await buildStatusFilter(now);
 
   const real = await prisma.booking.findFirst({
     where: {
@@ -66,15 +74,7 @@ export async function findBookingConflict(args: {
       AND: [
         { pickupDate: { lt: expandedReturn } },
         { returnDate: { gt: expandedPickup } },
-        {
-          OR: [
-            { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
-            {
-              status: "Reserved",
-              OR: [{ expiresAt: { gt: now } }, { expiresAt: null }],
-            },
-          ],
-        },
+        statusFilter,
       ],
     },
     select: { reference: true },
@@ -87,10 +87,10 @@ export async function findBookingConflict(args: {
       vehicleId: args.vehicleId,
       ...(args.excludeBookingId ? { id: { not: args.excludeBookingId } } : {}),
       status: "Reserved",
-      expiresAt: { lt: now },
       AND: [
         { pickupDate: { lt: expandedReturn } },
         { returnDate: { gt: expandedPickup } },
+        { OR: [{ expiresAt: { lt: now } }, { paymentDueAt: { lt: now } }] },
       ],
     },
     select: { reference: true },

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { VehicleCard } from "@/components/customer/vehicle-card";
 import { FleetEmptyState } from "@/components/customer/fleet-empty-state";
 import { getCategories, getVehicles } from "@/lib/data";
+import { getBusinessInfoCached } from "@/lib/settings";
+import { prisma } from "@/lib/prisma";
 
 export default async function CategoryPage({
   params,
@@ -10,7 +12,18 @@ export default async function CategoryPage({
   params: Promise<{ category: string }>;
 }) {
   const { category } = await params;
-  const [categories, vehicles] = await Promise.all([getCategories(), getVehicles()]);
+
+  const [categories, vehicles, businessInfo, locationsWithPhone] = await Promise.all([
+    getCategories(),
+    getVehicles(),
+    getBusinessInfoCached(),
+    prisma.location.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, phone: true },
+    }),
+  ]);
+
   const cat = categories.find((c) => c.slug === category);
   if (!cat) notFound();
 
@@ -29,7 +42,12 @@ export default async function CategoryPage({
           {matches.map((v) => <VehicleCard key={v.id} vehicle={v} />)}
         </div>
       ) : (
-        <FleetEmptyState categoryName={cat.name} categorySlug={cat.slug} />
+        <FleetEmptyState
+          businessInfo={{ email: businessInfo.email, phone: businessInfo.phone }}
+          locations={locationsWithPhone}
+          categoryName={cat.name}
+          categorySlug={cat.slug}
+        />
       )}
 
       <section className="mt-16 rounded-sm border border-fog bg-bush text-bone p-8 md:p-12">
@@ -38,7 +56,7 @@ export default async function CategoryPage({
           People movers, utes, EVs, long-term - we source on request.
         </h2>
         <p className="mt-4 max-w-xl text-bone/70">
-          Leave your number and we&rsquo;ll call you back within one business hour.
+          Leave your number and we&rsquo;ll call you back within a few hours.
         </p>
         <Link
           href="/inquire"

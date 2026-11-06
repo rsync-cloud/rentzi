@@ -231,3 +231,68 @@ export const getSmsSettings = unstable_cache(
 
 export const SMS_DEFAULT_PICKUP = SMS_DEFAULT_PICKUP_TEMPLATE;
 export const SMS_DEFAULT_RETURN = SMS_DEFAULT_RETURN_TEMPLATE;
+
+// -- Batch 2b: Pay Later + reservation + notification settings --
+
+export type ReservationSettings = {
+  depositPercent: number;         // 0-100
+  reservationExpiryHours: number; // 1-168
+  strictReservationMode: boolean; // if true, Reserved blocks Reserved
+};
+
+export type CancellationRefundSettings = {
+  autoRefundOnCustomerCancel: boolean;
+};
+
+export async function getCancellationRefundSettings(): Promise<CancellationRefundSettings> {
+  const v = await getSetting<Partial<CancellationRefundSettings>>("cancellationRefundSettings", {});
+  return {
+    autoRefundOnCustomerCancel: v.autoRefundOnCustomerCancel ?? false,
+  };
+}
+
+export async function getReservationSettings(): Promise<ReservationSettings> {
+  const v = await getSetting<Partial<ReservationSettings>>("reservationSettings", {});
+  return {
+    depositPercent: Math.max(0, Math.min(v.depositPercent ?? 20, 100)),
+    reservationExpiryHours: Math.max(1, Math.min(v.reservationExpiryHours ?? 24, 168)),
+    strictReservationMode: v.strictReservationMode ?? false,
+  };
+}
+
+export type QuietHours = { start: string; end: string };
+
+export async function getNotificationQuietHours(): Promise<QuietHours> {
+  const v = await getSetting<Partial<QuietHours>>("notificationQuietHours", {
+    start: "21:00",
+    end: "07:00",
+  });
+  const valid = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  return {
+    start: valid(v.start ?? "21:00") ? v.start! : "21:00",
+    end: valid(v.end ?? "07:00") ? v.end! : "07:00",
+  };
+}
+
+// Priority notification types bypass quiet hours (send immediately, even at 3am)
+/**
+ * Returns the "free cancellation window" (hours before pickup) derived from
+ * the current cancellation policy - the highest tier where refund is 100%.
+ * Returns null if no such tier exists (e.g. all tiers are partial-refund).
+ *
+ * Use this in marketing copy so admin policy changes propagate automatically.
+ */
+export async function getFreeCancellationHours(): Promise<number | null> {
+  const policy = await getCancellationPolicy();
+  const freeTier = [...policy.tiers]
+    .filter((t) => t.refundPercent === 100)
+    .sort((a, b) => b.minHoursBefore - a.minHoursBefore)[0];
+  return freeTier?.minHoursBefore ?? null;
+}
+
+export const NOTIFICATION_PRIORITY_TYPES = new Set<string>([
+  "refund_pending_review",
+  "customer_cancelled",
+  "refund_issued",
+  "double_booking_conflict",
+]);

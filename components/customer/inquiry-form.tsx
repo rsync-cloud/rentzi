@@ -7,7 +7,13 @@ import { VEHICLE_NEEDS } from "@/lib/validations/inquiry";
 export function InquiryForm({
   defaults,
 }: {
-  defaults: { pickupDate: string; returnDate: string; vehicleNeed: string };
+  defaults: {
+    pickupDate: string;
+    returnDate: string;
+    vehicleNeed: string;
+    message?: string;
+    defaultLocation?: string;
+  };
 }) {
   const [state, formAction, pending] = useActionState<InquiryState, FormData>(
     submitInquiry,
@@ -16,7 +22,6 @@ export function InquiryForm({
 
   return (
     <form action={formAction} className="space-y-4">
-      {/* Honeypot */}
       <input type="text" name="honeypot" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
 
       <div>
@@ -33,7 +38,7 @@ export function InquiryForm({
         </label>
         <input id="phone" name="phone" type="tel" required maxLength={30} autoComplete="tel" placeholder="021 123 4567"
           className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
-        <p className="mt-1 text-[11px] text-stone">Primary contact - we'll call you back on this number.</p>
+        <p className="mt-1 text-[11px] text-stone">Primary contact - we&apos;ll call you back on this number.</p>
       </div>
 
       <div>
@@ -67,11 +72,22 @@ export function InquiryForm({
         </legend>
         <div className="flex gap-4">
           <label className="flex items-center gap-2 text-sm">
-            <input type="radio" name="location" value="Auckland" required defaultChecked />
+            <input
+              type="radio"
+              name="location"
+              value="Auckland"
+              required
+              defaultChecked={defaults.defaultLocation !== "Hamilton"}
+            />
             Auckland
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="radio" name="location" value="Hamilton" />
+            <input
+              type="radio"
+              name="location"
+              value="Hamilton"
+              defaultChecked={defaults.defaultLocation === "Hamilton"}
+            />
             Hamilton
           </label>
         </div>
@@ -83,7 +99,7 @@ export function InquiryForm({
         </label>
         <select id="vehicleNeed" name="vehicleNeed" required defaultValue={defaults.vehicleNeed}
           className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm">
-          <option value="">Select…</option>
+          <option value="">Select...</option>
           {VEHICLE_NEEDS.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </div>
@@ -92,9 +108,15 @@ export function InquiryForm({
         <label htmlFor="message" className="mb-1 block text-xs font-medium text-stone">
           Anything else? <span className="text-stone/60">(optional)</span>
         </label>
-        <textarea id="message" name="message" rows={4} maxLength={500}
-          placeholder="E.g. need a tow bar, travelling with three children, prefer automatic…"
-          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+        <textarea
+          id="message"
+          name="message"
+          rows={4}
+          maxLength={500}
+          defaultValue={defaults.message ?? ""}
+          placeholder="E.g. need a tow bar, travelling with three children, prefer automatic..."
+          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+        />
       </div>
 
       {state?.ok === false && (
@@ -105,11 +127,11 @@ export function InquiryForm({
 
       <button type="submit" disabled={pending}
         className="w-full rounded-sm bg-rust px-5 py-3 text-base font-medium text-white hover:bg-rust-dark disabled:opacity-60">
-        {pending ? "Sending…" : "Send inquiry"}
+        {pending ? "Sending..." : "Send inquiry"}
       </button>
 
       <p className="text-[11px] leading-relaxed text-stone">
-        No obligation. We'll call to understand your needs before suggesting options.
+        No obligation. We&apos;ll call to understand your needs before suggesting options.
       </p>
     </form>
   );

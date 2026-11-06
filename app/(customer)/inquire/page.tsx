@@ -8,16 +8,28 @@ export const metadata = { title: "Make an inquiry" };
 export default async function InquirePage({
   searchParams,
 }: {
-  searchParams: Promise<{ need?: string }>;
+  searchParams: Promise<{
+    need?: string;
+    vehicle?: string;
+    pickupDate?: string;
+    returnDate?: string;
+    location?: string;
+  }>;
 }) {
   const sp = await searchParams;
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const defaultPickup = tomorrow.toISOString().slice(0, 10);
+  const defaultPickup = sp.pickupDate ?? tomorrow.toISOString().slice(0, 10);
   const dayAfter = new Date();
   dayAfter.setDate(dayAfter.getDate() + 4);
-  const defaultReturn = dayAfter.toISOString().slice(0, 10);
+  const defaultReturn = sp.returnDate ?? dayAfter.toISOString().slice(0, 10);
+
+  // If a specific vehicle is referenced (from search "ask about similar"),
+  // pre-fill the message with context so staff know exactly what to respond to.
+  const defaultMessage = sp.vehicle
+    ? `I saw that the ${sp.vehicle} is booked on my dates. Can you suggest an alternative vehicle, or let me know if it becomes available?`
+    : "";
 
   const [business, locations] = await Promise.all([
     getBusinessInfoCached(),
@@ -37,8 +49,8 @@ export default async function InquirePage({
           </h1>
           <p className="mt-4 text-lg text-stone">
             People movers, utes, EVs, long-term - we source on request.
-            Leave your number and we&rsquo;ll call you back within one business
-            hour with options from our fleet or sourcing partners.
+            Leave your number and we&rsquo;ll call you back within a few hours
+            with options from our fleet or sourcing partners.
           </p>
 
           <div className="mt-8 space-y-4 text-sm">
@@ -90,6 +102,8 @@ export default async function InquirePage({
                 pickupDate: defaultPickup,
                 returnDate: defaultReturn,
                 vehicleNeed: sp.need ?? "",
+                message: defaultMessage,
+                defaultLocation: sp.location ?? "",
               }}
             />
           </div>

@@ -233,6 +233,12 @@ model Booking {
   totalAmount        Int       @default(0)
   depositAmount      Int       @default(0)
   paidAmount         Int       @default(0)
+
+  // Batch 2b: payment state - unpaid | deposit_paid | paid_full
+  paymentStatus         String    @default("unpaid")
+  paymentDueAt          DateTime?
+  savedPaymentMethodId  String?
+  depositPaidAmount     Int       @default(0)
   notesInternal      String?
   notesCustomer      String?
   createdBy          String?
@@ -268,6 +274,7 @@ model Booking {
   @@index([status])
   @@index([customerId])
   @@index([vehicleId, pickupDate, returnDate])
+  @@index([paymentDueAt])
 
   acceptedTermsAt          DateTime?
   acceptedCancellationAt   DateTime?

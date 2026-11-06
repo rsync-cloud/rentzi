@@ -72,7 +72,7 @@ export async function middleware(request: NextRequest) {
     supabaseResponse = result.supabaseResponse;
     user = result.user;
   } catch (e) {
-    // Stale or invalid refresh token — clear auth cookies and treat as logged out
+    // Stale or invalid refresh token - clear auth cookies and treat as logged out
     console.warn(
       "[middleware] session refresh failed, clearing:",
       (e as Error).message,

@@ -25,7 +25,7 @@ export function QuickLeadForm({ context }: { context: Context }) {
           We&rsquo;ve got your request.
         </p>
         <p className="mt-1 text-sm leading-relaxed text-stone">
-          We&rsquo;ll call you back within one business hour on{" "}
+          We&rsquo;ll call you back within a few hours on{" "}
           <span className="price-mono text-ink">{state.phone}</span>.
         </p>
       </div>

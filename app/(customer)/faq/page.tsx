@@ -3,7 +3,7 @@ export const metadata = { title: "FAQ" };
 const faqs = [
   ["How old do I need to be?", "You must be at least 18 years old and hold a full, current driver licence from New Zealand or an accepted overseas country."],
   ["Can I pick up in Auckland and return in Hamilton?", "Yes. One-way rentals between Auckland and Hamilton carry a flat $75 fee."],
-  ["What is your cancellation policy?", "Free cancellation up to 48 hours before pickup. 24-48 hours receives a 50% refund. Under 24 hours is non-refundable."],
+  ["What is your cancellation policy?", "Free cancellation is available up to a set window before pickup, with partial refunds for later cancellations. See our cancellation policy page for current terms."],
   ["Do you require a bond?", "A bond is required at pickup. The amount depends on your insurance tier - zero bond if you choose Simply Better."],
   ["Can I add an additional driver?", "Yes, for $10 per day. The second driver must be present at pickup with their licence."],
   ["Do you allow travel on the Cook Strait ferry?", "Yes, but please tell us when booking so we can add the necessary documentation to the rental agreement."],

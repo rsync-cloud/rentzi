@@ -53,13 +53,13 @@ export async function Footer() {
 
         {columns.map((col) => (
           <div key={col.title}>
-            <p className="eyebrow text-bone/80 dark:text-ink/70">{col.title}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-bone dark:text-ink">{col.title}</p>
             <ul className="mt-4 space-y-2">
               {col.links.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-bone/80 transition-colors hover:text-bone dark:text-ink/70 dark:hover:text-ink"
+                    className="text-sm text-bone/90 transition-colors hover:text-rust dark:text-ink/85 dark:hover:text-rust"
                   >
                     {link.label}
                   </Link>
@@ -71,7 +71,7 @@ export async function Footer() {
       </div>
 
       <div className="border-t border-bone/15 dark:border-ink/15">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/80 dark:text-ink/70 md:flex-row md:items-center md:justify-between md:px-6">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-xs text-bone/90 dark:text-ink/85 md:flex-row md:items-center md:justify-between md:px-6">
           <p>
             &copy; {year} {displayName}.{gstLine}
           </p>

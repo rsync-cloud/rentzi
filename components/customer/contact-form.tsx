@@ -99,7 +99,7 @@ export function ContactForm() {
       </button>
 
       <p className="text-center text-xs text-stone">
-        We reply within one business hour during opening times.
+        We reply within a few hours during opening times.
       </p>
     </form>
   );

@@ -103,6 +103,17 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
   }
 
   const now = new Date();
+  const isFullPayment = pi.amount === booking.totalAmount;
+  const isDeposit = pi.amount > 0 && pi.amount < booking.totalAmount;
+  const paymentMode = pi.metadata?.paymentMode ?? (isFullPayment ? "full" : "deposit");
+
+  if (!isFullPayment && !isDeposit) {
+    console.warn("[stripe-webhook] PI amount doesn't match booking total:", {
+      bookingId, reference: booking.reference,
+      piAmount: pi.amount, bookingTotal: booking.totalAmount, mode: paymentMode,
+    });
+    return;
+  }
 
   await prisma.$transaction([
     prisma.payment.create({
@@ -120,7 +131,10 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
       data: {
         status: "Confirmed",
         paidAmount: pi.amount,
+        paymentStatus: isFullPayment ? "paid_full" : "deposit_paid",
+        depositPaidAmount: isFullPayment ? 0 : pi.amount,
         expiresAt: null,
+        accessTokenExpiresAt: null,
         paymentIntentId: pi.id,
         acceptedTermsAt: booking.acceptedTermsAt ?? now,
         acceptedCancellationAt: booking.acceptedCancellationAt ?? now,

@@ -7,6 +7,7 @@ import {
   cancelBookingAdmin,
   refundBooking,
   resendBookingConfirmation,
+  markBalancePaid,
 } from "@/app/(admin)/admin/(shell)/bookings/actions";
 import { formatNZD } from "@/lib/format";
 import { InspectionModal } from "@/components/admin/inspection-modal";
@@ -19,6 +20,8 @@ type Props = {
   reference: string;
   status: string;
   paidAmount: number;
+  totalAmount: number;
+  paymentStatus: string;
   refundableAmount: number;
   role: Role;
   vehicleName: string;
@@ -35,6 +38,8 @@ export function BookingActions({
   reference,
   status,
   paidAmount,
+  totalAmount,
+  paymentStatus,
   refundableAmount,
   role,
   vehicleName,
@@ -58,6 +63,8 @@ export function BookingActions({
   const [refundReason, setRefundReason] = useState("");
   const [cancelReason, setCancelReason] = useState("");
   const [cancelRefundFull, setCancelRefundFull] = useState(true);
+  const [balanceModalOpen, setBalanceModalOpen] = useState(false);
+  const [balanceMethod, setBalanceMethod] = useState<"cash" | "card" | "eftpos" | "external">("cash");
 
   const canWrite = role === "super_admin" || role === "manager" || role === "staff";
   const canManagePayments = role === "super_admin" || role === "manager";
@@ -94,6 +101,16 @@ export function BookingActions({
     })();
   }
 
+  function onCollectBalance() {
+    setError(null);
+    startTransition(async () => {
+      const res = await markBalancePaid(bookingId, balanceMethod);
+      if (!res.ok) { setError(res.error); return; }
+      setBalanceModalOpen(false);
+      router.refresh();
+    });
+  }
+
   function onCancelSubmit(e: React.FormEvent) {
     e.preventDefault();
     run(
@@ -103,11 +120,15 @@ export function BookingActions({
   }
 
   const canCancel = canManagePayments && status !== "Cancelled" && status !== "Closed";
+  const isDepositPaid = paymentStatus === "deposit_paid";
+  const balanceDue = totalAmount - paidAmount;
+  const showCollectBalance =
+    canManagePayments && isDepositPaid && balanceDue > 0 && status !== "Cancelled";
   const showMarkHired = canWrite && status === "Confirmed";
   const showMarkReturned = canWrite && status === "Hired";
   const showClose = canWrite && status === "Returned";
   const showRefund = canManagePayments && refundableAmount > 0;
-  const anyAction = showMarkHired || showMarkReturned || showClose || showRefund || canCancel;
+  const anyAction = showMarkHired || showMarkReturned || showClose || showRefund || canCancel || showCollectBalance;
 
   if (!anyAction) {
     return (
@@ -154,6 +175,15 @@ export function BookingActions({
             Close booking
           </button>
         )}
+        {showCollectBalance && (
+          <button
+            onClick={() => setBalanceModalOpen(true)}
+            disabled={pending}
+            className="rounded-sm bg-warning px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+          >
+            Collect balance {formatNZD(balanceDue)}
+          </button>
+        )}
         {showRefund && (
           <button
             onClick={() => setRefundOpen(true)}
@@ -194,7 +224,12 @@ export function BookingActions({
 
       {paidAmount > 0 && (
         <p className="mt-3 text-xs text-stone">
-          Paid {formatNZD(paidAmount)} · refundable {formatNZD(refundableAmount)}
+          Paid {formatNZD(paidAmount)} of {formatNZD(totalAmount)}
+          {isDepositPaid && balanceDue > 0 && (
+            <span className="ml-1 text-warning">· {formatNZD(balanceDue)} balance due</span>
+          )}
+          {" · "}
+          refundable {formatNZD(refundableAmount)}
         </p>
       )}
 
@@ -294,6 +329,48 @@ export function BookingActions({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {balanceModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+          <div className="w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl">
+            <h2 className="font-display text-lg font-semibold text-ink">Collect balance</h2>
+            <p className="mt-1 text-xs text-stone">
+              Record {formatNZD(balanceDue)} as paid on this booking.
+            </p>
+            <div className="mt-4">
+              <label className="mb-1 block text-xs font-medium text-stone">Payment method</label>
+              <select
+                value={balanceMethod}
+                onChange={(e) => setBalanceMethod(e.target.value as "cash" | "card" | "eftpos" | "external")}
+                className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+              >
+                <option value="cash">Cash</option>
+                <option value="card">Card (EFTPOS terminal)</option>
+                <option value="eftpos">EFTPOS</option>
+                <option value="external">Other / external</option>
+              </select>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBalanceModalOpen(false)}
+                disabled={pending}
+                className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={onCollectBalance}
+                disabled={pending}
+                className="rounded-sm bg-warning px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+              >
+                {pending ? "Recording..." : `Confirm ${formatNZD(balanceDue)} collected`}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

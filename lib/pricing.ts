@@ -24,24 +24,20 @@ export type PricingInput = {
 export type CandidateDiscount = {
   kind: "Length" | "EarlyBird" | "LastMinute" | "Promo";
   label: string;
-  amount: number; // cents off base
+  amount: number;
 };
 
 export type PricingResult = {
   days: number;
   baseAmount: number;
-  // Single winner (or none)
   appliedDiscountKind: "Length" | "EarlyBird" | "LastMinute" | "Promo" | null;
   appliedDiscountLabel: string | null;
   appliedDiscountAmount: number;
-  // All candidates for context (not shown to customer, useful for admin/debug)
   candidateDiscounts: CandidateDiscount[];
-  // Legacy fields (kept for API/UI compatibility)
-  lengthDiscount: number;   // 0 unless Length is the winner
-  promoDiscount: number;    // 0 unless Promo is the winner
+  lengthDiscount: number;
+  promoDiscount: number;
   promoValid: boolean;
   promoError?: string;
-  // Line items
   extrasAmount: number;
   additionalDriverAmount: number;
   insuranceAmount: number;
@@ -55,7 +51,7 @@ export type PricingResult = {
   breakdown: { label: string; amount: number }[];
 };
 
-const GRACE_MINUTES = 59; // NZ car rental standard: up to 1h grace before next day
+const GRACE_MINUTES = 59;
 
 export function computeDays(
   pickup: Date,
@@ -63,7 +59,6 @@ export function computeDays(
   graceMinutes: number = GRACE_MINUTES,
 ): number {
   const ms = ret.getTime() - pickup.getTime();
-  // Subtract grace period before rounding - so 24h 15min = still 1 day
   const afterGrace = Math.max(0, ms - graceMinutes * 60_000);
   return Math.max(1, Math.ceil(afterGrace / 86_400_000));
 }
@@ -80,12 +75,77 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
   const days = computeDays(input.pickupDate, input.returnDate, graceMinutes);
   const baseAmount = input.vehicle.dailyRate * days;
 
-  // ── Candidates - every discount computes on baseAmount, no compounding ──
+  // === 1. Compute extras + insurance FIRST (needed for promo minSpend check) ===
+  let extrasAmount = 0;
+  const extrasBreakdown: { label: string; amount: number }[] = [];
+
+  if (input.extras.length > 0) {
+    const extraRows = await prisma.extra.findMany({
+      where: { id: { in: input.extras.map((e) => e.extraId) }, active: true },
+    });
+    for (const sel of input.extras) {
+      const row = extraRows.find((r) => r.id === sel.extraId);
+      if (!row) continue;
+      // "Additional driver" is handled via hasSecondDriver flag
+      // "After-hours pickup" is deprecated - computePricing auto-adds the
+      // real OOH fee below based on actual booking time. Skip to prevent
+      // double-charge on any stale drafts.
+      if (row.name === "Additional driver") continue;
+      if (row.name === "After-hours pickup") continue;
+
+      const amt = row.flatPrice
+        ? row.flatPrice * sel.quantity
+        : (row.pricePerDay ?? 0) * days * sel.quantity;
+      extrasAmount += amt;
+
+      let label = row.name;
+      if (!row.flatPrice) {
+        label += ` x ${days} day${days === 1 ? "" : "s"}`;
+        if (sel.quantity > 1) label += ` x ${sel.quantity}`;
+      } else if (sel.quantity > 1) {
+        label += ` x ${sel.quantity}`;
+      }
+      extrasBreakdown.push({ label, amount: amt });
+    }
+  }
+
+  let additionalDriverAmount = 0;
+  if (input.hasSecondDriver) {
+    const ad = await prisma.extra.findFirst({
+      where: { name: "Additional driver", active: true },
+    });
+    if (ad && ad.pricePerDay) {
+      additionalDriverAmount = ad.pricePerDay * days;
+      extrasAmount += additionalDriverAmount;
+      extrasBreakdown.push({
+        label: `Additional driver x ${days} day${days === 1 ? "" : "s"}`,
+        amount: additionalDriverAmount,
+      });
+    }
+  }
+
+  let insuranceAmount = 0;
+  let insuranceLabel: string | null = null;
+  if (input.insuranceTierId) {
+    const tier = await prisma.insuranceTier.findUnique({ where: { id: input.insuranceTierId } });
+    if (tier) {
+      insuranceAmount = tier.pricePerDay * days;
+      if (insuranceAmount > 0) {
+        insuranceLabel = `${tier.name} x ${days} day${days === 1 ? "" : "s"}`;
+      }
+    }
+  }
+
+  // Discountable subtotal: base + extras + insurance
+  // Excludes OOH and one-way (pass-through fees, not shopping decisions)
+  const discountableSubtotal = baseAmount + extrasAmount + insuranceAmount;
+
+  // === 2. Candidate discounts (all computed on baseAmount) ===
   const candidates: CandidateDiscount[] = [];
   let promoValid = false;
   let promoError: string | undefined;
 
-  // 1. Length
+  // 2a. Length
   const lengthTiers = await getLengthDiscountTiers();
   const lengthTier = lengthTierForDays(days, lengthTiers);
   if (lengthTier) {
@@ -102,7 +162,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     }
   }
 
-  // 2. Early-bird
+  // 2b. Early-bird
   const hoursAhead = (input.pickupDate.getTime() - input.now.getTime()) / 3_600_000;
   const daysAhead = hoursAhead / 24;
   const earlyBirdRule = await getDiscountRule("EarlyBird");
@@ -121,7 +181,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     }
   }
 
-  // 3. Last-minute
+  // 2c. Last-minute
   const lastMinuteRule = await getDiscountRule("LastMinute");
   if (
     lastMinuteRule.active &&
@@ -139,7 +199,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     }
   }
 
-  // 4. Promo
+  // 2d. Promo — minSpend now compares to discountableSubtotal (base + extras + insurance)
   if (input.promoCode) {
     const promo = await prisma.promoCode.findUnique({
       where: { code: input.promoCode.toUpperCase() },
@@ -154,7 +214,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
       promoError = "Promo code has expired.";
     } else if (promo.minDays && days < promo.minDays) {
       promoError = `Minimum ${promo.minDays} days required.`;
-    } else if (promo.minSpend && baseAmount < promo.minSpend) {
+    } else if (promo.minSpend && discountableSubtotal < promo.minSpend) {
       promoError = "Booking value below minimum.";
     } else {
       const total = await prisma.promoRedemption.count({ where: { promoCodeId: promo.id } });
@@ -186,94 +246,49 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     }
   }
 
-  // ── Pick highest - one winner, never stack ──
+  // === 3. Winner (one, never stacked) ===
   candidates.sort((a, b) => b.amount - a.amount);
   const winner = candidates[0];
   const appliedDiscountKind = winner?.kind ?? null;
   const appliedDiscountLabel = winner?.label ?? null;
   const appliedDiscountAmount = winner?.amount ?? 0;
 
-  // ── Extras ──
-  let extrasAmount = 0;
-  const breakdown: { label: string; amount: number }[] = [];
-
-  breakdown.push({
-    label: `Base rate × ${days} day${days === 1 ? "" : "s"}`,
-    amount: baseAmount,
-  });
-
-  if (winner) {
-    breakdown.push({ label: appliedDiscountLabel!, amount: -appliedDiscountAmount });
-  }
-
-  if (input.extras.length > 0) {
-    const extraRows = await prisma.extra.findMany({
-      where: { id: { in: input.extras.map((e) => e.extraId) }, active: true },
-    });
-    for (const sel of input.extras) {
-      const row = extraRows.find((r) => r.id === sel.extraId);
-      if (!row) continue;
-      if (row.name === "Additional driver") continue;
-
-      const amt = row.flatPrice
-        ? row.flatPrice * sel.quantity
-        : (row.pricePerDay ?? 0) * days * sel.quantity;
-      extrasAmount += amt;
-
-      // Label breakdown: show what the amount reflects
-      // - Flat rate: no multiplier (e.g. "After-hours pickup")
-      // - Per-day ×1: "GPS × 3 days"
-      // - Per-day ×2+: "GPS × 3 days × 2"
-      let label = row.name;
-      if (!row.flatPrice) {
-        label += ` × ${days} day${days === 1 ? "" : "s"}`;
-        if (sel.quantity > 1) label += ` × ${sel.quantity}`;
-      } else if (sel.quantity > 1) {
-        label += ` × ${sel.quantity}`;
-      }
-
-      breakdown.push({ label, amount: amt });
-    }
-  }
-
-  // Additional driver
-  let additionalDriverAmount = 0;
-  if (input.hasSecondDriver) {
-    const ad = await prisma.extra.findFirst({
-      where: { name: "Additional driver", active: true },
-    });
-    if (ad && ad.pricePerDay) {
-      additionalDriverAmount = ad.pricePerDay * days;
-      extrasAmount += additionalDriverAmount;
-      breakdown.push({
-        label: `Additional driver × ${days} day${days === 1 ? "" : "s"}`,
-        amount: additionalDriverAmount,
-      });
-    }
-  }
-
-  // Insurance
-  let insuranceAmount = 0;
-  if (input.insuranceTierId) {
-    const tier = await prisma.insuranceTier.findUnique({ where: { id: input.insuranceTierId } });
-    if (tier) {
-      insuranceAmount = tier.pricePerDay * days;
-      if (insuranceAmount > 0) {
-        breakdown.push({
-          label: `${tier.name} × ${days} day${days === 1 ? "" : "s"}`,
-          amount: insuranceAmount,
-        });
-      }
-    }
-  }
-
-  // OOH
+  // === 4. Non-discountable fees ===
   const ooh = await computeOutOfHoursFee({
     pickupAt: input.pickupDate,
     returnAt: input.returnDate,
     pickupLocationName: input.pickupLocationName,
     returnLocationName: input.returnLocationName,
   });
+
+  const oneWayFee =
+    input.pickupLocationId !== input.returnLocationId && input.vehicle.oneWayEligible ? 7500 : 0;
+
+  // === 5. Total ===
+  const subtotal =
+    baseAmount -
+    appliedDiscountAmount +
+    extrasAmount +
+    insuranceAmount +
+    oneWayFee +
+    ooh.feeCents;
+
+  const gstRate = await getGstRate();
+  const gstAmount = Math.round((subtotal * gstRate) / (1 + gstRate));
+
+  // === 6. Breakdown (ordered) ===
+  const breakdown: { label: string; amount: number }[] = [];
+  breakdown.push({
+    label: `Base rate x ${days} day${days === 1 ? "" : "s"}`,
+    amount: baseAmount,
+  });
+  if (winner) {
+    breakdown.push({ label: appliedDiscountLabel!, amount: -appliedDiscountAmount });
+  }
+  for (const item of extrasBreakdown) breakdown.push(item);
+  if (insuranceAmount > 0 && insuranceLabel) {
+    breakdown.push({ label: insuranceLabel, amount: insuranceAmount });
+  }
   if (ooh.pickupOoh) {
     breakdown.push({
       label: "Out-of-hours pickup fee",
@@ -286,24 +301,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
       amount: ooh.feeCents / (ooh.pickupOoh && ooh.returnOoh ? 2 : 1),
     });
   }
-
-  // One-way
-  const oneWayFee =
-    input.pickupLocationId !== input.returnLocationId && input.vehicle.oneWayEligible ? 7500 : 0;
   if (oneWayFee > 0) breakdown.push({ label: "One-way fee", amount: oneWayFee });
-
-  const subtotal =
-    baseAmount -
-    appliedDiscountAmount +
-    extrasAmount +
-    insuranceAmount +
-    oneWayFee +
-    ooh.feeCents;
-
-  // GST component of a GST-inclusive total.
-  // BUGFIX: previous formula (subtotal/11) was for 10% GST. NZ is 15%.
-  const gstRate = await getGstRate();
-  const gstAmount = Math.round((subtotal * gstRate) / (1 + gstRate));
 
   return {
     days,

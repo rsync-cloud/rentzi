@@ -1,24 +1,56 @@
-const ADDRESS = "12 Stanley Street, Parnell, Auckland 1010";
-const MAP_QUERY = encodeURIComponent(ADDRESS);
-const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${MAP_QUERY}`;
+import { prisma } from "@/lib/prisma";
+import { getBusinessInfo } from "@/lib/settings";
 
 export const metadata = { title: "Auckland location" };
 
-export default function AucklandPage() {
+const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+type DayHours = [string, string];
+type LocationHours = Partial<Record<typeof DAY_KEYS[number], DayHours>>;
+
+function formatHours(hours: LocationHours) {
+  return DAY_KEYS.map((key, i) => {
+    const slot = hours[key];
+    return {
+      day: DAY_LABELS[i],
+      display: slot ? `${slot[0]}-${slot[1]}` : "Closed",
+    };
+  });
+}
+
+export default async function AucklandPage() {
+  const [business, hoursSetting, location] = await Promise.all([
+    getBusinessInfo(),
+    prisma.setting.findUnique({ where: { key: "businessHours" } }),
+    prisma.location.findFirst({ where: { name: "Auckland", active: true } }),
+  ]);
+
+  const allHours = (hoursSetting?.valueJson ?? {}) as Record<string, LocationHours>;
+  const aucklandHours = allHours["Auckland"] ?? {};
+  const hoursList = formatHours(aucklandHours);
+  const hasHours = Object.keys(aucklandHours).length > 0;
+
+  const address = location?.address ?? "12 Stanley Street, Parnell, Auckland 1010";
+  const phone = business.phone || location?.phone || "09 555 0100";
+  const email = business.email || "hello@ferndrive.co.nz";
+  const telHref = `tel:${phone.replace(/\s/g, "")}`;
+  const mapQuery = encodeURIComponent(address);
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${mapQuery}`;
+
   return (
     <article className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
       <p className="eyebrow">AUCKLAND</p>
       <h1 className="mt-3 text-ink">Stanley Street, Parnell.</h1>
       <p className="mt-4 max-w-2xl text-stone">
-        Our Auckland desk is at 12 Stanley Street, Parnell - a ten-minute walk
-        from Britomart and a short shuttle from the CBD. Free shuttle to Britomart
-        and Auckland CBD within 15 minutes of your booking time.
+        Our Auckland desk is at {address} - a ten-minute walk from Britomart
+        and a short shuttle from the CBD. Free shuttle to Britomart and Auckland
+        CBD within 15 minutes of your booking time.
       </p>
 
       <div className="mt-10 overflow-hidden rounded-sm border border-fog">
         <iframe
           title="FernDrive Auckland location map"
-          src={`https://maps.google.com/maps?q=${MAP_QUERY}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+          src={`https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
           width="100%"
           height="420"
           loading="lazy"
@@ -29,36 +61,44 @@ export default function AucklandPage() {
 
       <div className="mt-6 flex flex-wrap gap-3">
         <a
-          href={DIRECTIONS}
+          href={directions}
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark"
         >
-          Get directions ↗
+          Get directions &rarr;
         </a>
         <a
-          href="tel:095550100"
+          href={telHref}
           className="rounded-sm border border-ink px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink hover:text-bone"
         >
-          Call 09 555 0100
+          Call {phone}
         </a>
       </div>
 
       <div className="mt-10 grid gap-8 md:grid-cols-2">
         <div>
           <h2 className="text-xl text-ink">Opening hours</h2>
-          <ul className="mt-3 space-y-1 text-sm text-stone">
-            <li>Monday to Friday: 07:00-21:00</li>
-            <li>Saturday: 08:00-18:00</li>
-            <li>Sunday: 09:00-17:00</li>
-          </ul>
+          {hasHours ? (
+            <ul className="mt-3 space-y-1 text-sm text-stone">
+              {hoursList.map((h) => (
+                <li key={h.day}>
+                  {h.day}: {h.display}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-stone">
+              Call or email us for current opening hours.
+            </p>
+          )}
         </div>
         <div>
           <h2 className="text-xl text-ink">Contact</h2>
           <ul className="mt-3 space-y-1 text-sm text-stone">
-            <li>Phone: 09 555 0100</li>
-            <li>Email: auckland@ferndrive.co.nz</li>
-            <li>Address: {ADDRESS}</li>
+            <li>Phone: {phone}</li>
+            <li>Email: {email}</li>
+            <li>Address: {address}</li>
           </ul>
         </div>
       </div>

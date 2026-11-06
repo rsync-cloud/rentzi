@@ -1,30 +1,25 @@
+"use client";
+
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { getBusinessInfoCached } from "@/lib/settings";
 import { QuickLeadForm } from "./quick-lead-form";
 
-export async function FleetEmptyState({
+export function FleetEmptyState({
+  businessInfo,
+  locations,
   categoryName,
   categorySlug,
   locationName,
   transmission,
   seats,
 }: {
+  businessInfo: { email: string; phone: string };
+  locations: { id: string; name: string; phone: string | null }[];
   categoryName?: string;
   categorySlug?: string;
   locationName?: string;
   transmission?: string;
   seats?: string;
 }) {
-  const [business, locations] = await Promise.all([
-    getBusinessInfoCached(),
-    prisma.location.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, phone: true },
-    }),
-  ]);
-
   return (
     <div className="rounded-sm border border-fog bg-white p-6 md:p-10">
       <p className="eyebrow">NOTHING MATCHED</p>
@@ -54,7 +49,7 @@ export async function FleetEmptyState({
       <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone">
         Our fleet moves quickly - a vehicle may be available for your dates even
         if it isn&apos;t listed here. Leave your number and we&apos;ll call you
-        back within one business hour with the closest match, or an alternative
+        back within a few hours with the closest match, or an alternative
         from our sourcing partners.
       </p>
 
@@ -85,14 +80,14 @@ export async function FleetEmptyState({
                   </a>
                 </li>
               ))}
-            {business.email && (
+            {businessInfo.email && (
               <li>
                 <span className="text-stone">Email: </span>
                 <a
-                  href={`mailto:${business.email}`}
+                  href={`mailto:${businessInfo.email}`}
                   className="font-medium text-ink hover:text-rust"
                 >
-                  {business.email}
+                  {businessInfo.email}
                 </a>
               </li>
             )}

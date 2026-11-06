@@ -7,9 +7,9 @@ import { updateInsurance } from "@/app/(customer)/booking/actions";
 import { formatNZD } from "@/lib/format";
 
 export function InsuranceForm({
-  bookingId, tiers, initial,
+  bookingId, tiers, initial, days,
 }: {
-  bookingId: string; tiers: InsuranceTier[]; initial: string | null;
+  bookingId: string; tiers: InsuranceTier[]; initial: string | null; days: number;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState(initial ?? tiers[0]?.id ?? "");
@@ -57,6 +57,9 @@ export function InsuranceForm({
                 <p className="mt-2 price-mono text-xl text-ink">
                   {formatNZD(t.pricePerDay)}<span className="text-xs text-stone">/day</span>
                 </p>
+                <p className="mt-1 text-xs text-stone">
+                  Total {formatNZD(t.pricePerDay * days)} for {days} day{days === 1 ? "" : "s"}
+                </p>
                 <p className="mt-2 text-xs text-stone">Excess {formatNZD(t.excess)}</p>
                 <p className="text-xs text-stone">Bond {formatNZD(t.bond)}</p>
                 <ul className="mt-3 space-y-0.5 text-xs text-stone">
@@ -68,10 +71,8 @@ export function InsuranceForm({
         })}
       </ul>
       <div className="flex items-center gap-3">
-        <p className="text-xs text-stone">
-        </p>
         <button onClick={saveAndContinue} disabled={pending || saving} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
-          {pending ? "Saving…" : "Save and continue"}
+          {pending ? "Saving..." : "Save and continue"}
         </button>
       </div>
       {error && <p className="text-xs text-error">{error}</p>}

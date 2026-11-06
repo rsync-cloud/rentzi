@@ -19,7 +19,7 @@ export async function sendReviewRequestEmail({
       <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">How was your rental?</h1>
       <p style="color:#7A756C;line-height:1.6">
-        Hi ${booking.guestName ?? "there"} — thanks for renting ${vehicle ? `the ${vehicle.make} ${vehicle.model}` : "with us"}.
+        Hi ${booking.guestName ?? "there"} - thanks for renting ${vehicle ? `the ${vehicle.make} ${vehicle.model}` : "with us"}.
         We'd love to hear how it went. Reviews help us keep the fleet in shape
         and help future customers choose.
       </p>
@@ -36,7 +36,7 @@ export async function sendReviewRequestEmail({
       </p>
 
       <p style="color:#7A756C;font-size:12px">
-        The link is unique to your booking — please don't share it. If you didn't
+        The link is unique to your booking - please don't share it. If you didn't
         rent with us, ignore this email.
       </p>
     </div>

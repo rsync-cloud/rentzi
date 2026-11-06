@@ -84,14 +84,24 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
+    // Availability conflicts are handled silently: the customer is redirected
+    // to the search results where the vehicle will appear under "Booked on
+    // your dates" with an "Ask about similar" CTA. No error banner needed.
+    // Other errors (missing fields, invalid dates) still surface.
+    const isAvailabilityConflict =
+      res.error.startsWith("This vehicle was just booked") ||
+      res.error.startsWith("This vehicle is currently on hold");
+
     const qs = new URLSearchParams({
       pickupLocation: pickupLocationName,
       pickupDate,
       pickupTime,
       returnDate,
       returnTime,
-      error: res.error,
     });
+    if (!isAvailabilityConflict) {
+      qs.set("error", res.error);
+    }
     return NextResponse.redirect(new URL(`/search?${qs.toString()}`, url.origin));
   }
 

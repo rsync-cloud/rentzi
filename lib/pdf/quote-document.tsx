@@ -78,6 +78,9 @@ function formatRate(rate: number): string {
 }
 
 export function QuoteDocument({ data }: { data: QuoteData }) {
+  // Derive OOH / other misc fees from the totals. Quote rows only store
+  // base + discount + gst + total, so any remaining amount is OOH fees.
+  const oohFee = Math.max(0, data.totalAmount - data.baseAmount + data.discountAmount);
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -132,6 +135,12 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
               <Text style={{ ...styles.mono, ...styles.discount }}>-{money(data.discountAmount)}</Text>
             </View>
           )}
+          {oohFee > 0 && (
+            <View style={styles.row}>
+              <Text style={styles.muted}>Out-of-hours fees</Text>
+              <Text style={styles.mono}>{money(oohFee)}</Text>
+            </View>
+          )}
           <View style={styles.row}>
             <Text style={styles.muted}>
               GST included
@@ -153,6 +162,10 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
             This is an estimate, not a booking. Prices assume the {data.categoryName.toLowerCase()} category and include GST.
             Extras (GPS, child seat, additional driver, insurance cover) and one-way fees are quoted at booking.
             Actual vehicle may vary by availability at time of hire.
+          </Text>
+          <Text style={{ marginTop: 6, fontWeight: 600, color: COLORS.rust }}>
+            The final rate, applicable discounts, and vehicle availability are confirmed at the time of booking.
+            This estimate may change if rates or promotions have been updated between quote and booking.
           </Text>
           <Text style={{ marginTop: 6 }}>
             To book: visit {data.business.name.toLowerCase().replace(/\s+/g, "")}.co.nz or call {data.business.phone}.
