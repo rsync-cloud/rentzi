@@ -188,7 +188,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
   const pricedAvailable = await Promise.all(
     available.map(async (v) => {
       const pricing = await computePricing({
-        vehicle: { dailyRate: v.dailyRate, oneWayEligible: v.oneWayEligible },
+        vehicle: { dailyRate: v.dailyRate, oneWayEligible: v.oneWayEligible, categorySlug: v.category.slug },
         pickupDate: pickupAt,
         returnDate: returnAt,
         pickupLocationId: v.locationId,

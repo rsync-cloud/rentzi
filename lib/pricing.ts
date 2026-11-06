@@ -6,7 +6,7 @@ import { getGstRate, getGracePeriodMinutes } from "@/lib/settings";
 export type PricingExtras = { extraId: string; quantity: number }[];
 
 export type PricingInput = {
-  vehicle: { dailyRate: number; oneWayEligible: boolean };
+  vehicle: { dailyRate: number; oneWayEligible: boolean; categorySlug?: string };
   pickupDate: Date;
   returnDate: Date;
   pickupLocationId: string;
@@ -216,6 +216,18 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
       promoError = `Minimum ${promo.minDays} days required.`;
     } else if (promo.minSpend && discountableSubtotal < promo.minSpend) {
       promoError = "Booking value below minimum.";
+    } else if (
+      promo.eligibleLocations.length > 0 &&
+      !promo.eligibleLocations.includes(input.pickupLocationName)
+    ) {
+      promoError = `This promo is only valid for ${promo.eligibleLocations.join(" or ")} pickups.`;
+    } else if (promo.eligibleCategories.length > 0) {
+      // Fail closed if we don't know the category slug
+      if (!input.vehicle.categorySlug) {
+        promoError = "Unable to verify promo eligibility. Please contact us.";
+      } else if (!promo.eligibleCategories.includes(input.vehicle.categorySlug)) {
+        promoError = "This promo is not valid for the selected vehicle category.";
+      }
     } else {
       const total = await prisma.promoRedemption.count({ where: { promoCodeId: promo.id } });
       if (promo.totalLimit && total >= promo.totalLimit) {

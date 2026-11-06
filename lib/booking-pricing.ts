@@ -7,7 +7,7 @@ export async function getBookingPricingForDisplay(
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: {
-      vehicle: true,
+      vehicle: { include: { category: true } },
       pickupLocation: true,
       returnLocation: true,
       items: true,
@@ -19,6 +19,7 @@ export async function getBookingPricingForDisplay(
     vehicle: {
       dailyRate: booking.vehicle.dailyRate,
       oneWayEligible: booking.vehicle.oneWayEligible,
+      categorySlug: booking.vehicle.category.slug,
     },
     pickupDate: booking.pickupDate,
     returnDate: booking.returnDate,

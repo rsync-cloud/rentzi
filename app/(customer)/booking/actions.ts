@@ -159,7 +159,11 @@ async function reloadWithPricing(bookingId: string, overrides?: {
 }) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { vehicle: true, pickupLocation: true, returnLocation: true },
+    include: {
+      vehicle: { include: { category: true } },
+      pickupLocation: true,
+      returnLocation: true,
+    },
   });
   if (!booking || !booking.vehicle) return null;
 
@@ -181,7 +185,11 @@ async function reloadWithPricing(bookingId: string, overrides?: {
       : booking.promoCode;
 
   const pricing = await computePricing({
-    vehicle: { dailyRate: booking.vehicle.dailyRate, oneWayEligible: booking.vehicle.oneWayEligible },
+    vehicle: {
+      dailyRate: booking.vehicle.dailyRate,
+      oneWayEligible: booking.vehicle.oneWayEligible,
+      categorySlug: booking.vehicle.category.slug,
+    },
     pickupDate: booking.pickupDate,
     returnDate: booking.returnDate,
     pickupLocationId: booking.pickupLocationId,
@@ -718,6 +726,10 @@ export async function finalizeBooking(
     };
   }
 
+  if (access.status === "Cancelled") {
+    return { ok: false, error: "This booking was cancelled. Please start a new booking." };
+  }
+
   if (access.status === "Confirmed") {
     await ensurePromoRedemption(access);
     return { ok: true };
@@ -732,7 +744,12 @@ export async function finalizeBooking(
   const { getReservationSettings } = await import("@/lib/settings");
   const { strictReservationMode } = await getReservationSettings();
 
-  const conflicting = await prisma.$transaction(async (tx) => {
+  type TxResult =
+    | { conflict: false }
+    | { conflict: true; kind: "booking"; reference: string }
+    | { conflict: true; kind: "promo"; message: string };
+
+  const txResult: TxResult = await prisma.$transaction(async (tx) => {
     const now = new Date();
     const statusFilter = strictReservationMode
       ? {
@@ -760,7 +777,21 @@ export async function finalizeBooking(
         ],
       },
     });
-    if (overlap) return { conflict: true, reference: overlap.reference };
+    if (overlap) return { conflict: true, kind: "booking", reference: overlap.reference };
+
+    // Promo limit re-check with row lock. Resolves by CODE STRING (not the
+    // FK promoCodeId) because the customer flow writes the string onto
+    // Booking.promoCode and does not persist the FK.
+    if (access.promoCode && access.appliedDiscountKind === "Promo") {
+      const { lockPromoCodeByCode, checkPromoLimit } = await import("@/lib/booking-promo-race");
+      const lockedPromo = await lockPromoCodeByCode(tx, access.promoCode);
+      if (lockedPromo) {
+        const promoConflict = await checkPromoLimit(tx, lockedPromo, access.customerId);
+        if (promoConflict) {
+          return { conflict: true, kind: "promo", message: promoConflict.message };
+        }
+      }
+    }
 
     await tx.payment.create({
       data: {
@@ -777,8 +808,8 @@ export async function finalizeBooking(
       data: {
         status: "Confirmed",
         paidAmount: pi.amount,
-        paymentStatus: isFullPayment ? "paid_full" : "deposit_paid",
-        depositPaidAmount: isFullPayment ? 0 : pi.amount,
+        paymentStatus: "paid_full",
+        depositPaidAmount: 0,
         expiresAt: null,
         accessTokenExpiresAt: null,
       },
@@ -786,15 +817,33 @@ export async function finalizeBooking(
     return { conflict: false };
   });
 
-  if (conflicting.conflict) {
-    try {
-      await stripe.refunds.create({ payment_intent: pi.id });
-    } catch (e) {
-      console.error("[finalize] auto-refund failed for conflict:", e);
+  if (txResult.conflict) {
+    if (txResult.kind === "booking") {
+      try {
+        await stripe.refunds.create({ payment_intent: pi.id });
+      } catch (e) {
+        console.error("[finalize] auto-refund failed for conflict:", e);
+      }
+      return {
+        ok: false,
+        error: "Sorry - that vehicle was just booked by someone else. A refund has been issued to your card.",
+      };
     }
+
+    // Promo race lost - refund + cancel + notify
+    const { handlePromoRaceRefund } = await import("@/lib/booking-promo-race");
+    await handlePromoRaceRefund({
+      bookingId,
+      reference: access.reference,
+      piId: pi.id,
+      piAmount: pi.amount,
+      piCurrency: pi.currency,
+      paymentMethod: pi.payment_method_types?.[0] ?? "card",
+      reason: txResult.message,
+    });
     return {
       ok: false,
-      error: "Sorry - that vehicle was just booked by someone else. A refund has been issued to your card.",
+      error: `${txResult.message} Your payment has been refunded in full - please try booking again without a promo code.`,
     };
   }
 

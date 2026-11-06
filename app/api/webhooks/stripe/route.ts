@@ -102,6 +102,12 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     return;
   }
 
+  if (booking.status === "Cancelled") {
+    // Already cancelled - likely by a promo race loser, or admin action.
+    // Don't re-confirm; the refund path already ran.
+    return;
+  }
+
   const now = new Date();
   const isFullPayment = pi.amount === booking.totalAmount;
   const isDeposit = pi.amount > 0 && pi.amount < booking.totalAmount;
@@ -115,8 +121,24 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     return;
   }
 
-  await prisma.$transaction([
-    prisma.payment.create({
+  type TxResult =
+    | { conflict: false }
+    | { conflict: true; message: string };
+
+  const txResult: TxResult = await prisma.$transaction(async (tx) => {
+    // Promo limit re-check with row lock, resolved by code string.
+    if (booking.promoCode && booking.appliedDiscountKind === "Promo") {
+      const { lockPromoCodeByCode, checkPromoLimit } = await import("@/lib/booking-promo-race");
+      const lockedPromo = await lockPromoCodeByCode(tx, booking.promoCode);
+      if (lockedPromo) {
+        const promoConflict = await checkPromoLimit(tx, lockedPromo, booking.customerId);
+        if (promoConflict) {
+          return { conflict: true, message: promoConflict.message };
+        }
+      }
+    }
+
+    await tx.payment.create({
       data: {
         bookingId,
         stripeIntentId: pi.id,
@@ -125,8 +147,8 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
         status: "succeeded",
         method: pi.payment_method_types?.[0] ?? "card",
       },
-    }),
-    prisma.booking.update({
+    });
+    await tx.booking.update({
       where: { id: bookingId },
       data: {
         status: "Confirmed",
@@ -139,8 +161,23 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
         acceptedTermsAt: booking.acceptedTermsAt ?? now,
         acceptedCancellationAt: booking.acceptedCancellationAt ?? now,
       },
-    }),
-  ]);
+    });
+    return { conflict: false };
+  });
+
+  if (txResult.conflict) {
+    const { handlePromoRaceRefund } = await import("@/lib/booking-promo-race");
+    await handlePromoRaceRefund({
+      bookingId,
+      reference: booking.reference,
+      piId: pi.id,
+      piAmount: pi.amount,
+      piCurrency: pi.currency,
+      paymentMethod: pi.payment_method_types?.[0] ?? "card",
+      reason: txResult.message,
+    });
+    return;
+  }
 
   // Record promo usage. Idempotent. Uses pre-transaction snapshot which is
   // fine because promoCode/appliedDiscount* don't change during payment.

@@ -170,7 +170,14 @@ export function ExtrasForm({
 
         <p className="mt-3 text-[11px] leading-relaxed text-stone">
           To change your dates or times,{" "}
-          <a href="/contact" className="text-rust hover:underline">contact us</a>{" "}
+          <a
+            href="/contact"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-rust hover:underline"
+          >
+            contact us
+          </a>{" "}
           before your booking is confirmed.
         </p>
       </div>
