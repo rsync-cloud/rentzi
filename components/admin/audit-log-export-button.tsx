@@ -6,7 +6,13 @@ import { exportAuditLogCsvAction } from "@/app/(admin)/admin/(shell)/audit-log/a
 export function AuditLogExportButton({
   filters,
 }: {
-  filters: { entity?: string; action?: string; userId?: string };
+  filters: {
+    entity?: string;
+    action?: string;
+    userId?: string;
+    from?: string;
+    to?: string;
+  };
 }) {
   const [pending, startTransition] = useTransition();
 

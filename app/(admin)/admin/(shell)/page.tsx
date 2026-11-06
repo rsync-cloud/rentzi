@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
+import { prisma } from "@/lib/prisma";
 import { getDashboardStats } from "@/lib/admin/dashboard-stats";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ } from "@/lib/nz-time";
 import { DashboardAutoRefresh } from "@/components/admin/dashboard-auto-refresh";
+import { NzClock } from "@/components/admin/nz-clock";
 
 export const metadata = { title: "Dashboard" };
 
@@ -12,19 +14,134 @@ export default async function AdminDashboardPage() {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
-  const stats = await getDashboardStats();
+  const [stats, pendingRefundCandidates, pendingReviewCount, depositDueBookings] = await Promise.all([
+    getDashboardStats(),
+    prisma.booking.findMany({
+      where: {
+        status: "Cancelled",
+        paidAmount: { gt: 0 },
+        cancelledAt: { gte: new Date(Date.now() - 90 * 86_400_000) },
+      },
+      select: {
+        id: true,
+        paidAmount: true,
+        refunds: { select: { amount: true } },
+      },
+    }),
+    prisma.review.count({ where: { status: "Pending" } }),
+    prisma.booking.findMany({
+      where: {
+        status: "Confirmed",
+        paymentStatus: "deposit_paid",
+        pickupDate: { lte: new Date(Date.now() + 7 * 86_400_000) },
+      },
+      select: { id: true, pickupDate: true },
+    }),
+  ]);
+
+  const now = new Date();
+  const pendingRefundCount = pendingRefundCandidates.filter((b) => {
+    const refunded = b.refunds.reduce((s, r) => s + r.amount, 0);
+    return b.paidAmount - refunded > 0;
+  }).length;
+  const overdueDepositCount = depositDueBookings.filter((b) => b.pickupDate < now).length;
+  const upcomingDepositCount = depositDueBookings.length - overdueDepositCount;
+  const urgentCompliance = stats.complianceAlerts.filter((a) => a.severity === "urgent").length;
+
+  const nzDateStr = new Intl.DateTimeFormat("en-NZ", {
+    timeZone: "Pacific/Auckland",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(now);
+
+  type ActionItem = {
+    label: string;
+    hint: string;
+    href: string;
+    severity: "error" | "warning" | "info";
+  };
+
+  const actionItems: ActionItem[] = [];
+
+  if (pendingRefundCount > 0) {
+    actionItems.push({
+      label: `${pendingRefundCount} refund${pendingRefundCount === 1 ? "" : "s"} pending review`,
+      hint: "Customer cancelled. Process via Stripe from the booking detail page.",
+      href: "/admin/bookings?status=Cancelled",
+      severity: "error",
+    });
+  }
+
+  if (overdueDepositCount > 0) {
+    actionItems.push({
+      label: `${overdueDepositCount} deposit balance${overdueDepositCount === 1 ? "" : "s"} overdue`,
+      hint: "Pickup date has passed without collecting balance. Contact the customer.",
+      href: "/admin/bookings",
+      severity: "error",
+    });
+  }
+
+  if (urgentCompliance > 0) {
+    actionItems.push({
+      label: `${urgentCompliance} overdue compliance alert${urgentCompliance === 1 ? "" : "s"}`,
+      hint: "WOF, rego, or service expired. Block the vehicle if not already blocked.",
+      href: "/admin/maintenance",
+      severity: "error",
+    });
+  }
+
+  if (stats.counts.pendingInquiries > 0) {
+    actionItems.push({
+      label: `${stats.counts.pendingInquiries} new inquir${stats.counts.pendingInquiries === 1 ? "y" : "ies"} awaiting response`,
+      hint: "Target: respond within 1 business hour.",
+      href: "/admin/inquiries?status=New",
+      severity: "warning",
+    });
+  }
+
+  if (pendingReviewCount > 0) {
+    actionItems.push({
+      label: `${pendingReviewCount} review${pendingReviewCount === 1 ? "" : "s"} awaiting moderation`,
+      hint: "Approve, reject, or respond from the reviews page.",
+      href: "/admin/reviews",
+      severity: "warning",
+    });
+  }
+
+  if (upcomingDepositCount > 0) {
+    actionItems.push({
+      label: `${upcomingDepositCount} deposit balance${upcomingDepositCount === 1 ? "" : "s"} to collect (upcoming pickups)`,
+      hint: "Collect at pickup via the booking detail page.",
+      href: "/admin/bookings",
+      severity: "info",
+    });
+  }
+
+  if (stats.counts.vehiclesInMaintenance > 0) {
+    actionItems.push({
+      label: `${stats.counts.vehiclesInMaintenance} vehicle${stats.counts.vehiclesInMaintenance === 1 ? "" : "s"} in maintenance`,
+      hint: "Confirm expected return date. Update status when back on the road.",
+      href: "/admin/vehicles?status=Maintenance",
+      severity: "info",
+    });
+  }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <DashboardAutoRefresh />
 
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">DASHBOARD</p>
+          <p className="eyebrow flex flex-wrap items-baseline gap-2">
+            <span>DASHBOARD - {nzDateStr.toUpperCase()}</span>
+            <NzClock />
+          </p>
           <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">
-            Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 18 ? "afternoon" : "evening"}.
+            Good {now.getHours() < 12 ? "morning" : now.getHours() < 18 ? "afternoon" : "evening"}.
           </h1>
-          <p className="mt-1 text-sm text-stone">Updated every 60 seconds.</p>
+          <p className="mt-1 text-sm text-stone">Auto-refreshes every 60 seconds.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {auth.role !== "read_only" && (
@@ -38,35 +155,69 @@ export default async function AdminDashboardPage() {
             </>
           )}
           <Link href="/admin/calendar" className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone">
-            View calendar
+            Calendar
           </Link>
         </div>
       </header>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Kpi label="Today" value={formatNZD(stats.revenue.today)} />
-        <Kpi label="Week to date" value={formatNZD(stats.revenue.wtd)} />
-        <Kpi label="Month to date" value={formatNZD(stats.revenue.mtd)} />
+      {actionItems.length > 0 ? (
+        <section className="rounded-sm border border-rust/40 bg-rust/5">
+          <div className="flex items-baseline justify-between border-b border-rust/20 px-4 py-2">
+            <p className="eyebrow text-rust">REQUIRES ACTION</p>
+            <p className="text-[11px] text-rust/80">
+              {actionItems.length} item{actionItems.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <ul className="divide-y divide-rust/10">
+            {actionItems.map((item, i) => (
+              <li key={i}>
+                <Link
+                  href={item.href}
+                  className="flex items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-rust/10"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">{item.label}</p>
+                    <p className="mt-0.5 text-xs text-stone">{item.hint}</p>
+                  </div>
+                  <span className="shrink-0 text-xs font-medium text-rust">View &rarr;</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <section className="rounded-sm border border-success/40 bg-success/5 px-4 py-3">
+          <p className="flex items-center gap-2 text-sm text-ink">
+            <span className="text-success" aria-hidden="true">&#10003;</span>
+            Nothing needs your attention right now.
+          </p>
+        </section>
+      )}
+
+      <section>
+        <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-stone">REVENUE</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <RevenueKpi label="Today" value={formatNZD(stats.revenue.today)} />
+          <RevenueKpi label="Week to date" value={formatNZD(stats.revenue.wtd)} />
+          <RevenueKpi label="Month to date" value={formatNZD(stats.revenue.mtd)} />
+        </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Active bookings" value={String(stats.counts.activeBookings)} href="/admin/bookings?status=Confirmed" />
-        <Kpi label="Today's pickups" value={String(stats.counts.todaysPickups)} href="/admin/pickups" />
-        <Kpi label="Today's returns" value={String(stats.counts.todaysReturns)} href="/admin/pickups?tab=returns" />
-        <Kpi label="Fleet utilisation" value={`${stats.utilisationPct}%`} hint={`${stats.counts.vehiclesOnHire} on hire / ${stats.counts.vehiclesAvailable + stats.counts.vehiclesOnHire} active`} />
-      </section>
-
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Kpi label="Pending inquiries" value={String(stats.counts.pendingInquiries)} href="/admin/inquiries?status=New" variant={stats.counts.pendingInquiries > 0 ? "warning" : "default"} />
-        <Kpi label="Vehicles in maintenance" value={String(stats.counts.vehiclesInMaintenance)} href="/admin/vehicles?status=Maintenance" />
-        <Kpi label="Compliance alerts" value={String(stats.complianceAlerts.length)} href="/admin/maintenance" variant={stats.complianceAlerts.some((a) => a.severity === "urgent") ? "error" : stats.complianceAlerts.length > 0 ? "warning" : "default"} />
+      <section>
+        <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-stone">OPERATIONS</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Kpi label="Active bookings" value={String(stats.counts.activeBookings)} href="/admin/bookings?status=Confirmed" />
+          <Kpi label="Today's pickups" value={String(stats.counts.todaysPickups)} href="/admin/pickups" />
+          <Kpi label="Today's returns" value={String(stats.counts.todaysReturns)} href="/admin/pickups?tab=returns" />
+          <Kpi label="Fleet utilisation" value={`${stats.utilisationPct}%`} hint={`${stats.counts.vehiclesOnHire} on hire / ${stats.counts.vehiclesAvailable + stats.counts.vehiclesOnHire} active`} />
+        </div>
       </section>
 
       {stats.complianceAlerts.length > 0 && (
         <section className="rounded-sm border border-fog bg-white">
           <div className="flex items-baseline justify-between border-b border-fog px-4 py-3">
             <p className="eyebrow">COMPLIANCE ALERTS</p>
-            <Link href="/admin/maintenance" className="text-xs text-rust hover:underline">See all</Link>
+            <Link href="/admin/maintenance" className="text-xs text-rust hover:underline">See all &rarr;</Link>
           </div>
           <ul className="divide-y divide-fog/60">
             {stats.complianceAlerts.slice(0, 5).map((a, i) => (
@@ -97,7 +248,7 @@ export default async function AdminDashboardPage() {
         <section className="rounded-sm border border-fog bg-white">
           <div className="flex items-baseline justify-between border-b border-fog px-4 py-3">
             <p className="eyebrow">TODAY'S PICKUPS</p>
-            <Link href="/admin/pickups" className="text-xs text-rust hover:underline">See all</Link>
+            <Link href="/admin/pickups" className="text-xs text-rust hover:underline">See all &rarr;</Link>
           </div>
           {stats.todayPickups.length === 0 ? (
             <p className="p-4 text-sm text-stone">Nothing scheduled.</p>
@@ -121,7 +272,7 @@ export default async function AdminDashboardPage() {
         <section className="rounded-sm border border-fog bg-white">
           <div className="flex items-baseline justify-between border-b border-fog px-4 py-3">
             <p className="eyebrow">TODAY'S RETURNS</p>
-            <Link href="/admin/pickups?tab=returns" className="text-xs text-rust hover:underline">See all</Link>
+            <Link href="/admin/pickups?tab=returns" className="text-xs text-rust hover:underline">See all &rarr;</Link>
           </div>
           {stats.todayReturns.length === 0 ? (
             <p className="p-4 text-sm text-stone">Nothing scheduled.</p>
@@ -207,20 +358,12 @@ export default async function AdminDashboardPage() {
   );
 }
 
-function Kpi({
-  label, value, hint, href, variant = "default",
-}: {
+function Kpi({ label, value, hint, href }: {
   label: string;
   value: string;
   hint?: string;
   href?: string;
-  variant?: "default" | "warning" | "error";
 }) {
-  const borderClass =
-    variant === "error" ? "border-error/40"
-    : variant === "warning" ? "border-warning/40"
-    : "border-fog";
-
   const inner = (
     <>
       <p className="text-xs font-medium text-stone">{label}</p>
@@ -233,7 +376,7 @@ function Kpi({
     return (
       <Link
         href={href}
-        className={`block rounded-sm border bg-white p-4 transition-colors hover:border-stone ${borderClass}`}
+        className="block rounded-sm border border-fog bg-white p-4 transition-colors hover:border-stone"
       >
         {inner}
       </Link>
@@ -241,8 +384,17 @@ function Kpi({
   }
 
   return (
-    <div className={`rounded-sm border bg-white p-4 ${borderClass}`}>
+    <div className="rounded-sm border border-fog bg-white p-4">
       {inner}
+    </div>
+  );
+}
+
+function RevenueKpi({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-sm border border-fog bg-white p-4">
+      <p className="text-xs font-medium text-stone">{label}</p>
+      <p className="price-mono mt-2 text-3xl font-medium text-ink">{value}</p>
     </div>
   );
 }

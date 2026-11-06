@@ -6,6 +6,7 @@ import { requireWrite } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 import { getBookingBufferMinutes } from "@/lib/settings";
+import { findBookingConflict } from "@/lib/booking-conflicts";
 
 export async function rescheduleBooking(args: {
   bookingId: string;
@@ -40,26 +41,28 @@ export async function rescheduleBooking(args: {
     return { ok: false, error: "Pickup cannot be in the past." };
   }
 
-  // Buffer-aware conflict check
+  // Buffer-aware conflict check via the shared helper. This correctly:
+  // - Excludes Drafts (they never block)
+  // - Excludes expired Reserved
+  // - Respects strictReservationMode (active Reserved blocks only when ON)
+  // - Applies the configured buffer from settings
+  const conflict = await findBookingConflict({
+    vehicleId: booking.vehicleId,
+    pickupAt: newPickup,
+    returnAt: newReturn,
+    excludeBookingId: booking.id,
+  });
+  if (conflict && !conflict.isExpiredDraft) {
+    return {
+      ok: false,
+      error: `Conflict with booking ${conflict.reference} on those dates (includes ${await getBookingBufferMinutes()}min buffer).`,
+    };
+  }
+
+  // Vehicle maintenance blocks still apply (these are always hard conflicts)
   const bufferMs = (await getBookingBufferMinutes()) * 60_000;
   const expandedPickup = new Date(newPickup.getTime() - bufferMs);
   const expandedReturn = new Date(newReturn.getTime() + bufferMs);
-
-  const conflict = await prisma.booking.findFirst({
-    where: {
-      id: { not: booking.id },
-      vehicleId: booking.vehicleId,
-      status: { notIn: ["Cancelled"] },
-      AND: [
-        { pickupDate: { lt: expandedReturn } },
-        { returnDate: { gt: expandedPickup } },
-      ],
-    },
-    select: { reference: true },
-  });
-  if (conflict) {
-    return { ok: false, error: `Conflict with booking ${conflict.reference} on those dates (includes ${bufferMs / 60_000}min buffer).` };
-  }
 
   const blockConflict = await prisma.vehicleBlock.findFirst({
     where: {

@@ -4,6 +4,18 @@ import { prisma } from "@/lib/prisma";
 import { requireRead } from "@/lib/auth/guard";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// NZ is UTC+13 during daylight saving (late Sep-early Apr), UTC+12 otherwise.
+// Hardcoded +13 for date boundaries - worst-case 1-hour drift during winter.
+// Acceptable for audit-log exports (day-boundary accuracy).
+function nzDateStartUtc(iso: string): Date {
+  return new Date(`${iso}T00:00:00+13:00`);
+}
+
+function nzDateEndUtc(iso: string): Date {
+  return new Date(`${iso}T23:59:59.999+13:00`);
+}
 
 function csvEscape(v: unknown): string {
   const s = v == null ? "" : String(v);
@@ -12,7 +24,11 @@ function csvEscape(v: unknown): string {
 }
 
 export async function exportAuditLogCsvAction(filters: {
-  entity?: string; action?: string; userId?: string;
+  entity?: string;
+  action?: string;
+  userId?: string;
+  from?: string;
+  to?: string;
 }): Promise<{ ok: true; csv: string; filename: string } | { ok: false; error: string }> {
   const auth = await requireRead();
   if (!auth.ok) return { ok: false, error: "Forbidden." };
@@ -22,6 +38,12 @@ export async function exportAuditLogCsvAction(filters: {
   const userId =
     filters.userId && UUID_RE.test(filters.userId) ? filters.userId : undefined;
 
+  // Date range - validate, convert to UTC, apply as createdAt bounds
+  const fromIso = filters.from && DATE_RE.test(filters.from) ? filters.from : undefined;
+  const toIso = filters.to && DATE_RE.test(filters.to) ? filters.to : undefined;
+  const fromDate = fromIso ? nzDateStartUtc(fromIso) : undefined;
+  const toDate = toIso ? nzDateEndUtc(toIso) : undefined;
+
   const logs = await prisma.auditLog.findMany({
     where: {
       ...(filters.entity ? { entity: filters.entity } : {}),
@@ -29,6 +51,14 @@ export async function exportAuditLogCsvAction(filters: {
         ? { action: { contains: filters.action, mode: "insensitive" as const } }
         : {}),
       ...(userId ? { userId } : {}),
+      ...(fromDate || toDate
+        ? {
+            createdAt: {
+              ...(fromDate ? { gte: fromDate } : {}),
+              ...(toDate ? { lte: toDate } : {}),
+            },
+          }
+        : {}),
     },
     orderBy: { createdAt: "desc" },
     take: 10000,

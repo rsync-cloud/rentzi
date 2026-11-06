@@ -1,6 +1,19 @@
 import { prisma } from "@/lib/prisma";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 
+// Calendar shows operational work only. Drafts (pre-payment, often abandoned)
+// and Cancelled (dead) are excluded by default. Caller can still request them
+// explicitly if needed for auditing.
+export const CALENDAR_DEFAULT_STATUSES = [
+  "Reserved",
+  "Confirmed",
+  "Hired",
+  "Returned",
+  "Closed",
+] as const;
+
+export type CalendarStatus = (typeof CALENDAR_DEFAULT_STATUSES)[number];
+
 export type CalendarBooking = {
   id: string;
   reference: string;
@@ -10,7 +23,12 @@ export type CalendarBooking = {
   customerName: string;
   pickupDateIso: string;
   returnDateIso: string;
+  pickupTime: string;
+  returnTime: string;
   totalAmount: number;
+  paymentStatus: string;
+  paidAmount: number;
+  refundedAmount: number;
 };
 
 export type CalendarVehicle = {
@@ -36,9 +54,14 @@ export async function getCalendarData(args: {
   rangeEndIso: string;
   locationId?: string;
   categoryId?: string;
+  statuses?: string[];
 }) {
   const rangeStart = nzDateTimeToUtc(args.rangeStartIso, "00:00");
   const rangeEnd = nzDateTimeToUtc(args.rangeEndIso, "23:59");
+
+  const allowedStatuses = args.statuses && args.statuses.length > 0
+    ? args.statuses
+    : [...CALENDAR_DEFAULT_STATUSES];
 
   const [vehicles, bookings, blocks] = await Promise.all([
     prisma.vehicle.findMany({
@@ -52,13 +75,16 @@ export async function getCalendarData(args: {
     }),
     prisma.booking.findMany({
       where: {
-        status: { notIn: ["Cancelled"] },
+        status: { in: allowedStatuses },
         AND: [
           { pickupDate: { lte: rangeEnd } },
           { returnDate: { gte: rangeStart } },
         ],
       },
-      include: { vehicle: true },
+      include: {
+        vehicle: true,
+        refunds: { select: { amount: true } },
+      },
       orderBy: { pickupDate: "asc" },
     }),
     prisma.vehicleBlock.findMany({
@@ -85,17 +111,25 @@ export async function getCalendarData(args: {
 
   const calendarBookings: CalendarBooking[] = bookings
     .filter((b) => b.vehicleId && vehicleIds.has(b.vehicleId))
-    .map((b) => ({
-      id: b.id,
-      reference: b.reference,
-      status: b.status,
-      vehicleId: b.vehicleId,
-      vehicleRego: b.vehicle?.rego ?? null,
-      customerName: b.guestName ?? "Guest",
-      pickupDateIso: toNzIsoDate(b.pickupDate),
-      returnDateIso: toNzIsoDate(b.returnDate),
-      totalAmount: b.totalAmount,
-    }));
+    .map((b) => {
+      const refundedAmount = b.refunds.reduce((s, r) => s + r.amount, 0);
+      return {
+        id: b.id,
+        reference: b.reference,
+        status: b.status,
+        vehicleId: b.vehicleId,
+        vehicleRego: b.vehicle?.rego ?? null,
+        customerName: b.guestName ?? "Guest",
+        pickupDateIso: toNzIsoDate(b.pickupDate),
+        returnDateIso: toNzIsoDate(b.returnDate),
+        pickupTime: b.pickupTime,
+        returnTime: b.returnTime,
+        totalAmount: b.totalAmount,
+        paymentStatus: b.paymentStatus,
+        paidAmount: b.paidAmount,
+        refundedAmount,
+      };
+    });
 
   const calendarBlocks: CalendarBlock[] = blocks
     .filter((b) => vehicleIds.has(b.vehicleId))
