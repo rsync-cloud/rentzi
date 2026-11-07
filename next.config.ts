@@ -70,6 +70,18 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
 }
 
 const nextConfig: NextConfig = {
+  // PDFKit loads its own font files at runtime, not via require().
+  // Serverless tracing drops non-JS files, so we mark pdfkit as external
+  // and explicitly trace the font metrics. See:
+  // https://nextjs.org/docs/app/api-reference/config/next-config-js/serverExternalPackages
+  serverExternalPackages: ["pdfkit", "@react-pdf/renderer"],
+  outputFileTracingIncludes: {
+    "/api/quotes/**": [
+      "node_modules/pdfkit/js/data/*.afm",
+      "node_modules/pdfkit/js/standard-fonts/*.cjs",
+    ],
+  },
+
   eslint: { ignoreDuringBuilds: true },
   outputFileTracingRoot: __dirname,
   images: {
