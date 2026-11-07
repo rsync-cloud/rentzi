@@ -79,6 +79,10 @@ const nextConfig: NextConfig = {
     "/api/quotes/**": [
       "node_modules/pdfkit/js/data/*.afm",
       "node_modules/pdfkit/js/standard-fonts/*.cjs",
+      // pnpm: resolve through the .pnpm store explicitly in case the
+      // symlink target is not followed by the tracer.
+      "node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/data/*.afm",
+      "node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/*.cjs",
     ],
   },
 
