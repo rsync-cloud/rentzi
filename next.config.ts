@@ -77,12 +77,15 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit", "@react-pdf/renderer"],
   outputFileTracingIncludes: {
     "/api/quotes/**": [
+      // AFM data files (metric data for standard fonts)
       "node_modules/pdfkit/js/data/*.afm",
-      "node_modules/pdfkit/js/standard-fonts/*.cjs",
-      // pnpm: resolve through the .pnpm store explicitly in case the
-      // symlink target is not followed by the tracer.
       "node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/data/*.afm",
-      "node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/*.cjs",
+      // Standard font CJS files AND their subdirectory chunks
+      // Use **/*.cjs (recursive) so standard-fonts/chunks/*.cjs is included.
+      // Without this, Helvetica.cjs requires ./chunks/standardGlyphNames-*.cjs
+      // which is not traced and fails with MODULE_NOT_FOUND on Vercel.
+      "node_modules/pdfkit/js/standard-fonts/**/*.cjs",
+      "node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/**/*.cjs",
     ],
   },
 
