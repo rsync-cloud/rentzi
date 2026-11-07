@@ -46,6 +46,10 @@ export async function middleware(request: NextRequest) {
   const url = request.nextUrl;
   const host = request.headers.get("host");
   const isDev = process.env.NODE_ENV === "development";
+  // STAGING: when true, /admin/* is accessible on the apex host (no admin
+  // subdomain needed). Used for staging on .vercel.app URLs. Must be
+  // unset or "false" in production.
+  const isStaging = process.env.STAGING_MODE === "true";
 
   // 1. Rewrite admin subdomain paths to /admin/* (except app-root paths
   //    like /auth/callback, /reset-password, /api/*)
@@ -60,7 +64,8 @@ export async function middleware(request: NextRequest) {
   }
 
   // 2. Block direct /admin on main domain in production
-  if (!isDev && isAdminPath(url.pathname) && !isAdminHost(host)) {
+  //    (skipped in staging mode so /admin works on .vercel.app)
+  if (!isDev && !isStaging && isAdminPath(url.pathname) && !isAdminHost(host)) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

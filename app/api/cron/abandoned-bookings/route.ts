@@ -93,3 +93,7 @@ export async function GET(request: Request) {
     secondCandidates: secondReminderDue.length,
   });
 }
+
+// QStash sends POST by default. Accept both GET and POST so the
+// endpoint works whether triggered by QStash, Vercel cron (GET), or curl.
+export const POST = GET;
