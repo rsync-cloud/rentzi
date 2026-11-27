@@ -1,4 +1,4 @@
-const STEPS = ["Vehicle", "Extras", "Cover", "Driver", "Confirm", "Payment", "Done"];
+const STEPS = ["Your rental", "Your details", "Review & Pay"];
 
 export function ProgressBar({ current }: { current: number }) {
   return (
@@ -18,7 +18,7 @@ export function ProgressBar({ current }: { current: number }) {
                   : "border-fog bg-bone text-stone"
               }`}
             >
-              {done ? "✓" : n}
+              {done ? "OK" : n}
             </span>
             <span className={`text-xs ${active ? "font-medium text-ink" : "text-stone"}`}>
               {label}

@@ -55,15 +55,27 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
-      <ProgressBar current={4} />
+      <ProgressBar current={2} />
       <div className="grid gap-8 md:grid-cols-[1fr_360px]">
         <div>
           <p className="eyebrow">
-            <Link href={`/booking/${booking.id}/insurance`} className="text-stone hover:text-ink">{"<-"} Cover</Link>
-            <span className="ml-3">STEP 4 OF 7</span>
+            <Link href={`/booking/${booking.id}`} className="text-stone hover:text-ink">{"<-"} Your rental</Link>
+            <span className="ml-3">STEP 2 OF 3</span>
           </p>
           <h1 className="mt-2 text-3xl text-ink">Driver details</h1>
-          <p className="mt-3 max-w-xl text-stone">Must be the licence of the person picking up the vehicle.</p>
+
+          <div className="mt-8">
+            <DriverForm
+              bookingId={booking.id}
+              smsAvailable={isSmsAvailable()}
+              profileDefaults={profileDefaults}
+              initial={{
+                driver: (booking.driverJson ?? {}) as Record<string, string>,
+                driver2: (booking.driver2Json ?? null) as Record<string, string> | null,
+                smsOptIn: booking.smsOptIn,
+              }}
+            />
+          </div>
 
           {!user && (
             <div className="mt-6 rounded-sm border border-fog bg-bone p-4">
@@ -95,19 +107,6 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
               </p>
             </div>
           )}
-
-          <div className="mt-8">
-            <DriverForm
-              bookingId={booking.id}
-              smsAvailable={isSmsAvailable()}
-              profileDefaults={profileDefaults}
-              initial={{
-                driver: (booking.driverJson ?? {}) as Record<string, string>,
-                driver2: (booking.driver2Json ?? null) as Record<string, string> | null,
-                smsOptIn: booking.smsOptIn,
-              }}
-            />
-          </div>
         </div>
         <SummarySidebar
           booking={booking}

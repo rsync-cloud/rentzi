@@ -47,16 +47,12 @@ export default async function BookingStep5({ params }: { params: Promise<{ id: s
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
-      <ProgressBar current={5} />
+      <ProgressBar current={3} />
       <div className="grid gap-8 md:grid-cols-[1fr_360px]">
         <div>
           <p className="eyebrow">
             <Link href={`/booking/${booking.id}/details`} className="text-stone hover:text-ink">{"<-"} Driver details</Link>
-            <span className="ml-3">STEP 5 OF 7</span>
-          </p>
-          <h1 className="mt-2 text-3xl text-ink">Review and accept</h1>
-          <p className="mt-3 max-w-xl text-stone">
-            Review the price breakdown and accept our terms. Payment happens on the next step.
+            <span className="ml-3">STEP 3 OF 3</span>
           </p>
           <div className="mt-6">
             <PromoCodeForm bookingId={booking.id} appliedCode={booking.promoCode} />

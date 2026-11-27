@@ -7,9 +7,10 @@ import { updateInsurance } from "@/app/(customer)/booking/actions";
 import { formatNZD } from "@/lib/format";
 
 export function InsuranceForm({
-  bookingId, tiers, initial, days,
+  bookingId, tiers, initial, days, hideContinueButton = false,
 }: {
   bookingId: string; tiers: InsuranceTier[]; initial: string | null; days: number;
+  hideContinueButton?: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState(initial ?? tiers[0]?.id ?? "");
@@ -25,18 +26,6 @@ export function InsuranceForm({
     setSaving(false);
     if (!res.ok) { setError(res.error); return; }
     router.refresh();
-  }
-
-  function saveAndContinue() {
-    if (!selected) { setError("Choose a tier to continue."); return; }
-    setError(null);
-    startTransition(async () => {
-      // Re-save defensively to guarantee the price matches the selection,
-      // even if the previous save was racing the user's click.
-      const res = await updateInsurance(bookingId, selected);
-      if (!res.ok) { setError(res.error); return; }
-      router.push(`/booking/${bookingId}/details`);
-    });
   }
 
   return (
@@ -70,11 +59,21 @@ export function InsuranceForm({
           );
         })}
       </ul>
-      <div className="flex items-center gap-3">
-        <button onClick={saveAndContinue} disabled={pending || saving} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
-          {pending ? "Saving..." : "Save and continue"}
-        </button>
-      </div>
+      {!hideContinueButton && (
+        <div className="flex items-center gap-3">
+          <button onClick={() => {
+            if (!selected) { setError("Choose a tier to continue."); return; }
+            setError(null);
+            startTransition(async () => {
+              const res = await updateInsurance(bookingId, selected);
+              if (!res.ok) { setError(res.error); return; }
+              router.push(`/booking/${bookingId}/details`);
+            });
+          }} disabled={pending || saving} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
+            {pending ? "Saving..." : "Save and continue"}
+          </button>
+        </div>
+      )}
       {error && <p className="text-xs text-error">{error}</p>}
     </div>
   );

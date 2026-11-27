@@ -61,12 +61,12 @@ export default async function BookingStep6({
   if (!mode) {
     return (
       <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
-        <ProgressBar current={6} />
+        <ProgressBar current={3} />
         <div className="grid gap-8 md:grid-cols-[1fr_360px]">
           <div>
             <p className="eyebrow">
               <Link href={`/booking/${booking.id}/review`} className="text-stone hover:text-ink">{"<-"} Back to review</Link>
-              <span className="ml-3">STEP 6 OF 7</span>
+              <span className="ml-3">STEP 3 OF 3</span>
             </p>
             <h1 className="mt-2 text-3xl text-ink">How would you like to pay?</h1>
             <p className="mt-3 max-w-xl text-stone">
@@ -160,12 +160,12 @@ export default async function BookingStep6({
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
-      <ProgressBar current={6} />
+      <ProgressBar current={3} />
       <div className="grid gap-8 md:grid-cols-[1fr_360px]">
         <div>
           <p className="eyebrow">
             <Link href={`/booking/${booking.id}/payment`} className="text-stone hover:text-ink">{"<-"} Change payment option</Link>
-            <span className="ml-3">STEP 6 OF 7</span>
+            <span className="ml-3">STEP 3 OF 3</span>
           </p>
           <h1 className="mt-2 text-3xl text-ink">
             {mode === "deposit" ? "Pay deposit" : "Payment"}

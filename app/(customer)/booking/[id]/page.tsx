@@ -5,9 +5,22 @@ import { getBookingPricingForDisplay } from "@/lib/booking-pricing";
 import { requireBookingAccess } from "@/lib/booking-access";
 import { ProgressBar } from "@/components/booking/progress-bar";
 import { SummarySidebar } from "@/components/booking/summary-sidebar";
+import { InsuranceForm } from "@/components/booking/insurance-form";
+import { ExtrasForm, type OohInfo } from "@/components/booking/extras-form";
+import { Step1Continue } from "@/components/booking/step1-continue";
+import {
+  computeOutOfHoursFee,
+  getBusinessHours,
+  getOutOfHoursFeeCents,
+} from "@/lib/business-hours";
+import { computeDays } from "@/lib/pricing";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 
-export default async function BookingStep1({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingStep1({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
   const access = await requireBookingAccess(id);
   if (!access) redirect("/booking/expired");
@@ -18,40 +31,126 @@ export default async function BookingStep1({ params }: { params: Promise<{ id: s
       vehicle: { include: { category: true } },
       pickupLocation: true,
       returnLocation: true,
+      items: true,
     },
   });
   if (!booking || !booking.vehicle) notFound();
 
+  const [
+    extras,
+    tiers,
+    oohData,
+    businessHoursRaw,
+    oohFeePerEvent,
+    _pricing,
+  ] = await Promise.all([
+    prisma.extra.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    prisma.insuranceTier.findMany({
+      where: { active: true },
+      orderBy: { pricePerDay: "asc" },
+    }),
+    computeOutOfHoursFee({
+      pickupAt: booking.pickupDate,
+      returnAt: booking.returnDate,
+      pickupLocationName: booking.pickupLocation.name,
+      returnLocationName: booking.returnLocation.name,
+    }),
+    getBusinessHours(),
+    getOutOfHoursFeeCents(),
+    getBookingPricingForDisplay(id),
+  ]);
+
   const tier = booking.insuranceTierId
-    ? await prisma.insuranceTier.findUnique({ where: { id: booking.insuranceTierId } })
+    ? tiers.find((t) => t.id === booking.insuranceTierId) ?? null
     : null;
 
-  const _pricing = await getBookingPricingForDisplay(id);
+  const days = computeDays(booking.pickupDate, booking.returnDate);
+
+  const dayLabels: Array<{
+    key: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+    label: string;
+  }> = [
+    { key: "mon", label: "Monday" },
+    { key: "tue", label: "Tuesday" },
+    { key: "wed", label: "Wednesday" },
+    { key: "thu", label: "Thursday" },
+    { key: "fri", label: "Friday" },
+    { key: "sat", label: "Saturday" },
+    { key: "sun", label: "Sunday" },
+  ];
+
+  const relevantLocationNames = new Set([
+    booking.pickupLocation.name,
+    booking.returnLocation.name,
+  ]);
+
+  const businessHoursDisplay = Object.entries(businessHoursRaw)
+    .filter(([locationName]) => relevantLocationNames.has(locationName))
+    .map(([locationName, hoursMap]) => ({
+      locationName,
+      days: dayLabels.map(({ key, label }) => {
+        const range = hoursMap[key];
+        return {
+          label,
+          hours: range ? `${range[0]} - ${range[1]}` : "Closed",
+        };
+      }),
+    }));
+
+  const oohInfo: OohInfo = {
+    pickupOoh: oohData.pickupOoh,
+    returnOoh: oohData.returnOoh,
+    feeCents: oohData.feeCents,
+    feePerEventCents: oohFeePerEvent,
+    pickupFormatted: `${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}`,
+    returnFormatted: `${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)}`,
+    pickupLocationName: booking.pickupLocation.name,
+    returnLocationName: booking.returnLocation.name,
+    businessHoursDisplay,
+  };
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
       <ProgressBar current={1} />
       <div className="grid gap-8 md:grid-cols-[1fr_360px]">
         <div>
-          <p className="eyebrow">STEP 1 OF 7</p>
-          <h1 className="mt-2 text-3xl text-ink">Review your selection</h1>
-          <p className="mt-3 max-w-xl text-stone">
-            Check the dates and vehicle below. If everything looks right, continue to add extras.
-          </p>
+          <section>
+            <h2 className="text-xl text-ink">Choose your cover</h2>
+            <p className="mt-2 max-w-xl text-sm text-stone">
+              Exactly one tier per booking. Limited is the default.
+            </p>
+            <div className="mt-4">
+              <InsuranceForm
+                bookingId={booking.id}
+                tiers={tiers}
+                initial={booking.insuranceTierId}
+                days={days}
+                hideContinueButton
+              />
+            </div>
+          </section>
 
-          <dl className="mt-8 grid gap-3 rounded-sm border border-fog bg-white p-6 text-sm sm:grid-cols-2">
-            <div><dt className="text-stone">Vehicle</dt><dd className="text-ink">{booking.vehicle.make} {booking.vehicle.model}</dd></div>
-            <div><dt className="text-stone">Category</dt><dd className="text-ink">{booking.vehicle.category.name}</dd></div>
-            <div><dt className="text-stone">Pickup</dt><dd className="text-ink">{fmtNZ(booking.pickupDate)} at {fmtNZTime(booking.pickupDate)}</dd></div>
-            <div><dt className="text-stone">Return</dt><dd className="text-ink">{fmtNZ(booking.returnDate)} at {fmtNZTime(booking.returnDate)}</dd></div>
-            <div><dt className="text-stone">Pickup location</dt><dd className="text-ink">{booking.pickupLocation.name}</dd></div>
-            <div><dt className="text-stone">Return location</dt><dd className="text-ink">{booking.returnLocation.name}</dd></div>
-          </dl>
+          <section className="mt-10">
+            <h2 className="text-xl text-ink">Add extras</h2>
+            <p className="mt-2 max-w-xl text-sm text-stone">
+              Optional add-ons. Skip anything you don&apos;t need.
+            </p>
+            <div className="mt-4">
+              <ExtrasForm
+                bookingId={booking.id}
+                extras={extras}
+                initial={booking.items.map((i) => ({
+                  extraId: i.extraId,
+                  quantity: i.quantity,
+                }))}
+                oohInfo={oohInfo}
+                hideContinueButton
+              />
+            </div>
+          </section>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={`/booking/${booking.id}/extras`} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark">
-              Continue to extras
-            </Link>
+            <Step1Continue bookingId={booking.id} />
             <Link
               href={`/fleet/${booking.vehicle.category.slug}/${booking.vehicle.slug}`}
               target="_blank"
@@ -60,12 +159,8 @@ export default async function BookingStep1({ params }: { params: Promise<{ id: s
             >
               View car details
             </Link>
-            <Link href="/" className="rounded-sm border border-fog px-5 py-2.5 text-sm font-medium text-stone hover:border-stone hover:text-ink">
-              Start over
-            </Link>
           </div>
         </div>
-
         <SummarySidebar
           booking={booking}
           vehicle={booking.vehicle}

@@ -26,11 +26,13 @@ export function ExtrasForm({
   extras,
   initial,
   oohInfo,
+  hideContinueButton = false,
 }: {
   bookingId: string;
   extras: Extra[];
   initial: { extraId: string; quantity: number }[];
   oohInfo: OohInfo;
+  hideContinueButton?: boolean;
 }) {
   const router = useRouter();
   // "Additional driver" is auto-added via hasSecondDriver flag (Step 4)
@@ -73,16 +75,6 @@ export function ExtrasForm({
       if (next[id]) delete next[id];
       else next[id] = 1;
       return next;
-    });
-  }
-
-  function saveAndContinue() {
-    setError(null);
-    startTransition(async () => {
-      const payload = Object.entries(sel).map(([extraId, quantity]) => ({ extraId, quantity }));
-      const res = await updateExtras(bookingId, payload);
-      if (!res.ok) { setError(res.error); return; }
-      router.push(`/booking/${bookingId}/insurance`);
     });
   }
 
@@ -183,11 +175,21 @@ export function ExtrasForm({
       </div>
       )}
 
-      <div className="flex items-center gap-3">
-        <button onClick={saveAndContinue} disabled={pending || saving} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
-          {pending ? "Saving..." : "Save and continue"}
-        </button>
-      </div>
+      {!hideContinueButton && (
+        <div className="flex items-center gap-3">
+          <button onClick={() => {
+            setError(null);
+            startTransition(async () => {
+              const payload = Object.entries(sel).map(([extraId, quantity]) => ({ extraId, quantity }));
+              const res = await updateExtras(bookingId, payload);
+              if (!res.ok) { setError(res.error); return; }
+              router.push(`/booking/${bookingId}/details`);
+            });
+          }} disabled={pending || saving} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
+            {pending ? "Saving..." : "Save and continue"}
+          </button>
+        </div>
+      )}
       {error && <p className="text-xs text-error">{error}</p>}
     </div>
   );

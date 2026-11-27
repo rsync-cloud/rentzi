@@ -14,11 +14,13 @@ function isConnectionError(e: unknown): boolean {
     msg.includes("connection terminated") ||
     msg.includes("connection closed") ||
     msg.includes("econnrefused") ||
-    msg.includes("etimedout")
+    msg.includes("etimedout") ||
+    msg.includes("timeout exceeded when trying to connect") ||
+    msg.includes("timed out fetching a new connection")
   );
 }
 
-async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+async function withRetry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
@@ -27,7 +29,7 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
       lastErr = e;
       if (!isConnectionError(e) || i === attempts - 1) throw e;
       // Re-resolves DNS on the next attempt - bypasses a bad round-robin IP
-      await new Promise((r) => setTimeout(r, 150 * Math.pow(2, i)));
+      await new Promise((r) => setTimeout(r, 500 * Math.pow(2, i)));
     }
   }
   throw lastErr;
@@ -36,9 +38,10 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
 function createPrismaClient(): PrismaClient {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    connectionTimeoutMillis: 8000,
-    idleTimeoutMillis: 30_000,
-    max: 5,
+    connectionTimeoutMillis: 5_000,    // fail fast, retry fast (retry handles transient pool exhaustion)
+    idleTimeoutMillis: 10_000,         // release idle connections faster
+    max: 5,                            // back to 5; 10 made contention worse
+    allowExitOnIdle: true,             // release the pool when process is idle
   });
 
   const adapter = new PrismaPg(pool);
