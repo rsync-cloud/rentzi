@@ -49,6 +49,7 @@ function FormField({
   name,
   type = "text",
   required = true,
+  optional = false,
   defaultVal,
   hint,
   ...rest
@@ -57,10 +58,12 @@ function FormField({
   name: string;
   type?: string;
   required?: boolean;
+  optional?: boolean;
   defaultVal?: string;
   hint?: string;
   [key: string]: unknown;
 }) {
+  const isRequired = required && !optional;
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-medium text-stone">
@@ -68,12 +71,12 @@ function FormField({
         {hint && (
           <span className="ml-1 text-stone/70">({hint})</span>
         )}
-        {required && <span className="ml-0.5 text-rust">*</span>}
+        {isRequired && <span className="ml-0.5 text-rust">*</span>}
       </span>
       <input
         name={name}
         type={type}
-        required={required}
+        required={isRequired}
         defaultValue={defaultVal}
         className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
         {...rest}
@@ -181,9 +184,10 @@ export function DriverForm({
             label="Date of birth"
             name="d1_dob"
             type="date"
+            optional
             defaultVal={d.dob}
             max={maxDob20YearsAgo()}
-            hint={`Driver must be at least ${MIN_DRIVER_AGE} years old`}
+            hint={`must be ${MIN_DRIVER_AGE}+`}
             onInvalid={(e: React.FormEvent<HTMLInputElement>) =>
               (e.currentTarget as HTMLInputElement).setCustomValidity(
                 `Driver must be at least ${MIN_DRIVER_AGE} years old`,
@@ -212,18 +216,18 @@ export function DriverForm({
             }
           />
 
-          <FormField label="Licence country" name="d1_licenceCountry" defaultVal={d.licenceCountry ?? "NZ"} maxLength={50} />
+          <FormField label="Licence country" name="d1_licenceCountry" optional defaultVal={d.licenceCountry ?? "NZ"} maxLength={50} />
 
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-stone">
-              Licence class <span className="text-rust">*</span>
+              Licence class
             </span>
             <select
               name="d1_licenceClass"
-              defaultValue={d.licenceClass ?? "Full"}
-              required
+              defaultValue={d.licenceClass ?? ""}
               className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
             >
+              <option value="">(not specified)</option>
               {LICENCE_CLASSES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
@@ -234,9 +238,10 @@ export function DriverForm({
             label="Licence expiry"
             name="d1_licenceExpiry"
             type="date"
+            optional
             defaultVal={d.licenceExpiry}
             min={tomorrowLocal()}
-            hint="must be valid for the rental period"
+            hint="must be valid for rental period if provided"
             onInvalid={(e: React.FormEvent<HTMLInputElement>) =>
               (e.currentTarget as HTMLInputElement).setCustomValidity(
                 "Licence must be valid for the rental period",
@@ -247,11 +252,11 @@ export function DriverForm({
             }
           />
 
-          <FormField label="Address line 1" name="d1_address1" defaultVal={d.address1} maxLength={200} />
+          <FormField label="Address line 1" name="d1_address1" optional defaultVal={d.address1} maxLength={200} />
           <FormField label="Address line 2" name="d1_address2" required={false} defaultVal={d.address2} maxLength={200} />
-          <FormField label="City" name="d1_city" defaultVal={d.city} maxLength={100} />
-          <FormField label="Postcode" name="d1_postcode" defaultVal={d.postcode} maxLength={20} />
-          <FormField label="Country" name="d1_country" defaultVal={d.country ?? "NZ"} maxLength={50} />
+          <FormField label="City" name="d1_city" optional defaultVal={d.city} maxLength={100} />
+          <FormField label="Postcode" name="d1_postcode" optional defaultVal={d.postcode} maxLength={20} />
+          <FormField label="Country" name="d1_country" optional defaultVal={d.country ?? "NZ"} maxLength={50} />
         </div>
       </fieldset>
 
@@ -303,9 +308,10 @@ export function DriverForm({
               label="Date of birth"
               name="d2_dob"
               type="date"
+              optional
               defaultVal={d2.dob}
               max={maxDob20YearsAgo()}
-              hint={`Driver must be at least ${MIN_DRIVER_AGE} years old`}
+              hint={`must be ${MIN_DRIVER_AGE}+`}
               onInvalid={(e: React.FormEvent<HTMLInputElement>) =>
                 (e.currentTarget as HTMLInputElement).setCustomValidity(
                   `Driver must be at least ${MIN_DRIVER_AGE} years old`,
@@ -325,17 +331,18 @@ export function DriverForm({
               minLength={5}
             />
 
-            <FormField label="Licence country" name="d2_licenceCountry" defaultVal={d2.licenceCountry ?? "NZ"} maxLength={50} />
+            <FormField label="Licence country" name="d2_licenceCountry" optional defaultVal={d2.licenceCountry ?? "NZ"} maxLength={50} />
 
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-stone">
-                Licence class <span className="text-rust">*</span>
+                Licence class
               </span>
               <select
                 name="d2_licenceClass"
-                defaultValue={d2.licenceClass ?? "Full"}
+                defaultValue={d2.licenceClass ?? ""}
                 className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
               >
+                <option value="">(not specified)</option>
                 {LICENCE_CLASSES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
@@ -346,9 +353,10 @@ export function DriverForm({
               label="Licence expiry"
               name="d2_licenceExpiry"
               type="date"
+              optional
               defaultVal={d2.licenceExpiry}
               min={tomorrowLocal()}
-              hint="must be valid for the rental period"
+              hint="must be valid for rental period if provided"
               onInvalid={(e: React.FormEvent<HTMLInputElement>) =>
                 (e.currentTarget as HTMLInputElement).setCustomValidity(
                   "Licence must be valid for the rental period",
@@ -359,11 +367,11 @@ export function DriverForm({
               }
             />
 
-            <FormField label="Address line 1" name="d2_address1" defaultVal={d2.address1} maxLength={200} />
+            <FormField label="Address line 1" name="d2_address1" optional defaultVal={d2.address1} maxLength={200} />
             <FormField label="Address line 2" name="d2_address2" required={false} defaultVal={d2.address2} maxLength={200} />
-            <FormField label="City" name="d2_city" defaultVal={d2.city} maxLength={100} />
-            <FormField label="Postcode" name="d2_postcode" defaultVal={d2.postcode} maxLength={20} />
-            <FormField label="Country" name="d2_country" defaultVal={d2.country ?? "NZ"} maxLength={50} />
+            <FormField label="City" name="d2_city" optional defaultVal={d2.city} maxLength={100} />
+            <FormField label="Postcode" name="d2_postcode" optional defaultVal={d2.postcode} maxLength={20} />
+            <FormField label="Country" name="d2_country" optional defaultVal={d2.country ?? "NZ"} maxLength={50} />
           </div>
         </fieldset>
       )}

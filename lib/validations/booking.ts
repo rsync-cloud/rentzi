@@ -16,32 +16,46 @@ export function makeDriverSchema(minAge: number) {
         .refine((v) => PHONE_RE.test(v), {
           message: "Enter a valid phone number (e.g. +64 21 123 4567 or 021 123 4567)",
         }),
-      dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth required"),
       licenceNumber: z
         .string()
         .trim()
         .min(5, "Licence number must be at least 5 characters")
         .max(20, "Licence number too long (max 20)"),
-      licenceCountry: z.string().trim().min(1).max(50).default("NZ"),
-      licenceClass: z.enum(["Full", "Restricted", "International"]),
-      licenceExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Licence expiry required"),
-      address1: z.string().trim().min(1, "Address required").max(200),
+      // Optional fields - collected if the customer knows them, otherwise
+      // verified in person at pickup. DOB and licence expiry, if provided,
+      // are still validated for correctness.
+      dob: z
+        .string()
+        .trim()
+        .optional()
+        .or(z.literal(""))
+        .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), {
+          message: "Enter a valid date of birth (YYYY-MM-DD)",
+        }),
+      licenceCountry: z.string().trim().max(50).optional().or(z.literal("")),
+      licenceClass: z
+        .enum(["Full", "Restricted", "International"])
+        .optional()
+        .or(z.literal("")),
+      licenceExpiry: z
+        .string()
+        .trim()
+        .optional()
+        .or(z.literal(""))
+        .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), {
+          message: "Enter a valid licence expiry date (YYYY-MM-DD)",
+        }),
+      address1: z.string().trim().max(200).optional().or(z.literal("")),
       address2: z.string().max(200).optional().or(z.literal("")),
-      city: z.string().trim().min(1, "City required").max(100),
-      postcode: z.string().trim().min(1, "Postcode required").max(20),
-      country: z.string().trim().min(1).max(50).default("NZ"),
+      city: z.string().trim().max(100).optional().or(z.literal("")),
+      postcode: z.string().trim().max(20).optional().or(z.literal("")),
+      country: z.string().trim().max(50).optional().or(z.literal("")),
     })
     .refine(
       (d) => {
+        if (!d.dob) return true;
         const dob = new Date(d.dob);
-        return !isNaN(dob.getTime());
-      },
-      { message: "Enter a valid date of birth", path: ["dob"] },
-    )
-    .refine(
-      (d) => {
-        const dob = new Date(d.dob);
-        if (isNaN(dob.getTime())) return false;
+        if (isNaN(dob.getTime())) return true; // format already validated
         const cutoff = new Date();
         cutoff.setFullYear(cutoff.getFullYear() - minAge);
         return dob <= cutoff;
@@ -50,15 +64,11 @@ export function makeDriverSchema(minAge: number) {
     )
     .refine(
       (d) => {
-        const exp = new Date(d.licenceExpiry);
-        return !isNaN(exp.getTime());
+        if (!d.licenceExpiry) return true;
+        return new Date(d.licenceExpiry) > new Date();
       },
-      { message: "Enter a valid licence expiry date", path: ["licenceExpiry"] },
-    )
-    .refine((d) => new Date(d.licenceExpiry) > new Date(), {
-      message: "Licence has expired",
-      path: ["licenceExpiry"],
-    });
+      { message: "Licence has expired", path: ["licenceExpiry"] },
+    );
 }
 
 // Backwards-compat default (20). Prefer `makeDriverSchema(await getMinDriverAge())`.
