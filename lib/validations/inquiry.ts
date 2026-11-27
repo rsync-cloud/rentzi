@@ -36,6 +36,7 @@ export const inquirySchema = z
     location: z.enum(["Auckland", "Hamilton"], { message: "Select a location" }),
     vehicleNeed: z.enum(VEHICLE_NEEDS, { message: "Select what you need" }),
     message: z.string().trim().max(500, "Message must be 500 characters or less").optional().or(z.literal("")),
+    source: z.string().max(20).optional().or(z.literal("")),
     honeypot: z.string().optional().or(z.literal("")),
   })
   .refine(

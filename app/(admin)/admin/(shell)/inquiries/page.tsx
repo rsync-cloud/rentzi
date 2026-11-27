@@ -88,7 +88,11 @@ export default async function InquiriesPage({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-ink">{l.fullName}</span>
                       {l.source !== "Inquiry" && (
-                        <span className="rounded-sm bg-rust/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-rust">
+                        <span className={`rounded-sm px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide ${
+                          l.source === "Overbook"
+                            ? "bg-warning/10 text-warning"
+                            : "bg-rust/10 text-rust"
+                        }`}>
                           {l.source}
                         </span>
                       )}

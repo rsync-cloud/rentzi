@@ -35,6 +35,7 @@ export async function submitInquiry(
     location: String(formData.get("location") ?? ""),
     vehicleNeed: String(formData.get("vehicleNeed") ?? ""),
     message: String(formData.get("message") ?? ""),
+    source: String(formData.get("source") ?? ""),
     honeypot: String(formData.get("honeypot") ?? ""),
   };
 
@@ -56,6 +57,7 @@ export async function submitInquiry(
     return { ok: false, error: "Pickup date can't be in the past." };
   }
 
+  const isOverbook = d.source === "overbook";
   const lead = await prisma.lead.create({
     data: {
       fullName: d.fullName,
@@ -67,7 +69,10 @@ export async function submitInquiry(
       vehicleNeed: d.vehicleNeed,
       message: d.message || null,
       status: "New",
-      notes: "Submitted via /inquire form",
+      source: isOverbook ? "Overbook" : "Inquiry",
+      notes: isOverbook
+        ? "Submitted via /inquire form (overbook request - customer wants a specific booked vehicle)"
+        : "Submitted via /inquire form",
     },
   });
 
@@ -80,8 +85,8 @@ export async function submitInquiry(
     await prisma.notification.createMany({
       data: staff.map((s) => ({
         userId: s.id,
-        type: "new_inquiry",
-        title: `New inquiry - ${d.fullName}`,
+        type: isOverbook ? "overbook_request" : "new_inquiry",
+        title: isOverbook ? `Overbook request - ${d.fullName}` : `New inquiry - ${d.fullName}`,
         body: `${d.vehicleNeed} · ${d.location} · ${d.phone}`,
         link: `/admin/inquiries`,
       })),

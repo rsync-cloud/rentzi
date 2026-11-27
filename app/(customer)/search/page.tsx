@@ -335,6 +335,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                 pickupDate: sp.pickupDate,
                 returnDate: sp.returnDate,
                 location: sp.pickupLocation,
+                source: "overbook",
               }).toString();
               return (
                 <li key={vehicle.id}>
@@ -361,7 +362,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                         href={`/inquire?${inquireQs}`}
                         className="inline-block rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rust-dark"
                       >
-                        Ask about similar
+                        Request this vehicle
                       </Link>
                       <p className="mt-2 text-[11px] text-stone">
                         We&rsquo;ll call you back within a few hours

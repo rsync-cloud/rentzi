@@ -14,6 +14,7 @@ export default async function InquirePage({
     pickupDate?: string;
     returnDate?: string;
     location?: string;
+    source?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -104,6 +105,7 @@ export default async function InquirePage({
                 vehicleNeed: sp.need ?? "",
                 message: defaultMessage,
                 defaultLocation: sp.location ?? "",
+                source: sp.source ?? "",
               }}
             />
           </div>

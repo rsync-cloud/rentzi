@@ -13,6 +13,7 @@ export function InquiryForm({
     vehicleNeed: string;
     message?: string;
     defaultLocation?: string;
+    source?: string;
   };
 }) {
   const [state, formAction, pending] = useActionState<InquiryState, FormData>(
@@ -23,6 +24,7 @@ export function InquiryForm({
   return (
     <form action={formAction} className="space-y-4">
       <input type="text" name="honeypot" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+      <input type="hidden" name="source" value={defaults.source ?? ""} />
 
       <div>
         <label htmlFor="fullName" className="mb-1 block text-xs font-medium text-stone">
@@ -93,16 +95,20 @@ export function InquiryForm({
         </div>
       </fieldset>
 
-      <div>
-        <label htmlFor="vehicleNeed" className="mb-1 block text-xs font-medium text-stone">
-          What do you need? <span className="text-rust">*</span>
-        </label>
-        <select id="vehicleNeed" name="vehicleNeed" required defaultValue={defaults.vehicleNeed}
-          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm">
-          <option value="">Select...</option>
-          {VEHICLE_NEEDS.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </div>
+      {defaults.source === "overbook" ? (
+        <input type="hidden" name="vehicleNeed" value="Other" />
+      ) : (
+        <div>
+          <label htmlFor="vehicleNeed" className="mb-1 block text-xs font-medium text-stone">
+            What do you need? <span className="text-rust">*</span>
+          </label>
+          <select id="vehicleNeed" name="vehicleNeed" required defaultValue={defaults.vehicleNeed}
+            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm">
+            <option value="">Select...</option>
+            {VEHICLE_NEEDS.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+      )}
 
       <div>
         <label htmlFor="message" className="mb-1 block text-xs font-medium text-stone">
@@ -130,9 +136,6 @@ export function InquiryForm({
         {pending ? "Sending..." : "Send inquiry"}
       </button>
 
-      <p className="text-[11px] leading-relaxed text-stone">
-        No obligation. We&apos;ll call to understand your needs before suggesting options.
-      </p>
     </form>
   );
 }
