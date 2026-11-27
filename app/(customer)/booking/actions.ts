@@ -7,12 +7,14 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireBookingAccess, newAccessToken } from "@/lib/booking-access";
-import { computePricing } from "@/lib/pricing";
+import { computePricing, computeDays } from "@/lib/pricing";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 import { getStripe } from "@/lib/stripe";
 import { getBookingHoldMinutes, getBookingResumeHours, getMaxBookingWindowDays, getMinDriverAge, getCancellationPolicy, getCancellationRefundSettings } from "@/lib/settings";
 import { getResend, FROM_EMAIL } from "@/lib/email/resend";
 import { formatNZD } from "@/lib/format";
+import { z } from "zod";
+import { getGracePeriodMinutes } from "@/lib/settings";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -207,42 +209,68 @@ async function reloadWithPricing(bookingId: string, overrides?: {
   return { booking, pricing, currentExtras, insuranceTierId };
 }
 
+
 export async function updateExtras(
   bookingId: string,
-  selected: { extraId: string; quantity: number }[],
+  rawSelected: unknown,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const access = await requireBookingAccess(bookingId);
   if (!access) return { ok: false, error: "Access expired." };
 
-  // Filter out Additional driver - it is auto-managed via hasSecondDriver,
-  // not a user-selectable BookingItem.
-  const ad = await prisma.extra.findFirst({ where: { name: "Additional driver", active: true } });
+  const parsed = z
+    .array(z.object({ extraId: z.string().min(1), quantity: z.number().int().min(1).max(10) }))
+    .safeParse(rawSelected);
+  if (!parsed.success) {
+    return { ok: false, error: "Invalid extras selection." };
+  }
+  const selected = parsed.data;
+
+  const ad = await prisma.extra.findFirst({
+    where: { name: "Additional driver", active: true },
+  });
   const filtered = ad ? selected.filter((s) => s.extraId !== ad.id) : selected;
+
+  const extraRows = await prisma.extra.findMany({
+    where: { id: { in: filtered.map((s) => s.extraId) }, active: true },
+  });
+  const extraMap = new Map(extraRows.map((e) => [e.id, e]));
+
+  const graceMinutes = await getGracePeriodMinutes();
+  const days = computeDays(access.pickupDate, access.returnDate, graceMinutes);
+
+  type ItemData = {
+    bookingId: string;
+    extraId: string;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+  };
+  const items: ItemData[] = [];
+  for (const s of filtered) {
+    const e = extraMap.get(s.extraId);
+    if (!e) continue;
+    const unit = e.flatPrice ?? (e.pricePerDay ?? 0) * days;
+    const total = unit * s.quantity;
+    items.push({
+      bookingId,
+      extraId: e.id,
+      quantity: s.quantity,
+      unitPrice: unit,
+      totalPrice: total,
+    });
+  }
 
   const r = await reloadWithPricing(bookingId, { extras: filtered });
   if (!r) return { ok: false, error: "Booking not found." };
 
   await prisma.$transaction([
-    // Only delete non-Additional-driver items
     prisma.bookingItem.deleteMany({
       where: {
         bookingId,
         ...(ad ? { extraId: { not: ad.id } } : {}),
       },
     }),
-    ...(filtered.length > 0
-      ? [
-          prisma.bookingItem.createMany({
-            data: filtered.map((s) => ({
-              bookingId,
-              extraId: s.extraId,
-              quantity: s.quantity,
-              unitPrice: 0,
-              totalPrice: 0,
-            })),
-          }),
-        ]
-      : []),
+    ...(items.length > 0 ? [prisma.bookingItem.createMany({ data: items })] : []),
     prisma.booking.update({
       where: { id: bookingId },
       data: {

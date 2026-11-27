@@ -22,6 +22,8 @@ const items: Item[] = [
   { href: "/admin/bookings/unallocated", label: "Unallocated" },
   { href: "/admin/pickups", label: "Pickups" },
   { href: "/admin/vehicles", label: "Vehicles" },
+  { href: "/admin/categories", label: "Category rates", roles: ["super_admin", "manager"] },
+  { href: "/admin/extras", label: "Extras", roles: ["super_admin", "manager"] },
   { href: "/admin/maintenance", label: "Maintenance" },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/inquiries", label: "Inquiries" },

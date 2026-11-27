@@ -12,12 +12,12 @@ datasource db {
 // ─────────────────────────────────────────────────────────────
 
 model Profile {
-  id        String   @id @db.Uuid
-  email     String   @unique
-  role      String   @default("customer") // customer | staff | manager | super_admin | read_only
+  id        String    @id @db.Uuid
+  email     String    @unique
+  role      String    @default("customer") // customer | staff | manager | super_admin | read_only
   deletedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   customer      Customer?
   staffProfile  StaffProfile?
@@ -177,88 +177,88 @@ model VehicleBlock {
 // ─────────────────────────────────────────────────────────────
 
 model Booking {
-  id                 String    @id @default(cuid())
-  reference          String    @unique
-  customerId         String?
-  vehicleId          String?
-  categoryId         String
-  pickupLocationId   String
-  returnLocationId   String
-  pickupDate         DateTime
-  pickupTime         String
-  returnDate         DateTime
-  returnTime         String
-  status             String    @default("Reserved")
-  insuranceTierId    String?
-  promoCodeId        String?
-  baseAmount         Int       @default(0)
-  lengthDiscount     Int       @default(0)
-  promoDiscount      Int       @default(0)
-  extrasAmount       Int       @default(0)
-  insuranceAmount    Int       @default(0)
-  oneWayFee          Int       @default(0)
-  outOfHoursFee      Int       @default(0)
-  customerNotes      String?
-  hasSecondDriver    Boolean   @default(false)
+  id               String   @id @default(cuid())
+  reference        String   @unique
+  customerId       String?
+  vehicleId        String?
+  categoryId       String
+  pickupLocationId String
+  returnLocationId String
+  pickupDate       DateTime
+  pickupTime       String
+  returnDate       DateTime
+  returnTime       String
+  status           String   @default("Reserved")
+  insuranceTierId  String?
+  promoCodeId      String?
+  baseAmount       Int      @default(0)
+  lengthDiscount   Int      @default(0)
+  promoDiscount    Int      @default(0)
+  extrasAmount     Int      @default(0)
+  insuranceAmount  Int      @default(0)
+  oneWayFee        Int      @default(0)
+  outOfHoursFee    Int      @default(0)
+  customerNotes    String?
+  hasSecondDriver  Boolean  @default(false)
 
   // Phase 8b: check-in inspection
-  pickupOdometer     Int?
-  pickupFuelLevel    String?
-  pickupInspectedAt  DateTime?
-  pickupInspectedBy  String?   @db.Uuid
-  pickupPhotoPaths   String[]  @default([])
-  pickupNotes        String?
+  pickupOdometer    Int?
+  pickupFuelLevel   String?
+  pickupInspectedAt DateTime?
+  pickupInspectedBy String?   @db.Uuid
+  pickupPhotoPaths  String[]  @default([])
+  pickupNotes       String?
 
   // Phase 8b: check-out inspection
-  returnOdometer     Int?
-  returnFuelLevel    String?
-  returnInspectedAt  DateTime?
-  returnInspectedBy  String?   @db.Uuid
-  returnPhotoPaths   String[]  @default([])
-  returnNotes        String?
-  appliedDiscountKind   String?  // "Length" | "EarlyBird" | "LastMinute" | "Promo"
-  appliedDiscountLabel  String?  // e.g. "Early-bird discount (10%)"
-  appliedDiscountAmount Int      @default(0)
-  promoCode          String?
-  reviewToken        String?  @unique
-  reviewRequestSentAt DateTime?
-  pickupReminderSentAt DateTime?
-  returnReminderSentAt DateTime?
-  smsOptIn             Boolean  @default(false)
+  returnOdometer        Int?
+  returnFuelLevel       String?
+  returnInspectedAt     DateTime?
+  returnInspectedBy     String?   @db.Uuid
+  returnPhotoPaths      String[]  @default([])
+  returnNotes           String?
+  appliedDiscountKind   String? // "Length" | "EarlyBird" | "LastMinute" | "Promo"
+  appliedDiscountLabel  String? // e.g. "Early-bird discount (10%)"
+  appliedDiscountAmount Int       @default(0)
+  promoCode             String?
+  reviewToken           String?   @unique
+  reviewRequestSentAt   DateTime?
+  pickupReminderSentAt  DateTime?
+  returnReminderSentAt  DateTime?
+  smsOptIn              Boolean   @default(false)
 
   // Abandoned booking reminders
   abandonedEmail1SentAt DateTime?
   abandonedEmail2SentAt DateTime? // cents off base, the ONE winning discount
-  gstAmount          Int       @default(0)
-  totalAmount        Int       @default(0)
-  depositAmount      Int       @default(0)
-  paidAmount         Int       @default(0)
+  gstAmount             Int       @default(0)
+  totalAmount           Int       @default(0)
+  depositAmount         Int       @default(0)
+  paidAmount            Int       @default(0)
 
   // Batch 2b: payment state - unpaid | deposit_paid | paid_full
-  paymentStatus         String    @default("unpaid")
-  paymentDueAt          DateTime?
-  savedPaymentMethodId  String?
-  depositPaidAmount     Int       @default(0)
-  notesInternal      String?
-  notesCustomer      String?
-  createdBy          String?
-  source             String    @default("Web")
-  cancellationReason String?
-  cancelledAt        DateTime?
-  closedAt           DateTime?
+  paymentStatus        String    @default("unpaid")
+  paymentDueAt         DateTime?
+  savedPaymentMethodId String?
+  depositPaidAmount    Int       @default(0)
+  notesInternal        String?
+  notesCustomer        String?
+  createdBy            String?
+  source               String    @default("Web")
+  cancellationReason   String?
+  cancelledAt          DateTime?
+  closedAt             DateTime?
   guestName            String?
   guestEmail           String?
   guestPhone           String?
-  accessToken          String?  @unique
+  accessToken          String?   @unique
   accessTokenExpiresAt DateTime?
   expiresAt            DateTime?
-  paymentIntentId      String?  @unique
+  paymentIntentId      String?   @unique
   driverJson           Json?
   driver2Json          Json?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  customer        Customer?         @relation(fields: [customerId], references: [id])
+  customer        Customer?        @relation(fields: [customerId], references: [id])
   vehicle         Vehicle?         @relation(fields: [vehicleId], references: [id])
   category        VehicleCategory  @relation(fields: [categoryId], references: [id])
   pickupLocation  Location         @relation("PickupLocation", fields: [pickupLocationId], references: [id])
@@ -269,17 +269,17 @@ model Booking {
   invoice         Invoice?
   promoRedemption PromoRedemption?
 
+  acceptedTermsAt        DateTime?
+  acceptedCancellationAt DateTime?
+  acceptanceIp           String?
+  acceptanceUserAgent    String?
+
   @@index([pickupDate])
   @@index([returnDate])
   @@index([status])
   @@index([customerId])
   @@index([vehicleId, pickupDate, returnDate])
   @@index([paymentDueAt])
-
-  acceptedTermsAt          DateTime?
-  acceptedCancellationAt   DateTime?
-  acceptanceIp             String?
-  acceptanceUserAgent      String?
 }
 
 model BookingItem {
@@ -312,9 +312,11 @@ model InsuranceTier {
 model Extra {
   id                   String   @id @default(cuid())
   name                 String   @unique
+  description          String?
   pricePerDay          Int?
   flatPrice            Int?
   applicableCategories String[] @default([])
+  sortOrder            Int      @default(0)
   active               Boolean  @default(true)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
@@ -418,39 +420,39 @@ model DiscountRule {
 // ─────────────────────────────────────────────────────────────
 
 model Quote {
-  id                  String   @id @default(cuid())
-  reference           String   @unique
-  accessToken         String   @unique
+  id          String @id @default(cuid())
+  reference   String @unique
+  accessToken String @unique
 
   // Customer (guest - no account required)
-  fullName            String
-  email               String
-  phone               String
+  fullName String
+  email    String
+  phone    String
 
   // Booking intent
-  pickupLocationName  String
-  returnLocationName  String
-  pickupDate          DateTime
-  pickupTime          String
-  returnDate          DateTime
-  returnTime          String
-  categorySlug        String
-  days                Int
+  pickupLocationName String
+  returnLocationName String
+  pickupDate         DateTime
+  pickupTime         String
+  returnDate         DateTime
+  returnTime         String
+  categorySlug       String
+  days               Int
 
   // Price snapshot at issue
-  baseAmount          Int
-  discountLabel       String?
-  discountAmount      Int      @default(0)
-  gstAmount           Int
-  totalAmount         Int
+  baseAmount     Int
+  discountLabel  String?
+  discountAmount Int     @default(0)
+  gstAmount      Int
+  totalAmount    Int
 
   // Lifecycle
-  expiresAt           DateTime
-  status              String   @default("Sent") // Sent | Converted | Expired
-  customerId          String?
+  expiresAt  DateTime
+  status     String   @default("Sent") // Sent | Converted | Expired
+  customerId String?
 
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([status])
   @@index([expiresAt])
@@ -458,7 +460,7 @@ model Quote {
 }
 
 model Lead {
-  id                 String   @id @default(cuid())
+  id                 String    @id @default(cuid())
   fullName           String
   phone              String
   email              String?
@@ -467,13 +469,13 @@ model Lead {
   location           String
   vehicleNeed        String
   message            String?
-  status             String   @default("New")
-  source             String   @default("Inquiry")
+  status             String    @default("New")
+  source             String    @default("Inquiry")
   assignedTo         String?
   notes              String?
   convertedBookingId String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   customer   Customer? @relation(fields: [customerId], references: [id])
   customerId String?
