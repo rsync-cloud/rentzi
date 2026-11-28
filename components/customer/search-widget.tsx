@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { DatePicker } from "@/components/customer/date-picker";
+import { TimePicker } from "@/components/customer/time-picker";
 
 const locations = ["Auckland", "Hamilton"];
 
@@ -186,64 +188,57 @@ export function SearchWidget({
 
         <label className="md:min-w-[160px] md:flex-1">
           <span className="mb-1 block text-xs font-medium text-stone">
-            Pickup date (NZ) <span className="text-rust">*</span>
+            Pickup date <span className="text-rust">*</span>
           </span>
-          <input
-            type="date"
-            required
+          <DatePicker
+            value={pickupDate}
+            onChange={(v) => {
+              setPickupDate(v);
+              if (returnDate && v > returnDate) setReturnDate("");
+            }}
             min={minPickupDate || undefined}
             max={maxDate || undefined}
-            value={pickupDate}
-            onChange={(e) => {
-              setPickupDate(e.target.value);
-              if (returnDate && e.target.value > returnDate) setReturnDate("");
-            }}
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+            ariaLabel="Pickup date"
           />
         </label>
 
-        <label className="md:min-w-[120px] md:flex-1">
+        <label className="md:min-w-[140px] md:flex-1">
           <span className="mb-1 block text-xs font-medium text-stone">
-            Pickup time (NZ) <span className="text-rust">*</span>
+            Pickup time <span className="text-rust">*</span>
           </span>
-          <input
-            type="time"
-            required
+          <TimePicker
+            value={pickupTime}
+            onChange={setPickupTime}
             min={timeRange.min}
             max={timeRange.max}
-            value={pickupTime}
-            onChange={(e) => setPickupTime(e.target.value)}
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+            ariaLabel="Pickup time"
           />
         </label>
 
         <label className="md:min-w-[160px] md:flex-1">
           <span className="mb-1 block text-xs font-medium text-stone">
-            Return date (NZ) <span className="text-rust">*</span>
+            Return date <span className="text-rust">*</span>
           </span>
-          <input
-            type="date"
-            required
+          <DatePicker
+            value={returnDate}
+            onChange={setReturnDate}
             min={minReturnDate || undefined}
             max={maxDate || undefined}
-            value={returnDate}
-            onChange={(e) => setReturnDate(e.target.value)}
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+            ariaLabel="Return date"
+            fallbackViewIso={pickupDate || minPickupDate}
           />
         </label>
 
-        <label className="md:min-w-[120px] md:flex-1">
+        <label className="md:min-w-[140px] md:flex-1">
           <span className="mb-1 block text-xs font-medium text-stone">
-            Return time (NZ) <span className="text-rust">*</span>
+            Return time <span className="text-rust">*</span>
           </span>
-          <input
-            type="time"
-            required
+          <TimePicker
+            value={returnTime}
+            onChange={setReturnTime}
             min={timeRange.min}
             max={timeRange.max}
-            value={returnTime}
-            onChange={(e) => setReturnTime(e.target.value)}
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+            ariaLabel="Return time"
           />
         </label>
 
