@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { MobileNav } from "@/components/customer/mobile-nav";
 
 const nav = [
+  { href: "/", label: "Home" },
   { href: "/fleet", label: "Fleet" },
   { href: "/quote", label: "Get a quote" },
   { href: "/inquire", label: "Inquire" },

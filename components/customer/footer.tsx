@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FernMark } from "@/components/brand/fern-mark";
 import { getBusinessInfoCached } from "@/lib/settings";
+import { getLocations } from "@/lib/data";
 import { FunModeToggle } from "@/components/fun/fun-mode-toggle";
 
 const columns = [
@@ -34,7 +35,10 @@ const columns = [
 ];
 
 export async function Footer() {
-  const business = await getBusinessInfoCached();
+  const [business, locations] = await Promise.all([
+    getBusinessInfoCached(),
+    getLocations(),
+  ]);
   const year = new Date().getFullYear();
   const displayName = business.name || "FernDrive";
   const gstLine = business.gstNumber ? ` NZ GST ${business.gstNumber}.` : "";
@@ -48,8 +52,33 @@ export async function Footer() {
             <span className="font-display text-xl font-semibold">FernDrive</span>
           </div>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-bone/80 dark:text-ink/70">
-            New Zealand car rental. Auckland and Hamilton. NZ owned, no hidden fees.
+            FernDrive New Zealand car rental.
           </p>
+          {locations.length > 0 && (
+            <ul className="mt-3 space-y-1.5 text-sm text-bone/80 dark:text-ink/70">
+              {locations.map((loc) => (
+                <li key={loc.id} className="flex flex-wrap items-baseline gap-x-1.5">
+                  <span className="font-medium text-bone dark:text-ink">
+                    {loc.name}
+                  </span>
+                  {loc.address ? (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-rust hover:underline"
+                    >
+                      {loc.address}
+                    </a>
+                  ) : (
+                    <span className="text-bone/60 dark:text-ink/60">
+                      (address not set)
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {columns.map((col) => (
