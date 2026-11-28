@@ -147,7 +147,7 @@ export function DriverForm({
         return;
       }
       router.refresh();
-      router.push(`/booking/${bookingId}/review`);
+      router.push(`/booking/${bookingId}/payment`);
     });
   }
 

@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
 
   // Send them to the furthest step they've reached
   let dest = `/booking/${booking.id}`;
-  if (booking.paymentIntentId) dest = `/booking/${booking.id}/review`;
+  if (booking.paymentIntentId) dest = `/booking/${booking.id}/payment`;
   else if (booking.customerId) dest = `/booking/${booking.id}/payment`;
   else if (booking.insuranceTierId) dest = `/booking/${booking.id}/details`;
   else dest = `/booking/${booking.id}/insurance`;

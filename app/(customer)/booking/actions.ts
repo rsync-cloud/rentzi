@@ -714,6 +714,8 @@ export async function acceptTermsAndProceed(
   });
 
   revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/payment`);
+  revalidatePath(`/booking/${bookingId}/review`);
   return { ok: true };
 }
 

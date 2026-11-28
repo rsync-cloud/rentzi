@@ -81,7 +81,10 @@ export function ReviewForm({
         setError(res.error);
         return;
       }
-      router.push(`/booking/${bookingId}/payment`);
+      // We are now ON /payment (merged page). Refresh re-runs the server
+      // component so the page switches from "review" state to "payment"
+      // state without a URL change.
+      router.refresh();
     });
   }
 
