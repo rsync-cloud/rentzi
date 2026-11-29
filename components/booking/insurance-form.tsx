@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { InsuranceTier } from "@prisma/client";
 import { updateInsurance } from "@/app/(customer)/booking/actions";
@@ -17,6 +17,25 @@ export function InsuranceForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pending, startTransition] = useTransition();
+
+  // Legacy-draft self-heal: if a booking was created before the popular-tier
+  // default existed, insuranceTierId is null. The form defaults visually to
+  // tiers[0] (now Simply Better after DESC sort), but the saved price still
+  // reflects no cover. Save the popular tier once on mount so price and UI
+  // stay in sync. New drafts skip this (backend sets tier on creation).
+  useEffect(() => {
+    if (!initial && tiers.length > 0) {
+      const defaultTier = tiers.find((t) => t.popular) ?? tiers[0];
+      if (defaultTier) {
+        setSaving(true);
+        updateInsurance(bookingId, defaultTier.id).then((res) => {
+          setSaving(false);
+          if (res.ok) router.refresh();
+        });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function pick(id: string) {
     setSelected(id);

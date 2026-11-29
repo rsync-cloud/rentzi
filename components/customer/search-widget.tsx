@@ -74,6 +74,7 @@ export function SearchWidget({
   maxBookingWindowDays: number;
   initialValues?: {
     pickupLocation?: string;
+    returnLocation?: string;
     pickupDate?: string;
     pickupTime?: string;
     returnDate?: string;
@@ -109,6 +110,7 @@ export function SearchWidget({
       setError("Please select both pickup and return dates.");
       return;
     }
+
 
     // Validate full NZ datetime, not just date
     const pickupAt = nzDateTimeToUtc(pickupDate, pickupTime);

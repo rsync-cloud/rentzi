@@ -100,6 +100,12 @@ export async function createDraftBooking(input: {
     };
   }
 
+  // Default new drafts to the popular ("Simply Better") tier so the price
+  // shown on Step 1 matches the auto-selected cover card. Client's ask.
+  const popularTier = await prisma.insuranceTier.findFirst({
+    where: { popular: true, active: true },
+  });
+
   const pricing = await computePricing({
     vehicle: { dailyRate: vehicle.dailyRate, oneWayEligible: vehicle.oneWayEligible },
     pickupDate: pickupAt,
@@ -108,7 +114,7 @@ export async function createDraftBooking(input: {
     returnLocationId: returnLocation.id,
     pickupLocationName: pickupLocation.name,
     returnLocationName: returnLocation.name,
-    insuranceTierId: null,
+    insuranceTierId: popularTier?.id ?? null,
     extras: [],
     promoCode: null,
     customerId: null,
@@ -141,7 +147,8 @@ export async function createDraftBooking(input: {
       lengthDiscount: pricing.lengthDiscount,
       promoDiscount: 0,
       extrasAmount: 0,
-      insuranceAmount: 0,
+      insuranceTierId: popularTier?.id ?? null,
+      insuranceAmount: pricing.insuranceAmount,
       oneWayFee: pricing.oneWayFee,
       gstAmount: pricing.gstAmount,
       totalAmount: pricing.total,
@@ -910,6 +917,64 @@ export async function finalizeBooking(
   return { ok: true };
 }
 
+
+export async function updateReturnLocation(
+  bookingId: string,
+  isOneWay: boolean,
+): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { vehicle: true, pickupLocation: true, returnLocation: true },
+  });
+  if (!booking || !booking.vehicle) {
+    return { ok: false, error: "Booking not found." };
+  }
+  if (!booking.vehicle.oneWayEligible && isOneWay) {
+    return { ok: false, error: "This vehicle is not eligible for one-way rental." };
+  }
+
+  let newReturnLocationId = booking.pickupLocationId;
+
+  if (isOneWay) {
+    const otherLocation = await prisma.location.findFirst({
+      where: {
+        active: true,
+        id: { not: booking.pickupLocationId },
+      },
+    });
+    if (!otherLocation) {
+      return { ok: false, error: "No alternate location configured for one-way rentals." };
+    }
+    newReturnLocationId = otherLocation.id;
+  }
+
+  // Persist the location change first — reloadWithPricing reads
+  // booking.returnLocationId to decide whether to apply the one-way fee.
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: { returnLocationId: newReturnLocationId },
+  });
+
+  const r = await reloadWithPricing(bookingId);
+  if (!r) return { ok: false, error: "Booking not found." };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      extrasAmount: r.pricing.extrasAmount,
+      gstAmount: r.pricing.gstAmount,
+      outOfHoursFee: r.pricing.outOfHoursFee,
+      oneWayFee: r.pricing.oneWayFee,
+      totalAmount: r.pricing.total,
+    },
+  });
+
+  revalidatePath(`/booking/${bookingId}`);
+  return { ok: true, total: r.pricing.total };
+}
 
 export async function setSecondDriver(
   bookingId: string,

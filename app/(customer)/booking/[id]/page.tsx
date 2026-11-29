@@ -8,6 +8,7 @@ import { SummarySidebar } from "@/components/booking/summary-sidebar";
 import { InsuranceForm } from "@/components/booking/insurance-form";
 import { ExtrasForm, type OohInfo } from "@/components/booking/extras-form";
 import { Step1Continue } from "@/components/booking/step1-continue";
+import { OneWayToggle } from "@/components/booking/one-way-toggle";
 import {
   computeOutOfHoursFee,
   getBusinessHours,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/business-hours";
 import { computeDays } from "@/lib/pricing";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
+import { formatNZD } from "@/lib/format";
 
 export default async function BookingStep1({
   params,
@@ -47,7 +49,7 @@ export default async function BookingStep1({
     prisma.extra.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.insuranceTier.findMany({
       where: { active: true },
-      orderBy: { pricePerDay: "asc" },
+      orderBy: { pricePerDay: "desc" },
     }),
     computeOutOfHoursFee({
       pickupAt: booking.pickupDate,
@@ -97,6 +99,19 @@ export default async function BookingStep1({
       }),
     }));
 
+  // One-way support: find the alternate active location (if any) so we can
+  // offer "Return at <other>". Currently two locations (Auckland, Hamilton).
+  const allLocations = await prisma.location.findMany({
+    where: { active: true },
+    select: { id: true, name: true },
+  });
+  const otherLocation = allLocations.find((l) => l.id !== booking.pickupLocationId) ?? null;
+  const isOneWay = booking.returnLocationId !== booking.pickupLocationId;
+
+  // One-way fee from admin settings (defaults to $75 if not configured)
+  const { getOneWayFeeCents } = await import("@/lib/settings");
+  const oneWayFeeCents = await getOneWayFeeCents();
+
   const oohInfo: OohInfo = {
     pickupOoh: oohData.pickupOoh,
     returnOoh: oohData.returnOoh,
@@ -126,6 +141,23 @@ export default async function BookingStep1({
                 initial={booking.insuranceTierId}
                 days={days}
                 hideContinueButton
+              />
+            </div>
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-xl text-ink">Return Location</h2>
+            <p className="mt-2 max-w-xl text-sm text-stone">
+              Return to a different location for {formatNZD(oneWayFeeCents)}.
+            </p>
+            <div className="mt-4">
+              <OneWayToggle
+                bookingId={booking.id}
+                pickupLocationName={booking.pickupLocation.name}
+                otherLocationName={otherLocation?.name ?? null}
+                isOneWay={isOneWay}
+                feeCents={oneWayFeeCents}
+                vehicleOneWayEligible={booking.vehicle.oneWayEligible}
               />
             </div>
           </section>

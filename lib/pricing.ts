@@ -7,6 +7,7 @@ export type PricingExtras = { extraId: string; quantity: number }[];
 
 export type PricingInput = {
   vehicle: { dailyRate: number; oneWayEligible: boolean; categorySlug?: string };
+  oneWayFeeCents?: number;
   pickupDate: Date;
   returnDate: Date;
   pickupLocationId: string;
@@ -273,8 +274,12 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     returnLocationName: input.returnLocationName,
   });
 
+  const DEFAULT_ONE_WAY_FEE_CENTS = 7500;
+  const oneWayFeeCents = input.oneWayFeeCents ?? DEFAULT_ONE_WAY_FEE_CENTS;
   const oneWayFee =
-    input.pickupLocationId !== input.returnLocationId && input.vehicle.oneWayEligible ? 7500 : 0;
+    input.pickupLocationId !== input.returnLocationId && input.vehicle.oneWayEligible
+      ? oneWayFeeCents
+      : 0;
 
   // === 5. Total ===
   const subtotal =

@@ -10,11 +10,13 @@ import { SearchWidget } from "@/components/customer/search-widget";
 import { DiscountBanner } from "@/components/customer/discount-banner";
 import { SearchRevalidator } from "@/components/customer/search-revalidator";
 import { BookingStartLink } from "@/components/customer/booking-start-link";
+import { prisma } from "@/lib/prisma";
 
 export const metadata = { title: "Search" };
 
 type SP = {
   pickupLocation?: string;
+  returnLocation?: string;
   pickupDate?: string;
   pickupTime?: string;
   returnDate?: string;
@@ -70,6 +72,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             hasAllRequired
               ? {
                   pickupLocation: sp.pickupLocation,
+                  returnLocation: sp.returnLocation,
                   pickupDate: sp.pickupDate,
                   pickupTime: sp.pickupTime,
                   returnDate: sp.returnDate,
@@ -122,7 +125,12 @@ async function ResultsHeading({ sp }: { sp: Required<SP> }) {
         )
       }
       <span className="mt-2 block text-sm font-normal text-stone">
-        {sp.pickupLocation} · {sp.pickupDate} → {sp.returnDate} · {days} day{days === 1 ? "" : "s"}
+        {sp.pickupLocation}
+        {sp.returnLocation && sp.returnLocation !== sp.pickupLocation
+          ? ` → ${sp.returnLocation}`
+          : ""}
+        {" · "}
+        {sp.pickupDate} → {sp.returnDate} · {days} day{days === 1 ? "" : "s"}
         {" · "}
         <Link href="/" className="text-rust hover:underline">Change dates →</Link>
       </span>
@@ -185,6 +193,12 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
     returnTime: sp.returnTime,
   });
 
+  const returnLocationName = sp.returnLocation ?? sp.pickupLocation;
+  const returnLocation =
+    returnLocationName === sp.pickupLocation
+      ? null
+      : await prisma.location.findFirst({ where: { name: returnLocationName } });
+
   const pricedAvailable = await Promise.all(
     available.map(async (v) => {
       const pricing = await computePricing({
@@ -192,9 +206,9 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
         pickupDate: pickupAt,
         returnDate: returnAt,
         pickupLocationId: v.locationId,
-        returnLocationId: v.locationId,
+        returnLocationId: returnLocation?.id ?? v.locationId,
         pickupLocationName: sp.pickupLocation,
-        returnLocationName: sp.pickupLocation,
+        returnLocationName: returnLocationName,
         insuranceTierId: null,
         extras: [],
         promoCode: null,
@@ -236,7 +250,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
             const qs = new URLSearchParams({
               vehicleId: vehicle.id,
               pickupLocationName: sp.pickupLocation,
-              returnLocationName: sp.pickupLocation,
+              returnLocationName: returnLocationName,
               pickupDate: sp.pickupDate,
               pickupTime: sp.pickupTime,
               returnDate: sp.returnDate,
