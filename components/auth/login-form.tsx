@@ -5,6 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AuthErrorBanner } from "./auth-error-banner";
 
+function isValidEmail(v: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+}
+
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -13,20 +17,51 @@ export function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  function clearField(key: string) {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const nextMap = { ...prev };
+      delete nextMap[key];
+      return nextMap;
+    });
+    setServerError(null);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFieldErrors({});
+    setServerError(null);
+
+    const errs: Record<string, string> = {};
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      errs.email = "Email is required.";
+    } else if (!isValidEmail(trimmedEmail)) {
+      errs.email = "Enter a valid email address (e.g. name@example.com).";
+    }
+
+    if (!password) {
+      errs.password = "Password is required.";
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      return;
+    }
+
     setPending(true);
-    setError(null);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: trimmedEmail,
       password,
     });
     if (error) {
-      setError(error.message);
+      setServerError(error.message);
       setPending(false);
       return;
     }
@@ -35,13 +70,13 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form noValidate onSubmit={onSubmit} className="space-y-4">
       <Suspense fallback={null}>
         <AuthErrorBanner />
       </Suspense>
 
       {wasIdle && (
-        <p className="rounded-sm border border-info/40 bg-info/5 px-3 py-2 text-xs text-info">
+        <p className="rounded-xl border border-info/40 bg-info/5 px-3.5 py-2.5 text-xs text-info">
           You were signed out due to inactivity. Sign in again to continue.
         </p>
       )}
@@ -49,7 +84,7 @@ export function LoginForm() {
       <div>
         <label
           htmlFor="email"
-          className="mb-1 block text-xs font-medium text-stone"
+          className="mb-1.5 block text-xs font-medium text-stone"
         >
           Email <span className="text-rust">*</span>
         </label>
@@ -58,14 +93,27 @@ export function LoginForm() {
           type="email"
           required
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            clearField("email");
+          }}
+          placeholder="name@example.com"
           autoComplete="email"
-          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+            fieldErrors.email
+              ? "border-error focus:border-error focus:ring-error/25"
+              : "border-fog focus:border-rust focus:ring-rust/25"
+          }`}
         />
+        {fieldErrors.email && (
+          <p role="alert" className="mt-1 text-xs font-medium text-error">
+            {fieldErrors.email}
+          </p>
+        )}
       </div>
 
       <div>
-        <div className="mb-1 flex items-baseline justify-between">
+        <div className="mb-1.5 flex items-baseline justify-between">
           <label
             htmlFor="password"
             className="block text-xs font-medium text-stone"
@@ -74,7 +122,7 @@ export function LoginForm() {
           </label>
           <a
             href="/forgot-password"
-            className="text-xs text-rust hover:underline"
+            className="text-xs font-medium text-rust hover:underline"
           >
             Forgot Password?
           </a>
@@ -84,22 +132,37 @@ export function LoginForm() {
           type="password"
           required
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            clearField("password");
+          }}
           autoComplete="current-password"
-          className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+            fieldErrors.password
+              ? "border-error focus:border-error focus:ring-error/25"
+              : "border-fog focus:border-rust focus:ring-rust/25"
+          }`}
         />
+        {fieldErrors.password && (
+          <p role="alert" className="mt-1 text-xs font-medium text-error">
+            {fieldErrors.password}
+          </p>
+        )}
       </div>
 
-      {error && (
-        <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
-          {error}
+      {serverError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error"
+        >
+          {serverError}
         </p>
       )}
 
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
+        className="w-full rounded-xl bg-rust px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rust-dark disabled:opacity-60"
       >
         {pending ? "Signing in..." : "Sign in"}
       </button>

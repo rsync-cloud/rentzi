@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireCustomer } from "@/lib/auth/customer";
 import { prisma } from "@/lib/prisma";
 import { formatNZD } from "@/lib/format";
-import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
+import { fmtNZ } from "@/lib/nz-time";
 
 export const metadata = { title: "My bookings" };
 
@@ -31,11 +31,16 @@ export default async function AccountBookingsPage({
       <div className="space-y-4">
         <header>
           <p className="eyebrow">BOOKINGS</p>
-          <h1 className="mt-2 font-display text-2xl font-semibold text-ink">My bookings</h1>
+          <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
+            My bookings
+          </h1>
         </header>
-        <div className="rounded-sm border border-fog bg-white p-6 text-center">
+        <div className="rounded-2xl border border-fog bg-white p-8 text-center shadow-2xs">
           <p className="text-sm text-stone">No bookings yet.</p>
-          <Link href="/fleet" className="mt-4 inline-block rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark">
+          <Link
+            href="/fleet"
+            className="mt-4 inline-block rounded-xl bg-rust px-5 py-2.5 text-sm font-semibold text-white hover:bg-rust-dark"
+          >
             Browse the fleet
           </Link>
         </div>
@@ -51,21 +56,49 @@ export default async function AccountBookingsPage({
         { guestEmail: auth.user.email },
       ],
     },
-    include: { vehicle: { include: { category: true } }, pickupLocation: true, returnLocation: true },
+    include: {
+      vehicle: { include: { category: true } },
+      pickupLocation: true,
+      returnLocation: true,
+    },
     orderBy: { pickupDate: "desc" },
   });
 
   const filtered = allBookings.filter((b) => {
     if (tab === "cancelled") return b.status === "Cancelled";
-    if (tab === "active") return b.status === "Hired" || (b.status === "Confirmed" && b.pickupDate <= now && b.returnDate >= now);
-    if (tab === "past") return b.status === "Returned" || b.status === "Closed" || (b.returnDate < now && b.status !== "Cancelled");
-    return b.status === "Reserved" || b.status === "Confirmed" ? b.pickupDate > now : false;
+    if (tab === "active")
+      return (
+        b.status === "Hired" ||
+        (b.status === "Confirmed" && b.pickupDate <= now && b.returnDate >= now)
+      );
+    if (tab === "past")
+      return (
+        b.status === "Returned" ||
+        b.status === "Closed" ||
+        (b.returnDate < now && b.status !== "Cancelled")
+      );
+    return b.status === "Reserved" || b.status === "Confirmed"
+      ? b.pickupDate > now
+      : false;
   });
 
   const counts = {
-    upcoming: allBookings.filter((b) => (b.status === "Reserved" || b.status === "Confirmed") && b.pickupDate > now).length,
-    active: allBookings.filter((b) => b.status === "Hired" || (b.status === "Confirmed" && b.pickupDate <= now && b.returnDate >= now)).length,
-    past: allBookings.filter((b) => b.status === "Returned" || b.status === "Closed" || (b.returnDate < now && b.status !== "Cancelled")).length,
+    upcoming: allBookings.filter(
+      (b) =>
+        (b.status === "Reserved" || b.status === "Confirmed") &&
+        b.pickupDate > now,
+    ).length,
+    active: allBookings.filter(
+      (b) =>
+        b.status === "Hired" ||
+        (b.status === "Confirmed" && b.pickupDate <= now && b.returnDate >= now),
+    ).length,
+    past: allBookings.filter(
+      (b) =>
+        b.status === "Returned" ||
+        b.status === "Closed" ||
+        (b.returnDate < now && b.status !== "Cancelled"),
+    ).length,
     cancelled: allBookings.filter((b) => b.status === "Cancelled").length,
   };
 
@@ -73,65 +106,114 @@ export default async function AccountBookingsPage({
     <div className="space-y-6">
       <header>
         <p className="eyebrow">BOOKINGS</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">My bookings</h1>
+        <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">
+          My bookings
+        </h1>
       </header>
 
-      <div className="border-b border-fog">
-        <nav className="flex gap-6" aria-label="Booking tabs">
-          {TABS.map((t) => (
-            <Link
-              key={t.id}
-              href={`/account/bookings?tab=${t.id}`}
-              className={`border-b-2 pb-3 text-sm transition-colors ${
-                t.id === tab
-                  ? "border-rust font-medium text-ink"
-                  : "border-transparent text-stone hover:text-ink"
-              }`}
-            >
-              {t.label}
-              {counts[t.id] > 0 && <span className="ml-1 text-xs text-stone">({counts[t.id]})</span>}
-            </Link>
-          ))}
+      <div className="rounded-2xl border border-fog bg-white p-1.5 shadow-2xs">
+        <nav className="grid grid-cols-2 gap-1 sm:grid-cols-4" aria-label="Booking tabs">
+          {TABS.map((t) => {
+            const selected = t.id === tab;
+            return (
+              <Link
+                key={t.id}
+                href={`/account/bookings?tab=${t.id}`}
+                className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  selected
+                    ? "bg-bush text-bone shadow-2xs"
+                    : "text-stone hover:bg-bone hover:text-ink"
+                }`}
+              >
+                <span>{t.label}</span>
+                {counts[t.id] > 0 && (
+                  <span
+                    className={`price-mono rounded-full px-1.5 py-0.5 text-[10px] ${
+                      selected
+                        ? "bg-bone/20 text-bone"
+                        : "bg-bone text-stone"
+                    }`}
+                  >
+                    {counts[t.id]}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-sm border border-fog bg-white p-8 text-center">
+        <div className="rounded-2xl border border-fog bg-white p-8 text-center shadow-2xs">
           <p className="text-sm text-stone">
             {tab === "cancelled" ? "No cancelled bookings." : `No ${tab} bookings.`}
           </p>
           {tab !== "cancelled" && (
-            <Link href="/fleet" className="mt-4 inline-block text-sm text-rust hover:underline">
-              Browse the fleet →
+            <Link
+              href="/fleet"
+              className="mt-4 inline-block text-sm font-semibold text-rust hover:underline"
+            >
+              Browse the fleet &rarr;
             </Link>
           )}
         </div>
       ) : (
         <ul className="space-y-3">
           {filtered.map((b) => {
-            const isActive = b.status === "Hired" || (b.status === "Confirmed" && b.pickupDate <= now && b.returnDate >= now);
-            const borderClass = isActive ? "border-success/40 bg-success/5" : "border-fog bg-white";
+            const isActive =
+              b.status === "Hired" ||
+              (b.status === "Confirmed" &&
+                b.pickupDate <= now &&
+                b.returnDate >= now);
+            const borderClass = isActive
+              ? "border-success/40 bg-success/5"
+              : "border-fog bg-white";
             return (
               <li key={b.id}>
-                <Link href={`/account/bookings/${b.id}`} className={`block rounded-sm border p-4 transition-colors hover:border-stone ${borderClass}`}>
+                <Link
+                  href={`/account/bookings/${b.id}`}
+                  className={`block rounded-2xl border p-5 shadow-2xs transition-all hover:border-stone hover:shadow-sm ${borderClass}`}
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-medium text-ink">
-                        {b.vehicle?.make} {b.vehicle?.model ?? "Vehicle TBC"}
-                        {isActive && <span className="ml-2 rounded-sm bg-success/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-success">Active</span>}
-                        {b.status === "Reserved" && <span className="ml-2 rounded-sm bg-warning/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-warning">Unpaid</span>}
-                        {b.status === "Cancelled" && <span className="ml-2 rounded-sm bg-error/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-error">Cancelled</span>}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-base font-semibold text-ink">
+                          {b.vehicle?.make} {b.vehicle?.model ?? "Vehicle TBC"}
+                        </p>
+                        {isActive && (
+                          <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-success">
+                            Active
+                          </span>
+                        )}
+                        {b.status === "Reserved" && (
+                          <span className="rounded-full bg-warning/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+                            Unpaid
+                          </span>
+                        )}
+                        {b.status === "Cancelled" && (
+                          <span className="rounded-full bg-error/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-error">
+                            Cancelled
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-xs text-stone">
+                        {fmtNZ(b.pickupDate)} &rarr; {fmtNZ(b.returnDate)}
                       </p>
                       <p className="mt-1 text-xs text-stone">
-                        {fmtNZ(b.pickupDate)} → {fmtNZ(b.returnDate)}
-                      </p>
-                      <p className="mt-0.5 text-xs text-stone">
-                        Ref <span className="price-mono">{b.reference}</span> · {b.pickupLocation.name} pickup
+                        Ref{" "}
+                        <span className="price-mono font-medium text-ink">
+                          {b.reference}
+                        </span>{" "}
+                        &middot; {b.pickupLocation.name} pickup
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="price-mono text-sm text-ink">{formatNZD(b.totalAmount)}</p>
-                      <p className="mt-1 text-xs text-rust">View →</p>
+                      <p className="price-mono text-base font-semibold text-ink">
+                        {formatNZD(b.totalAmount)}
+                      </p>
+                      <p className="mt-1 text-xs font-semibold text-rust">
+                        View &rarr;
+                      </p>
                     </div>
                   </div>
                 </Link>

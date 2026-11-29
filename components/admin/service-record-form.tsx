@@ -141,7 +141,7 @@ export function ServiceRecordForm({
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-stone">Cost (NZD — e.g. 30 or 30.50)</span>
+          <span className="mb-1 block text-xs font-medium text-stone">Cost (NZD - e.g. 30 or 30.50)</span>
           <input type="number" min={0} step="0.01" value={form.cost} onChange={(e) => set("cost", e.target.value)}
             placeholder="e.g. 30.00" className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
         </label>

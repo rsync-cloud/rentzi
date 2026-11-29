@@ -3,12 +3,23 @@ import { notFound } from "next/navigation";
 import { VehicleGallery } from "@/components/customer/vehicle-gallery";
 import { SpecTable } from "@/components/customer/spec-table";
 import { VehicleCard } from "@/components/customer/vehicle-card";
-import { getVehicleBySlug, getSimilarVehicles, getInsuranceTiers, getExtras, getVehicleApprovedReviews } from "@/lib/data";
+import {
+  getVehicleBySlug,
+  getSimilarVehicles,
+  getInsuranceTiers,
+  getExtras,
+  getVehicleApprovedReviews,
+} from "@/lib/data";
 import { formatNZD } from "@/lib/format";
 import { JsonLd } from "@/components/seo/json-ld";
 import { buildVehicleJsonLd } from "@/lib/seo";
-import { getBusinessInfo } from "@/lib/settings";
-import { getSearchTimeRange, getMaxBookingWindowDays, getFreeCancellationHours } from "@/lib/settings";
+import {
+  getBusinessInfo,
+  getSearchTimeRange,
+  getMaxBookingWindowDays,
+  getFreeCancellationHours,
+  getOneWayFeeCents,
+} from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { VehicleBookingWidget } from "@/components/customer/vehicle-booking-widget";
 
@@ -27,7 +38,6 @@ export async function generateMetadata({
   const description =
     v.description ||
     `Hire a ${v.year} ${v.make} ${v.model} from FernDrive. From $${dailyRateNzd} per day. Available in Auckland and Hamilton, New Zealand.`;
-  const imageUrl = v.photos.length > 0 ? v.photos[0] : undefined;
 
   return {
     title,
@@ -59,7 +69,18 @@ export default async function VehiclePage({
   const v = await getVehicleBySlug(category, slug);
   if (!v) notFound();
 
-  const [similar, tiers, extras, reviews, business, timeRange, maxBookingWindowDays, reviewStats, freeCancelHours] = await Promise.all([
+  const [
+    similar,
+    tiers,
+    extras,
+    reviews,
+    business,
+    timeRange,
+    maxBookingWindowDays,
+    reviewStats,
+    freeCancelHours,
+    oneWayFeeCents,
+  ] = await Promise.all([
     getSimilarVehicles(v.categoryId, v.id, 3),
     getInsuranceTiers(),
     getExtras(),
@@ -67,12 +88,15 @@ export default async function VehiclePage({
     getBusinessInfo(),
     getSearchTimeRange(),
     getMaxBookingWindowDays(),
-    prisma.review.aggregate({
-      where: { vehicleId: v.id, status: "Approved" },
-      _avg: { rating: true },
-      _count: { _all: true },
-    }).then((r) => ({ avg: r._avg.rating ?? 0, count: r._count._all })),
+    prisma.review
+      .aggregate({
+        where: { vehicleId: v.id, status: "Approved" },
+        _avg: { rating: true },
+        _count: { _all: true },
+      })
+      .then((r) => ({ avg: r._avg.rating ?? 0, count: r._count._all })),
     getFreeCancellationHours(),
+    getOneWayFeeCents(),
   ]);
 
   const jsonLdBlocks = buildVehicleJsonLd(
@@ -96,154 +120,297 @@ export default async function VehiclePage({
     business.email,
   );
 
+  const inquireHref = `/inquire?${new URLSearchParams({
+    vehicle: `${v.make} ${v.model} ${v.year}`,
+    location: v.location.name,
+  }).toString()}`;
+
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
       {jsonLdBlocks.map((data, i) => (
         <JsonLd key={i} data={data} />
       ))}
-      <nav className="mb-6 text-xs text-stone">
-        <Link href="/fleet" className="hover:text-ink">Fleet</Link>
-        {" / "}
-        <Link href={`/fleet/${v.category.slug}`} className="hover:text-ink">{v.category.name}</Link>
-        {" / "}
-        <span className="text-ink">{v.make} {v.model}</span>
+
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-1.5 text-xs text-stone">
+        <Link href="/fleet" className="transition-colors hover:text-ink">
+          Fleet
+        </Link>
+        <span aria-hidden="true">/</span>
+        <Link href={`/fleet/${v.category.slug}`} className="transition-colors hover:text-ink">
+          {v.category.name}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span className="font-medium text-ink">
+          {v.make} {v.model}
+        </span>
       </nav>
 
-      <div className="grid gap-10 md:grid-cols-3">
-        <div className="md:col-span-2">
+      <div className="grid gap-10 lg:grid-cols-12">
+        {/* Left Main Content (7 cols on lg) */}
+        <div className="lg:col-span-7">
           <VehicleGallery photos={v.photos} alt={`${v.make} ${v.model}`} />
 
-          <div className="mt-10">
-            <p className="eyebrow">{v.category.name.toUpperCase()} - {v.location.name.toUpperCase()}</p>
-            <h1 className="mt-3 text-ink">{v.make} {v.model} <span className="text-stone">{v.year}</span></h1>
+          {/* Vehicle Header & Quick-Spec Strip */}
+          <div className="mt-8 border-b border-fog pb-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="eyebrow">{v.category.name.toUpperCase()}</span>
+              <span className="rounded-full border border-fog bg-white px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                📍 {v.location.name}
+              </span>
+              {v.oneWayEligible && (
+                <span className="rounded-full bg-bush/10 px-2.5 py-0.5 text-[11px] font-semibold text-bush">
+                  One-way eligible
+                </span>
+              )}
+            </div>
+
+            <h1 className="mt-3 text-ink">
+              {v.make} {v.model}{" "}
+              <span className="font-normal text-stone">{v.year}</span>
+            </h1>
 
             {reviewStats.count > 0 && (
-              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="text-rust" aria-hidden="true">★★★★★</span>
+              <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+                <span className="text-rust" aria-hidden="true">
+                  ★★★★★
+                </span>
                 <span className="text-stone">
-                  <strong className="text-ink">{reviewStats.avg.toFixed(1)}</strong> from {reviewStats.count} review{reviewStats.count === 1 ? "" : "s"}
+                  <strong className="font-semibold text-ink">
+                    {reviewStats.avg.toFixed(1)}
+                  </strong>{" "}
+                  ({reviewStats.count}{" "}
+                  {reviewStats.count === 1 ? "review" : "reviews"})
                 </span>
               </p>
             )}
 
-            <p className="mt-4 max-w-2xl text-stone">{v.description}</p>
+            {/* Quick-Spec Pills */}
+            <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-ink">
+              <span className="rounded-full border border-fog bg-white px-3.5 py-1.5 shadow-2xs">
+                {v.seats} seats
+              </span>
+              <span className="rounded-full border border-fog bg-white px-3.5 py-1.5 shadow-2xs">
+                {v.doors} doors
+              </span>
+              <span className="rounded-full border border-fog bg-white px-3.5 py-1.5 shadow-2xs">
+                {v.transmission}
+              </span>
+              <span className="rounded-full border border-fog bg-white px-3.5 py-1.5 shadow-2xs">
+                {v.fuelType}
+              </span>
+            </div>
+
+            {v.description && (
+              <p className="mt-5 max-w-2xl leading-relaxed text-stone">
+                {v.description}
+              </p>
+            )}
           </div>
 
-          <div className="mt-10">
-            <h2 className="text-xl text-ink">Specifications</h2>
-            <div className="mt-4"><SpecTable vehicle={v} /></div>
-          </div>
+          {/* Specifications Bento */}
+          <section className="mt-8">
+            <h2 className="text-xl font-semibold text-ink">Specifications</h2>
+            <div className="mt-4">
+              <SpecTable vehicle={v} />
+            </div>
+          </section>
 
-          <div className="mt-10">
-            <h2 className="text-xl text-ink">Features</h2>
-            <ul className="mt-4 grid grid-cols-2 gap-2 text-sm text-stone">
-              {v.features.map((f) => <li key={f}>- {f}</li>)}
-            </ul>
-          </div>
+          {/* Features Pill Grid */}
+          {v.features.length > 0 && (
+            <section className="mt-10">
+              <h2 className="text-xl font-semibold text-ink">Included features</h2>
+              <ul className="mt-4 grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-3">
+                {v.features.map((f) => (
+                  <li
+                    key={f}
+                    className="flex items-center gap-2 rounded-xl border border-fog bg-white px-3.5 py-2.5 text-xs font-medium text-ink shadow-2xs"
+                  >
+                    <span className="text-bush" aria-hidden="true">
+                      ✓
+                    </span>
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-          <div className="mt-10">
+          {/* Insurance Tiers */}
+          <section className="mt-10">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-xl text-ink">Insurance cover</h2>
-                <p className="mt-2 max-w-lg text-sm text-stone">
-                  Choose exactly one tier when you book. Limited is the default; Simply Better removes the bond.
+                <h2 className="text-xl font-semibold text-ink">Insurance cover</h2>
+                <p className="mt-1.5 max-w-lg text-sm text-stone">
+                  Choose one tier at checkout. Limited is included by default; Simply Better reduces bond to $0.
                 </p>
               </div>
-              <Link href="/insurance" className="text-sm font-medium text-rust hover:underline">
+              <Link
+                href="/insurance"
+                className="text-xs font-semibold text-rust hover:underline"
+              >
                 Compare all tiers &rarr;
               </Link>
             </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
               {tiers.map((t) => (
                 <div
                   key={t.id}
-                  className={`rounded-sm border p-5 ${t.popular ? "border-rust bg-white" : "border-fog bg-white"}`}
+                  className={`flex flex-col justify-between rounded-2xl border p-5 shadow-2xs ${
+                    t.popular
+                      ? "border-rust bg-white ring-1 ring-rust/20"
+                      : "border-fog bg-white"
+                  }`}
                 >
-                  {t.popular && <p className="eyebrow text-rust">MOST CHOSEN</p>}
-                  <h3 className="mt-1 font-display text-lg text-ink">{t.name}</h3>
-                  <p className="mt-3 price-mono text-xl text-ink">
-                    {formatNZD(t.pricePerDay)}<span className="text-xs text-stone">/day</span>
-                  </p>
-                  <p className="mt-2 text-xs text-stone">Excess {formatNZD(t.excess)}</p>
-                  <p className="text-xs text-stone">Bond {formatNZD(t.bond)}</p>
-                  <ul className="mt-3 space-y-1 text-xs text-stone">
-                    {t.inclusions.slice(0, 3).map((i) => <li key={i}>- {i}</li>)}
-                  </ul>
+                  <div>
+                    {t.popular ? (
+                      <p className="eyebrow text-rust">MOST CHOSEN</p>
+                    ) : (
+                      <p className="eyebrow text-stone">COVER TIER</p>
+                    )}
+                    <h3 className="mt-1.5 font-display text-lg font-semibold text-ink">
+                      {t.name}
+                    </h3>
+                    <p className="price-mono mt-3 text-2xl font-semibold text-ink">
+                      {formatNZD(t.pricePerDay)}
+                      <span className="text-xs font-normal text-stone">/day</span>
+                    </p>
+                    <div className="mt-3 flex gap-3 border-y border-fog/80 py-2 text-xs text-stone">
+                      <span>
+                        Excess: <strong className="text-ink">{formatNZD(t.excess)}</strong>
+                      </span>
+                      <span>
+                        Bond: <strong className="text-ink">{formatNZD(t.bond)}</strong>
+                      </span>
+                    </div>
+                    <ul className="mt-3 space-y-1.5 text-xs text-stone">
+                      {t.inclusions.slice(0, 3).map((i) => (
+                        <li key={i} className="flex items-start gap-1.5">
+                          <span className="text-bush" aria-hidden="true">
+                            ✓
+                          </span>
+                          <span>{i}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
 
-          <div className="mt-10">
-            <h2 className="text-xl text-ink">Optional extras</h2>
-            <ul className="mt-4 grid gap-x-10 gap-y-3 text-sm sm:grid-cols-2">
-              {extras.map((e) => (
-                <li key={e.id} className="flex justify-between border-b border-fog/60 pb-2">
-                  <span className="text-ink">{e.name}</span>
-                  <span className="price-mono text-stone">
-                    {e.flatPrice ? `${formatNZD(e.flatPrice)} flat` : `${formatNZD(e.pricePerDay ?? 0)}/day`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/* Optional Extras */}
+          {extras.length > 0 && (
+            <section className="mt-10">
+              <h2 className="text-xl font-semibold text-ink">Optional extras</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {extras.map((e) => (
+                  <li
+                    key={e.id}
+                    className="flex items-center justify-between rounded-xl border border-fog bg-white px-4 py-3 text-sm shadow-2xs"
+                  >
+                    <span className="font-medium text-ink">{e.name}</span>
+                    <span className="price-mono text-xs font-semibold text-stone">
+                      {e.flatPrice
+                        ? `${formatNZD(e.flatPrice)} flat`
+                        : `${formatNZD(e.pricePerDay ?? 0)}/day`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
-        <aside className="md:col-span-1">
-          <div className="sticky top-24 rounded-sm border border-fog bg-white p-6">
-            <p className="eyebrow">FROM</p>
-            <p className="price-mono mt-1 text-3xl text-ink">
-              {formatNZD(v.dailyRate)}<span className="text-sm text-stone">/day</span>
-            </p>
-            <p className="mt-1 text-xs text-stone">GST included - {v.location.name}</p>
+        {/* Right Sticky Booking Dock (5 cols on lg) */}
+        <aside className="lg:col-span-5">
+          <div className="sticky top-24 rounded-2xl border border-fog bg-white p-6 shadow-md">
+            <div className="flex items-baseline justify-between border-b border-fog pb-4">
+              <div>
+                <p className="eyebrow">DAILY RATE</p>
+                <p className="price-mono mt-1 text-3xl font-semibold text-ink">
+                  {formatNZD(v.dailyRate)}
+                  <span className="text-sm font-normal text-stone">/day</span>
+                </p>
+              </div>
+              <span className="rounded-full bg-bone px-3 py-1 text-[11px] font-medium text-stone">
+                GST included
+              </span>
+            </div>
 
             <div className="mt-5">
               <VehicleBookingWidget
                 vehicleId={v.id}
                 vehicleLocationName={v.location.name}
+                dailyRateCents={v.dailyRate}
+                oneWayEligible={v.oneWayEligible}
+                oneWayFeeCents={oneWayFeeCents}
                 timeRange={timeRange}
                 maxBookingWindowDays={maxBookingWindowDays}
               />
             </div>
 
             <Link
-              href="/inquire"
-              className="mt-3 block w-full rounded-sm border border-ink px-4 py-2 text-center text-xs font-medium text-ink transition-colors hover:bg-ink hover:text-bone"
+              href={inquireHref}
+              className="mt-3 block w-full rounded-xl border border-fog bg-bone/60 px-4 py-2.5 text-center text-xs font-semibold text-ink transition-colors hover:border-stone hover:bg-bone"
             >
-              Ask a question
+              Ask a question about this car
             </Link>
 
-            <ul className="mt-5 space-y-2 border-t border-fog pt-4 text-xs text-stone">
+            <ul className="mt-5 space-y-2.5 border-t border-fog pt-4 text-xs text-stone">
               <li className="flex items-start gap-2">
-                <span className="text-bush" aria-hidden="true">✓</span>
-                {freeCancelHours !== null
-                  ? `Free cancellation up to ${freeCancelHours}h`
-                  : "Free cancellation available"}
+                <span className="font-semibold text-bush" aria-hidden="true">
+                  ✓
+                </span>
+                <span>
+                  {freeCancelHours !== null
+                    ? `Free cancellation up to ${freeCancelHours}h before pickup`
+                    : "Free cancellation available"}
+                </span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-bush" aria-hidden="true">✓</span>
-                {v.oneWayEligible ? "One-way between Auckland and Hamilton available" : "Return to same location"}
+                <span className="font-semibold text-bush" aria-hidden="true">
+                  ✓
+                </span>
+                <span>
+                  {v.oneWayEligible
+                    ? "One-way transfer between Auckland and Hamilton available"
+                    : "Return to pickup branch"}
+                </span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-bush" aria-hidden="true">✓</span>
-                Unlimited kilometres
+                <span className="font-semibold text-bush" aria-hidden="true">
+                  ✓
+                </span>
+                <span>Unlimited New Zealand kilometres included</span>
               </li>
             </ul>
           </div>
         </aside>
       </div>
 
+      {/* Verified Customer Reviews */}
       {reviews.length > 0 && (
-        <section className="mt-16">
-          <p className="eyebrow">REVIEWS</p>
-          <h2 className="mt-2 text-2xl text-ink">What people said.</h2>
-          <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <section className="mt-16 border-t border-fog pt-14">
+          <p className="eyebrow">VERIFIED REVIEWS</p>
+          <h2 className="mt-2 text-2xl font-semibold text-ink">What drivers said.</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
             {reviews.map((r) => (
-              <blockquote key={r.id} className="rounded-sm border border-fog bg-white p-4">
-                <p className="text-xs text-rust">{"\u2605".repeat(r.rating)}{"\u2606".repeat(5 - r.rating)}</p>
-                {r.title && <p className="mt-2 text-sm font-medium text-ink">{r.title}</p>}
-                {r.body && <p className="mt-2 text-sm text-stone">{r.body}</p>}
-                <footer className="mt-3 text-xs text-stone">
+              <blockquote
+                key={r.id}
+                className="rounded-2xl border border-fog bg-white p-5 shadow-2xs"
+              >
+                <p className="text-xs text-rust">
+                  {"\u2605".repeat(r.rating)}
+                  {"\u2606".repeat(5 - r.rating)}
+                </p>
+                {r.title && (
+                  <p className="mt-2 text-sm font-semibold text-ink">{r.title}</p>
+                )}
+                {r.body && (
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone">{r.body}</p>
+                )}
+                <footer className="mt-3 text-xs font-medium text-stone">
                   - {r.customer.firstName} {r.customer.lastName?.[0] ?? ""}.
                 </footer>
               </blockquote>
@@ -252,12 +419,17 @@ export default async function VehiclePage({
         </section>
       )}
 
+      {/* Similar Vehicles */}
       {similar.length > 0 && (
-        <section className="mt-20">
+        <section className="mt-16 border-t border-fog pt-14">
           <p className="eyebrow">SIMILAR VEHICLES</p>
-          <h2 className="mt-2 text-2xl text-ink">Also in {v.category.name}.</h2>
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {similar.map((s) => <VehicleCard key={s.id} vehicle={s} />)}
+          <h2 className="mt-2 text-2xl font-semibold text-ink">
+            More in {v.category.name}.
+          </h2>
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {similar.map((s) => (
+              <VehicleCard key={s.id} vehicle={s} />
+            ))}
           </div>
         </section>
       )}

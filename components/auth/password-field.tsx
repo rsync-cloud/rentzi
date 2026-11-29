@@ -12,6 +12,7 @@ export function PasswordField({
   autoComplete = "new-password",
   required = true,
   showMeter = true,
+  hasError = false,
 }: {
   id: string;
   name: string;
@@ -21,6 +22,7 @@ export function PasswordField({
   autoComplete?: string;
   required?: boolean;
   showMeter?: boolean;
+  hasError?: boolean;
 }) {
   const strength = useMemo(() => scoreStrength(value), [value]);
 
@@ -29,7 +31,7 @@ export function PasswordField({
 
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-stone">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-stone">
         {label} {required && <span className="text-rust">*</span>}
       </label>
       <input
@@ -42,18 +44,28 @@ export function PasswordField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete={autoComplete}
-        className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+        className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+          hasError
+            ? "border-error focus:border-error focus:ring-error/25"
+            : "border-fog focus:border-rust focus:ring-rust/25"
+        }`}
       />
       {showMeter && value.length > 0 && (
         <div className="mt-2 space-y-2">
           <div className="h-1 w-full overflow-hidden rounded-full bg-fog/50">
-            <div className={`h-full ${colors[strength.score]} ${widths[strength.score]} transition-all duration-200`} />
+            <div
+              className={`h-full ${colors[strength.score]} ${widths[strength.score]} transition-all duration-200`}
+            />
           </div>
-          <p className={`text-[11px] ${
-            strength.score >= 3 ? "text-success"
-            : strength.score === 2 ? "text-warning"
-            : "text-error"
-          }`}>
+          <p
+            className={`text-[11px] font-medium ${
+              strength.score >= 3
+                ? "text-success"
+                : strength.score === 2
+                  ? "text-warning"
+                  : "text-error"
+            }`}
+          >
             {strength.label}
           </p>
           <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">

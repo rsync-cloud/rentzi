@@ -7,7 +7,7 @@ export function ThemeToggle() {
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
 
-  // Prevent hydration mismatch — render placeholder until client mounts
+  // Prevent hydration mismatch - render placeholder until client mounts
   useEffect(() => {
     setMounted(true);
   }, []);

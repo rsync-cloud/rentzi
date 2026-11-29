@@ -35,9 +35,6 @@ export function ExtrasForm({
   hideContinueButton?: boolean;
 }) {
   const router = useRouter();
-  // "Additional driver" is auto-added via hasSecondDriver flag (Step 4)
-  // "After-hours pickup" is auto-calculated by computePricing based on the
-  // booking time vs business hours - never a manual selection.
   const visibleExtras = extras.filter(
     (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup",
   );
@@ -59,13 +56,21 @@ export function ExtrasForm({
     debounceRef.current = setTimeout(async () => {
       setSaving(true);
       setError(null);
-      const payload = Object.entries(sel).map(([extraId, quantity]) => ({ extraId, quantity }));
+      const payload = Object.entries(sel).map(([extraId, quantity]) => ({
+        extraId,
+        quantity,
+      }));
       const res = await updateExtras(bookingId, payload);
       setSaving(false);
-      if (!res.ok) { setError(res.error); return; }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       router.refresh();
     }, 400);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
 
@@ -80,117 +85,158 @@ export function ExtrasForm({
 
   return (
     <div className="space-y-4">
-      <ul className="divide-y divide-fog rounded-sm border border-fog bg-white">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {visibleExtras.map((e) => {
           const checked = !!sel[e.id];
           return (
-            <li key={e.id} className="flex items-center justify-between p-4">
-              <label className="flex flex-1 items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={checked} onChange={() => toggle(e.id)} className="h-4 w-4" />
-                <div>
-                  <p className="text-sm font-medium text-ink">{e.name}</p>
-                  <p className="text-xs text-stone">
-                    {e.flatPrice ? `${formatNZD(e.flatPrice)} flat` : `${formatNZD(e.pricePerDay ?? 0)}/day`}
-                  </p>
-                </div>
-              </label>
-            </li>
+            <label
+              key={e.id}
+              className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-all ${
+                checked
+                  ? "border-rust bg-rust/5 shadow-2xs"
+                  : "border-fog bg-bone/40 hover:border-stone/50 hover:bg-bone/75"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggle(e.id)}
+                  className="h-4 w-4 accent-rust"
+                />
+                <span className="text-sm font-medium text-ink">{e.name}</span>
+              </span>
+              <span className="price-mono shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-stone border border-fog">
+                {e.flatPrice
+                  ? `${formatNZD(e.flatPrice)} flat`
+                  : `${formatNZD(e.pricePerDay ?? 0)}/day`}
+              </span>
+            </label>
           );
         })}
-      </ul>
-
-      {/* Out-of-hours transparency - only render when OOH fees apply */}
-      {oohInfo.feeCents > 0 && (
-      <div className="rounded-sm border border-fog bg-bone p-4">
-        <p className="eyebrow">OUT-OF-HOURS FEES</p>
-        <p className="mt-2 text-sm text-stone">
-          We charge{" "}
-          <strong className="text-ink">{formatNZD(oohInfo.feePerEventCents)}</strong>{" "}
-          per pickup or return outside business hours.
-        </p>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <div className="rounded-sm border border-fog bg-white p-3">
-            <p className="text-xs font-medium text-ink">Your booking</p>
-            <ul className="mt-2 space-y-1.5 text-xs">
-              <li className={oohInfo.pickupOoh ? "text-warning" : "text-stone"}>
-                <span className="font-medium">Pickup:</span> {oohInfo.pickupFormatted} ({oohInfo.pickupLocationName})
-                {oohInfo.pickupOoh ? (
-                  <span className="block text-warning">- outside hours, +{formatNZD(oohInfo.feePerEventCents)}</span>
-                ) : (
-                  <span className="block text-stone">- within hours</span>
-                )}
-              </li>
-              <li className={oohInfo.returnOoh ? "text-warning" : "text-stone"}>
-                <span className="font-medium">Return:</span> {oohInfo.returnFormatted} ({oohInfo.returnLocationName})
-                {oohInfo.returnOoh ? (
-                  <span className="block text-warning">- outside hours, +{formatNZD(oohInfo.feePerEventCents)}</span>
-                ) : (
-                  <span className="block text-stone">- within hours</span>
-                )}
-              </li>
-            </ul>
-            {oohInfo.feeCents > 0 && (
-              <p className="mt-3 border-t border-fog pt-2 text-xs">
-                <span className="text-stone">Total OOH fee: </span>
-                <span className="price-mono font-medium text-warning">{formatNZD(oohInfo.feeCents)}</span>
-              </p>
-            )}
-          </div>
-
-          <div className="rounded-sm border border-fog bg-white p-3">
-            <p className="text-xs font-medium text-ink">Our business hours</p>
-            {oohInfo.businessHoursDisplay.length === 0 ? (
-              <p className="mt-2 text-xs text-stone">Hours not configured - call us for pickup/return times.</p>
-            ) : (
-              oohInfo.businessHoursDisplay.map((loc) => (
-                <div key={loc.locationName} className="mt-2 first:mt-0">
-                  <p className="text-xs font-medium text-stone">{loc.locationName}</p>
-                  <ul className="mt-1 space-y-0.5 text-[11px] text-stone">
-                    {loc.days.map((d) => (
-                      <li key={d.label}>
-                        <span className="inline-block w-20">{d.label}</span>
-                        <span className="price-mono">{d.hours}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <p className="mt-3 text-[11px] leading-relaxed text-stone">
-          To change your dates or times,{" "}
-          <a
-            href="/contact"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-rust hover:underline"
-          >
-            contact us
-          </a>{" "}
-          before your booking is confirmed.
-        </p>
       </div>
+
+      {oohInfo.feeCents > 0 && (
+        <div className="rounded-xl border border-fog bg-bone p-4">
+          <p className="eyebrow">OUT-OF-HOURS FEES</p>
+          <p className="mt-2 text-sm text-stone">
+            We charge{" "}
+            <strong className="text-ink">{formatNZD(oohInfo.feePerEventCents)}</strong>{" "}
+            per pickup or return outside business hours.
+          </p>
+
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-fog bg-white p-3.5">
+              <p className="text-xs font-semibold text-ink">Your booking</p>
+              <ul className="mt-2 space-y-1.5 text-xs">
+                <li className={oohInfo.pickupOoh ? "text-warning" : "text-stone"}>
+                  <span className="font-medium">Pickup:</span> {oohInfo.pickupFormatted} (
+                  {oohInfo.pickupLocationName})
+                  {oohInfo.pickupOoh ? (
+                    <span className="block text-warning">
+                      - outside hours, +{formatNZD(oohInfo.feePerEventCents)}
+                    </span>
+                  ) : (
+                    <span className="block text-stone">- within hours</span>
+                  )}
+                </li>
+                <li className={oohInfo.returnOoh ? "text-warning" : "text-stone"}>
+                  <span className="font-medium">Return:</span> {oohInfo.returnFormatted} (
+                  {oohInfo.returnLocationName})
+                  {oohInfo.returnOoh ? (
+                    <span className="block text-warning">
+                      - outside hours, +{formatNZD(oohInfo.feePerEventCents)}
+                    </span>
+                  ) : (
+                    <span className="block text-stone">- within hours</span>
+                  )}
+                </li>
+              </ul>
+              {oohInfo.feeCents > 0 && (
+                <p className="mt-3 border-t border-fog pt-2 text-xs">
+                  <span className="text-stone">Total OOH fee: </span>
+                  <span className="price-mono font-semibold text-warning">
+                    {formatNZD(oohInfo.feeCents)}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-fog bg-white p-3.5">
+              <p className="text-xs font-semibold text-ink">Our business hours</p>
+              {oohInfo.businessHoursDisplay.length === 0 ? (
+                <p className="mt-2 text-xs text-stone">
+                  Hours not configured - call us for pickup/return times.
+                </p>
+              ) : (
+                oohInfo.businessHoursDisplay.map((loc) => (
+                  <div key={loc.locationName} className="mt-2 first:mt-0">
+                    <p className="text-xs font-medium text-stone">{loc.locationName}</p>
+                    <ul className="mt-1 space-y-0.5 text-[11px] text-stone">
+                      {loc.days.map((d) => (
+                        <li key={d.label}>
+                          <span className="inline-block w-20">{d.label}</span>
+                          <span className="price-mono">{d.hours}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <p className="mt-3 text-[11px] leading-relaxed text-stone">
+            To change your dates or times,{" "}
+            <a
+              href="/contact"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-rust hover:underline"
+            >
+              contact us
+            </a>{" "}
+            before your booking is confirmed.
+          </p>
+        </div>
       )}
 
       {!hideContinueButton && (
         <div className="flex items-center gap-3">
-          <button onClick={() => {
-            setError(null);
-            startTransition(async () => {
-              const payload = Object.entries(sel).map(([extraId, quantity]) => ({ extraId, quantity }));
-              const res = await updateExtras(bookingId, payload);
-              if (!res.ok) { setError(res.error); return; }
-              router.push(`/booking/${bookingId}/details`);
-            });
-          }} disabled={pending || saving} className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              startTransition(async () => {
+                const payload = Object.entries(sel).map(([extraId, quantity]) => ({
+                  extraId,
+                  quantity,
+                }));
+                const res = await updateExtras(bookingId, payload);
+                if (!res.ok) {
+                  setError(res.error);
+                  return;
+                }
+                router.push(`/booking/${bookingId}/details`);
+              });
+            }}
+            disabled={pending || saving}
+            className="rounded-xl bg-rust px-5 py-2.5 text-sm font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+          >
             {pending ? "Saving..." : "Save and continue"}
           </button>
         </div>
       )}
-      {error && <p className="text-xs text-error">{error}</p>}
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-rust/30 bg-rust/10 px-3.5 py-2.5 text-xs font-medium text-rust-dark"
+        >
+          <span aria-hidden="true">✨</span>
+          <span>{error}</span>
+        </div>
+      )}
     </div>
   );
 }

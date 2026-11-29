@@ -2,23 +2,29 @@ import type { Vehicle } from "@prisma/client";
 
 export function SpecTable({ vehicle }: { vehicle: Vehicle }) {
   const rows: [string, string | number][] = [
-    ["Rego", vehicle.rego],
-    ["Year", vehicle.year],
-    ["Type", vehicle.type],
-    ["Colour", vehicle.colour ?? "-"],
-    ["Seats", vehicle.seats],
-    ["Doors", vehicle.doors],
+    ["Registration", vehicle.rego],
+    ["Model year", vehicle.year],
+    ["Body style", vehicle.type],
+    ["Exterior colour", vehicle.colour ?? "-"],
+    ["Seating", `${vehicle.seats} seats`],
+    ["Doors", `${vehicle.doors} doors`],
     ["Transmission", vehicle.transmission],
-    ["Fuel", vehicle.fuelType],
+    ["Fuel type", vehicle.fuelType],
     ["Odometer", `${vehicle.odometer.toLocaleString()} km`],
-    ["Fuel level", vehicle.fuelLevel],
+    ["Pickup fuel", vehicle.fuelLevel],
   ];
+
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between border-b border-fog/60 pb-2">
-          <dt className="text-stone">{k}</dt>
-          <dd className="font-medium text-ink">{v}</dd>
+        <div
+          key={k}
+          className="rounded-xl border border-fog bg-white px-4 py-3 shadow-2xs"
+        >
+          <dt className="text-[11px] font-semibold uppercase tracking-wider text-stone">
+            {k}
+          </dt>
+          <dd className="mt-1 text-sm font-semibold text-ink">{v}</dd>
         </div>
       ))}
     </dl>

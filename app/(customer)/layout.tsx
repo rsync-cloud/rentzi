@@ -1,5 +1,6 @@
 import { Header } from "@/components/customer/header";
 import { Footer } from "@/components/customer/footer";
+import { FormValidationEnhancer } from "@/components/customer/form-validation-enhancer";
 
 export default function CustomerLayout({
   children,
@@ -9,8 +10,11 @@ export default function CustomerLayout({
   return (
     <div className="flex min-h-dvh flex-col">
       <Header />
-      <main id="main-content" className="flex-1">{children}</main>
+      <main id="main-content" className="flex-1">
+        {children}
+      </main>
       <Footer />
+      <FormValidationEnhancer />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
 import { computeDays } from "@/lib/pricing";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { formatNZD } from "@/lib/format";
+import { getOneWayFeeCents } from "@/lib/settings";
 
 export default async function BookingStep1({
   params,
@@ -45,6 +46,8 @@ export default async function BookingStep1({
     businessHoursRaw,
     oohFeePerEvent,
     _pricing,
+    allLocations,
+    oneWayFeeCents,
   ] = await Promise.all([
     prisma.extra.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.insuranceTier.findMany({
@@ -60,6 +63,11 @@ export default async function BookingStep1({
     getBusinessHours(),
     getOutOfHoursFeeCents(),
     getBookingPricingForDisplay(id),
+    prisma.location.findMany({
+      where: { active: true },
+      select: { id: true, name: true },
+    }),
+    getOneWayFeeCents(),
   ]);
 
   const tier = booking.insuranceTierId
@@ -99,18 +107,9 @@ export default async function BookingStep1({
       }),
     }));
 
-  // One-way support: find the alternate active location (if any) so we can
-  // offer "Return at <other>". Currently two locations (Auckland, Hamilton).
-  const allLocations = await prisma.location.findMany({
-    where: { active: true },
-    select: { id: true, name: true },
-  });
-  const otherLocation = allLocations.find((l) => l.id !== booking.pickupLocationId) ?? null;
+  const otherLocation =
+    allLocations.find((l) => l.id !== booking.pickupLocationId) ?? null;
   const isOneWay = booking.returnLocationId !== booking.pickupLocationId;
-
-  // One-way fee from admin settings (defaults to $75 if not configured)
-  const { getOneWayFeeCents } = await import("@/lib/settings");
-  const oneWayFeeCents = await getOneWayFeeCents();
 
   const oohInfo: OohInfo = {
     pickupOoh: oohData.pickupOoh,
@@ -125,16 +124,17 @@ export default async function BookingStep1({
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
       <ProgressBar current={1} />
-      <div className="grid gap-8 md:grid-cols-[1fr_360px]">
-        <div>
-          <section>
-            <h2 className="text-xl text-ink">Choose your cover</h2>
-            <p className="mt-2 max-w-xl text-sm text-stone">
-              Exactly one tier per booking. Limited is the default.
+      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-8">
+          <section className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
+            <p className="eyebrow">STEP 1 OF 3 - COVER</p>
+            <h1 className="mt-1.5 text-2xl font-semibold text-ink">Choose your cover</h1>
+            <p className="mt-1.5 text-sm text-stone">
+              Select one protection tier for your trip. Limited is included by default.
             </p>
-            <div className="mt-4">
+            <div className="mt-5">
               <InsuranceForm
                 bookingId={booking.id}
                 tiers={tiers}
@@ -145,10 +145,11 @@ export default async function BookingStep1({
             </div>
           </section>
 
-          <section className="mt-10">
-            <h2 className="text-xl text-ink">Return Location</h2>
-            <p className="mt-2 max-w-xl text-sm text-stone">
-              Return to a different location for {formatNZD(oneWayFeeCents)}.
+          <section className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
+            <p className="eyebrow">DROP-OFF BRANCH</p>
+            <h2 className="mt-1.5 text-xl font-semibold text-ink">Return location</h2>
+            <p className="mt-1.5 text-sm text-stone">
+              Return to a different branch for {formatNZD(oneWayFeeCents)}.
             </p>
             <div className="mt-4">
               <OneWayToggle
@@ -162,10 +163,11 @@ export default async function BookingStep1({
             </div>
           </section>
 
-          <section className="mt-10">
-            <h2 className="text-xl text-ink">Add extras</h2>
-            <p className="mt-2 max-w-xl text-sm text-stone">
-              Optional add-ons. Skip anything you don&apos;t need.
+          <section className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
+            <p className="eyebrow">ADD-ONS</p>
+            <h2 className="mt-1.5 text-xl font-semibold text-ink">Optional extras</h2>
+            <p className="mt-1.5 text-sm text-stone">
+              Add child seats, GPS, or additional drivers only if you need them.
             </p>
             <div className="mt-4">
               <ExtrasForm
@@ -181,18 +183,19 @@ export default async function BookingStep1({
             </div>
           </section>
 
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Step1Continue bookingId={booking.id} />
             <Link
               href={`/fleet/${booking.vehicle.category.slug}/${booking.vehicle.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-sm border border-ink px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink hover:text-bone"
+              className="rounded-xl border border-ink bg-white px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
             >
               View car details
             </Link>
           </div>
         </div>
+
         <SummarySidebar
           booking={booking}
           vehicle={booking.vehicle}

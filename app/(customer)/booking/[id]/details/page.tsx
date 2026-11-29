@@ -17,13 +17,16 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
   const [booking, user] = await Promise.all([
     prisma.booking.findUnique({
       where: { id },
-      include: { vehicle: { include: { category: true } }, pickupLocation: true, returnLocation: true },
+      include: {
+        vehicle: { include: { category: true } },
+        pickupLocation: true,
+        returnLocation: true,
+      },
     }),
     getCurrentUser(),
   ]);
   if (!booking || !booking.vehicle) notFound();
 
-  // If the user is signed in, fetch their Customer record for autofill
   let profileDefaults: ProfileDefaults | null = null;
   if (user) {
     const customer = await prisma.customer.findUnique({
@@ -38,7 +41,9 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
       licenceNumber: customer?.licenceNumber ?? "",
       licenceCountry: customer?.licenceCountry ?? "NZ",
       licenceClass: customer?.licenceClass ?? "Full",
-      licenceExpiry: customer?.licenceExpiry ? customer.licenceExpiry.toISOString().slice(0, 10) : "",
+      licenceExpiry: customer?.licenceExpiry
+        ? customer.licenceExpiry.toISOString().slice(0, 10)
+        : "",
       address1: customer?.address1 ?? "",
       address2: customer?.address2 ?? "",
       city: customer?.city ?? "",
@@ -54,45 +59,49 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
   const _pricing = await getBookingPricingForDisplay(id);
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
       <ProgressBar current={2} />
-      <div className="grid gap-8 md:grid-cols-[1fr_360px]">
-        <div>
-          <p className="eyebrow">
-            <Link href={`/booking/${booking.id}`} className="text-stone hover:text-ink">{"<-"} Your rental</Link>
-            <span className="ml-3">STEP 2 OF 3</span>
-          </p>
-          <h1 className="mt-2 text-3xl text-ink">Driver details</h1>
+      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
+            <p className="eyebrow flex items-center gap-3">
+              <Link href={`/booking/${booking.id}`} className="text-stone hover:text-ink">
+                &larr; Your rental
+              </Link>
+              <span>STEP 2 OF 3</span>
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold text-ink">Driver details</h1>
 
-          <div className="mt-8">
-            <DriverForm
-              bookingId={booking.id}
-              smsAvailable={isSmsAvailable()}
-              profileDefaults={profileDefaults}
-              initial={{
-                driver: (booking.driverJson ?? {}) as Record<string, string>,
-                driver2: (booking.driver2Json ?? null) as Record<string, string> | null,
-                smsOptIn: booking.smsOptIn,
-              }}
-            />
+            <div className="mt-6">
+              <DriverForm
+                bookingId={booking.id}
+                smsAvailable={isSmsAvailable()}
+                profileDefaults={profileDefaults}
+                initial={{
+                  driver: (booking.driverJson ?? {}) as Record<string, string>,
+                  driver2: (booking.driver2Json ?? null) as Record<string, string> | null,
+                  smsOptIn: booking.smsOptIn,
+                }}
+              />
+            </div>
           </div>
 
           {!user && (
-            <div className="mt-6 rounded-sm border border-fog bg-bone p-4">
-              <p className="text-sm font-medium text-ink">Have an account?</p>
+            <div className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">
+              <p className="text-sm font-semibold text-ink">Have an account?</p>
               <p className="mt-1 text-xs leading-relaxed text-stone">
-                Sign in to keep all your bookings in one place and updates on future discounts.
+                Sign in to keep all your bookings in one place and receive member perks.
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3.5 flex flex-wrap gap-2">
                 <Link
                   href={`/login?next=/booking/${booking.id}/details`}
-                  className="rounded-sm border border-ink px-4 py-2 text-xs font-medium text-ink hover:bg-ink hover:text-bone"
+                  className="rounded-lg border border-ink px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
                 >
                   Sign in
                 </Link>
                 <Link
                   href={`/signup?next=/booking/${booking.id}/details`}
-                  className="rounded-sm border border-fog px-4 py-2 text-xs font-medium text-stone hover:border-stone hover:text-ink"
+                  className="rounded-lg border border-fog bg-bone px-4 py-2 text-xs font-semibold text-stone transition-colors hover:border-stone hover:text-ink"
                 >
                   Create account
                 </Link>
@@ -101,13 +110,14 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
           )}
 
           {user && profileDefaults && (
-            <div className="mt-6 rounded-sm border border-bush/40 bg-bush/5 p-3">
+            <div className="rounded-2xl border border-bush/40 bg-bush/5 p-4">
               <p className="text-xs text-ink">
-                <strong>Signed in as {user.email}.</strong> We&apos;ve pre-filled what we have from your profile. Review and complete anything missing.
+                <strong>Signed in as {user.email}.</strong> We pre-filled details from your profile. Review and complete any missing fields.
               </p>
             </div>
           )}
         </div>
+
         <SummarySidebar
           booking={booking}
           vehicle={booking.vehicle}

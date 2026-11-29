@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
-// ── time helpers ─────────────────────────────────────────────
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
 function to12h(t: string): { h: number; m: number; ampm: "AM" | "PM" } {
   const [hh, mm] = t.split(":").map(Number);
@@ -33,8 +32,6 @@ function generateSlots(min: string, max: string): string[] {
   return slots;
 }
 
-// ── component ────────────────────────────────────────────────
-
 export function TimePicker({
   value,
   onChange,
@@ -43,6 +40,7 @@ export function TimePicker({
   id,
   ariaLabel,
   placeholder = "Select time",
+  align = "left",
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -51,8 +49,10 @@ export function TimePicker({
   id?: string;
   ariaLabel: string;
   placeholder?: string;
+  align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -80,7 +80,6 @@ export function TimePicker({
     };
   }, [open]);
 
-  // Scroll selected slot into view when opening
   useEffect(() => {
     if (!open) return;
     const el = listRef.current?.querySelector('[data-selected="true"]');
@@ -105,17 +104,21 @@ export function TimePicker({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between rounded-sm border border-fog bg-bone px-3 py-2 text-left text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+        className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm tabular-nums transition-all focus:outline-none focus:ring-2 focus:ring-rust/30 ${
+          open
+            ? "border-rust bg-white shadow-xs"
+            : "border-fog bg-bone hover:border-stone/60"
+        }`}
       >
-        <span className={value ? "text-ink" : "text-stone"}>
+        <span className={value ? "font-medium text-ink" : "text-stone"}>
           {value ? formatDisplay(value) : placeholder}
         </span>
         <svg
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
-          className="h-4 w-4 text-stone"
+          strokeWidth="1.6"
+          className={`h-4 w-4 shrink-0 transition-colors ${value ? "text-rust" : "text-stone"}`}
           aria-hidden="true"
         >
           <path
@@ -126,42 +129,53 @@ export function TimePicker({
         </svg>
       </button>
 
-      {open && (
-        <div
-          ref={popRef}
-          className="absolute left-0 z-50 mt-1 w-full min-w-[140px] rounded-sm border border-fog bg-white shadow-lg"
-        >
-          <ul
-            ref={listRef}
-            role="listbox"
-            aria-label={ariaLabel}
-            className="max-h-64 overflow-y-auto py-1"
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={popRef}
+            initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: 4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
+            className={`absolute top-full z-50 mt-2 w-full min-w-[148px] overflow-hidden rounded-2xl border border-fog bg-white p-1.5 shadow-xl ${
+              align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
+            }`}
           >
-            {slots.length === 0 && (
-              <li className="px-3 py-2 text-xs text-stone">No time slots available.</li>
-            )}
-            {slots.map((t) => {
-              const selected = t === value;
-              return (
-                <li key={t}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    data-selected={selected ? "true" : undefined}
-                    onClick={() => select(t)}
-                    className={`w-full px-3 py-1.5 text-left text-sm ${
-                      selected ? "bg-rust text-white" : "text-ink hover:bg-bone"
-                    }`}
-                  >
-                    {formatDisplay(t)}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+            <ul
+              ref={listRef}
+              role="listbox"
+              aria-label={ariaLabel}
+              className="max-h-60 space-y-0.5 overflow-y-auto tabular-nums"
+            >
+              {slots.length === 0 && (
+                <li className="px-3 py-2 text-xs text-stone">No time slots available.</li>
+              )}
+              {slots.map((t) => {
+                const selected = t === value;
+                return (
+                  <li key={t}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      data-selected={selected ? "true" : undefined}
+                      onClick={() => select(t)}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                        selected
+                          ? "bg-rust font-semibold text-white"
+                          : "text-ink hover:bg-bone"
+                      }`}
+                    >
+                      <span>{formatDisplay(t)}</span>
+                      {selected && <span aria-hidden="true">&#10003;</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

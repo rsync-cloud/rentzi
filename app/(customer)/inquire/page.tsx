@@ -26,10 +26,8 @@ export default async function InquirePage({
   dayAfter.setDate(dayAfter.getDate() + 4);
   const defaultReturn = sp.returnDate ?? dayAfter.toISOString().slice(0, 10);
 
-  // If a specific vehicle is referenced (from search "ask about similar"),
-  // pre-fill the message with context so staff know exactly what to respond to.
   const defaultMessage = sp.vehicle
-    ? `I saw that the ${sp.vehicle} is booked on my dates. Can you suggest an alternative vehicle, or let me know if it becomes available?`
+    ? `I saw ${sp.vehicle} for my dates. Can you share availability or suggest a similar option?`
     : "";
 
   const [business, locations] = await Promise.all([
@@ -42,41 +40,41 @@ export default async function InquirePage({
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
-      <div className="grid gap-10 md:grid-cols-12">
-        <div className="md:col-span-5 md:col-start-2">
-          <p className="eyebrow">INQUIRY</p>
-          <h1 className="mt-3 text-ink">
-            Can&rsquo;t see what you need?
-          </h1>
-          <p className="mt-4 text-lg text-stone">
-            People movers, utes, EVs, long-term - we source on request.
-            Leave your number and we&rsquo;ll call you back within a few hours
-            with options from our fleet or sourcing partners.
+      <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
+        <div className="lg:col-span-6">
+          <p className="eyebrow">BESPOKE INQUIRY</p>
+          <h1 className="mt-3 text-ink">Can&rsquo;t see what you need?</h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-stone sm:text-lg">
+            People movers, utes, EVs, or extended rentals - tell us what you
+            need and our team will follow up promptly with options.
           </p>
 
-          <div className="mt-8 space-y-4 text-sm">
-            {locations.length > 0 && (
-              <div>
-                <p className="eyebrow text-stone">CALL US</p>
-                {locations.map((loc) =>
-                  loc.phone ? (
-                    <p key={loc.id} className="mt-1 text-ink">
-                      {loc.name} -{" "}
-                      <a
-                        href={`tel:${loc.phone.replace(/\s/g, "")}`}
-                        className="text-rust hover:underline"
-                      >
-                        {loc.phone}
-                      </a>
-                    </p>
-                  ) : null,
-                )}
+          <div className="mt-7 grid gap-4 sm:grid-cols-2">
+            {locations.some((l) => l.phone) && (
+              <div className="rounded-2xl border border-fog bg-white p-4 shadow-2xs">
+                <p className="eyebrow text-stone">CALL OUR DESKS</p>
+                <div className="mt-2 space-y-1.5 text-xs">
+                  {locations.map((loc) =>
+                    loc.phone ? (
+                      <p key={loc.id} className="flex items-center justify-between gap-2 text-ink">
+                        <span className="font-medium">{loc.name}</span>
+                        <a
+                          href={`tel:${loc.phone.replace(/\s+/g, "")}`}
+                          className="price-mono font-semibold text-rust hover:underline"
+                        >
+                          {loc.phone}
+                        </a>
+                      </p>
+                    ) : null,
+                  )}
+                </div>
               </div>
             )}
+
             {business.email && (
-              <div>
-                <p className="eyebrow text-stone">EMAIL</p>
-                <p className="mt-1 text-ink">
+              <div className="rounded-2xl border border-fog bg-white p-4 shadow-2xs">
+                <p className="eyebrow text-stone">DIRECT EMAIL</p>
+                <p className="mt-2 text-xs font-semibold text-ink">
                   <a
                     href={`mailto:${business.email}`}
                     className="text-rust hover:underline"
@@ -84,20 +82,28 @@ export default async function InquirePage({
                     {business.email}
                   </a>
                 </p>
+                <p className="mt-1 text-[11px] text-stone">
+                  Auckland &amp; Hamilton dispatch
+                </p>
               </div>
             )}
           </div>
 
-          <p className="mt-8 text-xs text-stone">
-            Prefer a live price for our fixed fleet?{" "}
-            <Link href="/fleet" className="text-rust hover:underline">Browse the fleet</Link>{" "}
+          <p className="mt-7 text-xs text-stone">
+            Ready to book from our active fleet?{" "}
+            <Link href="/fleet" className="font-semibold text-rust hover:underline">
+              Browse the fleet
+            </Link>{" "}
             or{" "}
-            <Link href="/quote" className="text-rust hover:underline">get an instant quote</Link>.
+            <Link href="/quote" className="font-semibold text-rust hover:underline">
+              get an instant quote
+            </Link>
+            .
           </p>
         </div>
 
-        <div className="md:col-span-5">
-          <div className="rounded-sm border border-fog bg-white p-6">
+        <div className="lg:col-span-6">
+          <div className="rounded-2xl border border-fog bg-white p-6 shadow-md sm:p-7">
             <InquiryForm
               defaults={{
                 pickupDate: defaultPickup,

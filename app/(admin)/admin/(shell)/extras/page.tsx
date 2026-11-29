@@ -7,7 +7,7 @@ import { ExtrasTable } from "@/components/admin/extras-table";
 export const metadata = { title: "Extras" };
 
 // Reserved names that the pricing engine special-cases. These must never be
-// renamed or deleted — the engine looks them up by name.
+// renamed or deleted - the engine looks them up by name.
 const RESERVED_EXTRA_NAMES = ["Additional driver", "After-hours pickup"];
 
 export default async function ExtrasPage() {

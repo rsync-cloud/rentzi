@@ -8,15 +8,19 @@ export const metadata = { title: "Sign in" };
 export default function LoginPage() {
   return (
     <AuthShell
-      eyebrow="ACCOUNT"
+      eyebrow="MEMBER ACCOUNT"
       title="Sign in"
-      subtitle="Access your bookings and documents."
+      subtitle="Manage your bookings, driver details, and receipts in one place."
       footer={
         <>
           No account yet?{" "}
-          <Link href="/signup" className="text-rust hover:underline">Create one</Link>
+          <Link href="/signup" className="font-semibold text-rust hover:underline">
+            Create one
+          </Link>
           {" · "}
-          <Link href="/" className="text-rust hover:underline">Book as guest</Link>
+          <Link href="/" className="font-semibold text-rust hover:underline">
+            Book as guest
+          </Link>
         </>
       }
     >

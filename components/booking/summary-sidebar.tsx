@@ -13,17 +13,16 @@ type Props = {
 };
 
 export function SummarySidebar({
-  booking, vehicle, pickupLocation, returnLocation, insuranceTier, breakdown,
+  booking,
+  vehicle,
+  pickupLocation,
+  returnLocation,
+  insuranceTier,
+  breakdown,
 }: Props) {
   const days = computeDays(booking.pickupDate, booking.returnDate);
   const hasItemBreakdown = !!breakdown && breakdown.length > 0;
 
-  // Reconcile the recomputed item breakdown against the saved booking total.
-  // Normally these match (booking was priced with the same rules), but they
-  // can diverge if a rate, discount, or promo changed after the booking was
-  // created. The saved total is the source of truth - so if there's a gap,
-  // we surface it as an explicit adjustment line rather than showing a
-  // breakdown that doesn't add up.
   const breakdownSum = hasItemBreakdown
     ? breakdown!.reduce((sum, row) => sum + row.amount, 0)
     : 0;
@@ -31,57 +30,86 @@ export function SummarySidebar({
   const showReconcile = hasItemBreakdown && reconcileGap !== 0;
 
   return (
-    <aside className="sticky top-24 space-y-3 rounded-sm border border-fog bg-white p-5">
-      <div>
-        <p className="eyebrow">YOUR BOOKING</p>
-        <p className="mt-1 font-display text-lg text-ink">
-          {vehicle.make} {vehicle.model}
+    <aside className="h-fit space-y-4 rounded-2xl border border-fog bg-white p-6 shadow-md lg:sticky lg:top-24">
+      <div className="border-b border-fog pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="eyebrow">BOOKING SUMMARY</p>
+          <span className="price-mono rounded-full bg-bone px-2.5 py-0.5 text-[11px] font-medium text-stone">
+            {booking.reference}
+          </span>
+        </div>
+        <p className="mt-2 font-display text-xl font-semibold text-ink">
+          {vehicle.make} {vehicle.model}{" "}
+          <span className="text-base font-normal text-stone">{vehicle.year}</span>
         </p>
-        <p className="text-xs text-stone">{vehicle.category.name} - {vehicle.rego}</p>
-      </div>
-
-      <div className="border-t border-fog pt-3 text-sm">
-        <p className="text-stone">Pickup</p>
-        <p className="text-ink">{fmtNZ(booking.pickupDate)} at {fmtNZTime(booking.pickupDate)}</p>
-        <p className="text-xs text-stone">{pickupLocation.name}</p>
-      </div>
-
-      <div className="border-t border-fog pt-3 text-sm">
-        <p className="text-stone">Return</p>
-        <p className="text-ink">{fmtNZ(booking.returnDate)} at {fmtNZTime(booking.returnDate)}</p>
-        <p className="text-xs text-stone">{returnLocation.name}</p>
-      </div>
-
-      <div className="border-t border-fog pt-3 text-sm">
-        <p className="text-stone">Duration</p>
-        <p className="text-ink">
-          <span className="price-mono">{days}</span> day{days === 1 ? "" : "s"}
+        <p className="mt-0.5 text-xs text-stone">
+          {vehicle.category.name} - {vehicle.rego}
         </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 rounded-xl border border-fog/80 bg-bone/60 p-3.5 text-xs">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+            Pickup
+          </p>
+          <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.pickupDate)}</p>
+          <p className="price-mono text-stone">{fmtNZTime(booking.pickupDate)}</p>
+          <p className="mt-0.5 font-medium text-bush">📍 {pickupLocation.name}</p>
+        </div>
+        <div className="border-l border-fog pl-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+            Return
+          </p>
+          <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.returnDate)}</p>
+          <p className="price-mono text-stone">{fmtNZTime(booking.returnDate)}</p>
+          <p className="mt-0.5 font-medium text-bush">📍 {returnLocation.name}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-stone">Rental duration</span>
+        <span className="price-mono rounded-full bg-bone px-2.5 py-0.5 font-semibold text-ink">
+          {days} {days === 1 ? "day" : "days"}
+        </span>
       </div>
 
       {insuranceTier && (
-        <div className="border-t border-fog pt-3 text-sm">
-          <p className="text-stone">Cover</p>
-          <p className="text-ink">{insuranceTier.name}</p>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-stone">Insurance cover</span>
+          <span className="font-semibold text-ink">{insuranceTier.name}</span>
         </div>
       )}
 
-      <div className="border-t border-fog pt-3 text-xs">
+      <div className="space-y-1.5 border-t border-fog pt-4 text-xs">
         {hasItemBreakdown ? (
           <>
-            {breakdown!.map((row, idx) => (
-              <div key={`${row.label}-${idx}`} className="flex justify-between py-0.5">
-                <span className="text-stone">{row.label}</span>
-                <span className={`price-mono ${row.amount < 0 ? "text-success" : "text-ink"}`}>
-                  {row.amount < 0 ? "-" : ""}{formatNZD(Math.abs(row.amount))}
-                </span>
-              </div>
-            ))}
+            {breakdown!.map((row, idx) => {
+              const displayLabel =
+                row.label === "One-way fee" ? "Different Return Location fee" : row.label;
+              return (
+                <div key={`${row.label}-${idx}`} className="flex justify-between py-0.5">
+                  <span className="text-stone">{displayLabel}</span>
+                  <span
+                    className={`price-mono font-medium ${
+                      row.amount < 0 ? "text-success" : "text-ink"
+                    }`}
+                  >
+                    {row.amount < 0 ? "-" : ""}
+                    {formatNZD(Math.abs(row.amount))}
+                  </span>
+                </div>
+              );
+            })}
             {showReconcile && (
               <div className="flex justify-between py-0.5">
-                <span className="text-stone italic">Price adjustment</span>
-                <span className={`price-mono ${reconcileGap < 0 ? "text-success" : "text-ink"}`}>
-                  {reconcileGap < 0 ? "-" : ""}{formatNZD(Math.abs(reconcileGap))}
+                <span className="italic text-stone">Price adjustment</span>
+                <span
+                  className={`price-mono font-medium ${
+                    reconcileGap < 0 ? "text-success" : "text-ink"
+                  }`}
+                >
+                  {reconcileGap < 0 ? "-" : ""}
+                  {formatNZD(Math.abs(reconcileGap))}
                 </span>
               </div>
             )}
@@ -89,15 +117,19 @@ export function SummarySidebar({
         ) : (
           <>
             <div className="flex justify-between py-0.5">
-              <span className="text-stone">Base rate x {days} day{days === 1 ? "" : "s"}</span>
-              <span className="price-mono text-ink">{formatNZD(booking.baseAmount)}</span>
+              <span className="text-stone">
+                Base rate x {days} {days === 1 ? "day" : "days"}
+              </span>
+              <span className="price-mono font-medium text-ink">
+                {formatNZD(booking.baseAmount)}
+              </span>
             </div>
             {booking.appliedDiscountAmount > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">
                   {booking.appliedDiscountLabel ?? "Discount"}
                 </span>
-                <span className="price-mono text-success">
+                <span className="price-mono font-medium text-success">
                   -{formatNZD(booking.appliedDiscountAmount)}
                 </span>
               </div>
@@ -105,38 +137,48 @@ export function SummarySidebar({
             {booking.extrasAmount > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">Extras</span>
-                <span className="price-mono text-ink">{formatNZD(booking.extrasAmount)}</span>
+                <span className="price-mono font-medium text-ink">
+                  {formatNZD(booking.extrasAmount)}
+                </span>
               </div>
             )}
             {booking.insuranceAmount > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">Cover</span>
-                <span className="price-mono text-ink">{formatNZD(booking.insuranceAmount)}</span>
+                <span className="price-mono font-medium text-ink">
+                  {formatNZD(booking.insuranceAmount)}
+                </span>
               </div>
             )}
             {booking.oneWayFee > 0 && (
               <div className="flex justify-between py-0.5">
-                <span className="text-stone">One-way fee</span>
-                <span className="price-mono text-ink">{formatNZD(booking.oneWayFee)}</span>
+                <span className="text-stone">Different Return Location fee</span>
+                <span className="price-mono font-medium text-ink">
+                  {formatNZD(booking.oneWayFee)}
+                </span>
               </div>
             )}
             {booking.outOfHoursFee > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">Out-of-hours fee</span>
-                <span className="price-mono text-ink">{formatNZD(booking.outOfHoursFee)}</span>
+                <span className="price-mono font-medium text-ink">
+                  {formatNZD(booking.outOfHoursFee)}
+                </span>
               </div>
             )}
           </>
         )}
       </div>
 
-      <div className="border-t border-fog pt-3">
+      <div className="border-t border-fog pt-4">
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-stone">Total</span>
-          <span className="price-mono text-xl text-ink">{formatNZD(booking.totalAmount)}</span>
+          <span className="text-sm font-semibold text-ink">Total (NZD)</span>
+          <span className="price-mono text-2xl font-semibold text-rust">
+            {formatNZD(booking.totalAmount)}
+          </span>
         </div>
-        <p className="mt-1 text-[10px] text-stone">
-          GST included - {formatNZD(booking.gstAmount)}
+        <p className="price-mono mt-1 text-[11px] text-stone">
+          Includes 15% GST ({formatNZD(booking.gstAmount)})
         </p>
       </div>
     </aside>

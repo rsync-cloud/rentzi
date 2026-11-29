@@ -75,3 +75,71 @@ export async function getVehicleApprovedReviews(vehicleId: string, take = 10) {
     take,
   });
 }
+
+export type HeroSpotlightItem = {
+  badge: "Latest arrival" | "Highest rated";
+  vehicle: Awaited<ReturnType<typeof getFeaturedVehicles>>[number];
+  avgRating?: number;
+  reviewCount?: number;
+};
+
+export async function getHeroSpotlightVehicles(): Promise<HeroSpotlightItem[]> {
+  const available = await prisma.vehicle.findMany({
+    where: { archived: false, status: "Available" },
+    include: {
+      category: true,
+      location: true,
+      reviews: {
+        where: { status: "Approved" },
+        select: { rating: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (available.length === 0) return [];
+
+  const latest = available[0];
+  const items: HeroSpotlightItem[] = [
+    {
+      badge: "Latest arrival",
+      vehicle: latest,
+      avgRating:
+        latest.reviews.length > 0
+          ? latest.reviews.reduce((s, r) => s + r.rating, 0) / latest.reviews.length
+          : undefined,
+      reviewCount: latest.reviews.length,
+    },
+  ];
+
+  const pool = available.length > 1 ? available.filter((v) => v.id !== latest.id) : available;
+  const ratedPool = pool
+    .filter((v) => v.reviews.length > 0)
+    .map((v) => ({
+      vehicle: v,
+      avg: v.reviews.reduce((s, r) => s + r.rating, 0) / v.reviews.length,
+      count: v.reviews.length,
+    }));
+
+  if (ratedPool.length > 0) {
+    const maxAvg = Math.max(...ratedPool.map((r) => r.avg));
+    const tied = ratedPool.filter((r) => Math.abs(r.avg - maxAvg) < 0.001);
+    const chosen = tied[Math.floor(Math.random() * tied.length)];
+    if (chosen && chosen.vehicle.id !== latest.id) {
+      items.push({
+        badge: "Highest rated",
+        vehicle: chosen.vehicle,
+        avgRating: chosen.avg,
+        reviewCount: chosen.count,
+      });
+    }
+  } else if (pool.length > 0 && pool[0].id !== latest.id) {
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    items.push({
+      badge: "Highest rated",
+      vehicle: chosen,
+    });
+  }
+
+  return items;
+}

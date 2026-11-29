@@ -30,7 +30,7 @@ export default async function VehicleMaintenanceDetail({
       <header>
         <p className="eyebrow">MAINTENANCE</p>
         <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">
-          <span className="price-mono">{vehicle.rego}</span> — {vehicle.make} {vehicle.model} <span className="text-stone">{vehicle.year}</span>
+          <span className="price-mono">{vehicle.rego}</span> - {vehicle.make} {vehicle.model} <span className="text-stone">{vehicle.year}</span>
         </h1>
         <p className="mt-1 text-sm text-stone">{vehicle.category.name} - {vehicle.location.name} - Status {vehicle.status}</p>
       </header>

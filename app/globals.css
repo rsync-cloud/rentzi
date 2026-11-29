@@ -321,3 +321,32 @@ button:disabled,
 .fun-mode-car-cursor textarea {
   cursor: text;
 }
+
+/* === Modern Home & Surface Utilities === */
+.hero-mesh {
+  background-image:
+    radial-gradient(ellipse 75% 60% at 85% 15%, color-mix(in srgb, var(--bush) 11%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 12% 85%, color-mix(in srgb, var(--rust) 9%, transparent), transparent 60%);
+}
+
+.dark .hero-mesh {
+  background-image:
+    radial-gradient(ellipse 75% 60% at 85% 15%, color-mix(in srgb, var(--bush) 22%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 12% 85%, color-mix(in srgb, var(--rust) 16%, transparent), transparent 60%);
+}
+
+.glass-dock {
+  background: color-mix(in srgb, var(--white) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 20px 45px -18px rgba(28, 27, 24, 0.14),
+    0 4px 14px -4px rgba(28, 27, 24, 0.06);
+}
+
+.dark .glass-dock {
+  background: color-mix(in srgb, var(--white) 94%, transparent);
+  box-shadow:
+    0 24px 50px -16px rgba(0, 0, 0, 0.55),
+    0 4px 16px -4px rgba(0, 0, 0, 0.35);
+}

@@ -16,64 +16,80 @@ export default async function ContactPage() {
 
   return (
     <article className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
-      <p className="eyebrow">CONTACT</p>
-      <h1 className="mt-3 text-ink">Get in touch.</h1>
-      <p className="mt-3 max-w-xl text-stone">
-        For the fastest reply, call us. For non-urgent questions, email or use the
-        form below.
-      </p>
+      <header className="mb-10">
+        <p className="eyebrow">CONTACT</p>
+        <h1 className="mt-2 text-ink">Get in touch.</h1>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-stone md:text-base">
+          For the fastest reply, call us. For non-urgent questions, email or send
+          a message using the form.
+        </p>
+      </header>
 
-      <div className="mt-10 grid gap-10 md:grid-cols-2">
-        <div className="space-y-6">
+      <div className="grid gap-8 md:grid-cols-[1fr_1.15fr] md:items-start">
+        <div className="space-y-4">
           {locations.map((loc) => (
-            <div key={loc.id}>
-              <p className="eyebrow">{loc.name.toUpperCase()}</p>
+            <div
+              key={loc.id}
+              className="rounded-2xl border border-fog bg-white p-5 shadow-2xs"
+            >
+              <p className="eyebrow text-bush">{loc.name.toUpperCase()} BRANCH</p>
               {loc.address && (
-                <p className="mt-2 text-sm text-stone">{loc.address}</p>
+                <p className="mt-2 text-sm font-medium text-ink">{loc.address}</p>
               )}
-              {loc.phone && (
-                <a
-                  href={`tel:${loc.phone.replace(/\s/g, "")}`}
-                  className="mt-1 inline-block text-sm text-stone hover:text-rust"
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
+                {loc.phone && (
+                  <a
+                    href={`tel:${loc.phone.replace(/\s/g, "")}`}
+                    className="font-semibold text-stone transition-colors hover:text-rust"
+                  >
+                    {loc.phone}
+                  </a>
+                )}
+                <Link
+                  href={`/locations/${loc.name.toLowerCase()}`}
+                  className="font-semibold text-rust hover:underline"
                 >
-                  {loc.phone}
-                </a>
-              )}
-              <Link
-                href={`/locations/${loc.name.toLowerCase()}`}
-                className="mt-1 block text-xs text-rust hover:underline"
-              >
-                View on map &rarr;
-              </Link>
+                  Branch details &amp; map &rarr;
+                </Link>
+              </div>
             </div>
           ))}
 
-          {business.email && (
-            <div>
-              <p className="eyebrow">EMAIL</p>
-              <a
-                href={`mailto:${business.email}`}
-                className="mt-2 inline-block text-sm text-stone hover:text-rust"
-              >
-                {business.email}
-              </a>
-            </div>
-          )}
-
-          {business.phone && (
-            <div>
-              <p className="eyebrow">GENERAL</p>
-              <a
-                href={`tel:${business.phone.replace(/\s/g, "")}`}
-                className="mt-2 inline-block text-sm text-stone hover:text-rust"
-              >
-                {business.phone}
-              </a>
+          {(business.email || business.phone) && (
+            <div className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">
+              <p className="eyebrow text-stone">DIRECT DESK</p>
+              <div className="mt-3 space-y-2 text-sm">
+                {business.email && (
+                  <div>
+                    <span className="text-xs text-stone">Email: </span>
+                    <a
+                      href={`mailto:${business.email}`}
+                      className="font-semibold text-ink transition-colors hover:text-rust"
+                    >
+                      {business.email}
+                    </a>
+                  </div>
+                )}
+                {business.phone && (
+                  <div>
+                    <span className="text-xs text-stone">Phone: </span>
+                    <a
+                      href={`tel:${business.phone.replace(/\s/g, "")}`}
+                      className="font-semibold text-ink transition-colors hover:text-rust"
+                    >
+                      {business.phone}
+                    </a>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
 
-        <ContactForm />
+        <div className="rounded-2xl border border-fog bg-white p-6 shadow-2xs sm:p-7">
+          <p className="eyebrow mb-4 text-bush">SEND A MESSAGE</p>
+          <ContactForm />
+        </div>
       </div>
     </article>
   );

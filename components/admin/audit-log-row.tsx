@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 // Only entity types where the ID matches the detail page's identifier.
-// Conservative list — anything else shows as plain text (safer than 404s).
+// Conservative list - anything else shows as plain text (safer than 404s).
 const ENTITY_URL_MAP: Record<string, (id: string) => string> = {
   Booking: (id) => `/admin/bookings/${id}`,
   Vehicle: (id) => `/admin/vehicles/${id}`,

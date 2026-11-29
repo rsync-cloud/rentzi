@@ -5,62 +5,89 @@ import { useState } from "react";
 import { Lightbox } from "./lightbox";
 
 export function VehicleGallery({ photos, alt }: { photos: string[]; alt: string }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   if (photos.length === 0) {
-    return <div className="aspect-[16/10] w-full rounded-sm border border-fog bg-fog/40" />;
+    return (
+      <div className="flex aspect-[16/10] w-full items-center justify-center rounded-2xl border border-fog bg-fog/30 text-sm text-stone">
+        No photos available
+      </div>
+    );
   }
 
-  const [hero, ...rest] = photos;
+  const currentPhoto = photos[activeIndex] ?? photos[0];
 
   return (
     <>
-      <div className="grid gap-2">
+      <div className="space-y-3">
         <button
           type="button"
-          onClick={() => setOpenIndex(0)}
-          aria-label="Enlarge main photo"
-          className="group relative aspect-[16/10] cursor-zoom-in overflow-hidden rounded-sm border border-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rust/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bone"
+          onClick={() => setLightboxIndex(activeIndex)}
+          aria-label="Enlarge vehicle photo"
+          className="group relative block aspect-[16/10] w-full cursor-zoom-in overflow-hidden rounded-2xl border border-fog bg-white shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rust/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bone"
         >
           <Image
-            src={hero}
+            src={currentPhoto}
             alt={alt}
             fill
             priority
-            sizes="(min-width: 1024px) 60vw, 100vw"
-            className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.02]"
+            sizes="(min-width: 1024px) 62vw, 100vw"
+            className="object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.025]"
           />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/55 via-black/15 to-transparent px-4 py-3 text-xs text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-medium backdrop-blur-xs">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-3.5 w-3.5" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 13.5L17 17m-2.5-8a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z" />
+              </svg>
+              <span>Click to expand</span>
+            </span>
+            {photos.length > 1 && (
+              <span className="price-mono rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs">
+                {activeIndex + 1} / {photos.length}
+              </span>
+            )}
+          </div>
         </button>
-        {rest.length > 0 && (
-          <div className="grid grid-cols-3 gap-2">
-            {rest.slice(0, 3).map((src, i) => (
-              <button
-                key={src}
-                type="button"
-                onClick={() => setOpenIndex(i + 1)}
-                aria-label={`Enlarge photo ${i + 2}`}
-                className="group relative aspect-[4/3] cursor-zoom-in overflow-hidden rounded-sm border border-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rust/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bone"
-              >
-                <Image
-                  src={src}
-                  alt={`${alt} ${i + 2}`}
-                  fill
-                  sizes="(min-width: 1024px) 20vw, 33vw"
-                  className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.02]"
-                />
-              </button>
-            ))}
+
+        {photos.length > 1 && (
+          <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
+            {photos.map((src, i) => {
+              const selected = i === activeIndex;
+              return (
+                <button
+                  key={`${src}-${i}`}
+                  type="button"
+                  onClick={() => setActiveIndex(i)}
+                  onDoubleClick={() => setLightboxIndex(i)}
+                  aria-label={`Show photo ${i + 1}`}
+                  aria-pressed={selected}
+                  className={`group relative aspect-[4/3] overflow-hidden rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rust/40 ${
+                    selected
+                      ? "border-rust ring-2 ring-rust/30"
+                      : "border-fog opacity-75 hover:border-stone hover:opacity-100"
+                  }`}
+                >
+                  <Image
+                    src={src}
+                    alt={`${alt} thumbnail ${i + 1}`}
+                    fill
+                    sizes="(min-width: 1024px) 14vw, 25vw"
+                    className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-105"
+                  />
+                </button>
+              );
+            })}
           </div>
         )}
-        <p className="mt-1 text-[11px] text-stone">Click any photo to enlarge</p>
       </div>
 
-      {openIndex !== null && (
+      {lightboxIndex !== null && (
         <Lightbox
           photos={photos}
           alt={alt}
-          initialIndex={openIndex}
-          onClose={() => setOpenIndex(null)}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
         />
       )}
     </>

@@ -965,7 +965,7 @@ export async function updateReturnLocation(
     newReturnLocationId = otherLocation.id;
   }
 
-  // Persist the location change first — reloadWithPricing reads
+  // Persist the location change first - reloadWithPricing reads
   // booking.returnLocationId to decide whether to apply the one-way fee.
   await prisma.booking.update({
     where: { id: bookingId },

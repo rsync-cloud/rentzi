@@ -1,6 +1,5 @@
 import { getBusinessInfo } from "@/lib/settings";
-
-// -- Helpers --
+import { getBranchMeta, DEFAULT_PHONE } from "@/lib/location-links";
 
 function getBaseUrl(): string {
   return process.env.NEXT_PUBLIC_APP_URL ?? "https://ferndrive.co.nz";
@@ -15,14 +14,12 @@ async function getOrgInfo() {
     name: b.name || "FernDrive",
     url: baseUrl,
     email: b.email || undefined,
-    telephone: b.phone || undefined,
+    telephone: b.phone || DEFAULT_PHONE,
     areaServed: { "@type": "Country", name: "New Zealand" },
     knowsLanguage: ["en-NZ"],
     sameAs: [],
   };
 }
-
-// -- Organization + WebSite (homepage) --
 
 export async function buildHomeJsonLd(): Promise<Record<string, unknown>> {
   const baseUrl = getBaseUrl();
@@ -44,8 +41,6 @@ export async function buildHomeJsonLd(): Promise<Record<string, unknown>> {
   };
 }
 
-// -- FAQPage (homepage) - the AEO/GEO win --
-
 export function buildFaqJsonLd(
   faqs: { q: string; a: string }[],
 ): Record<string, unknown> {
@@ -59,8 +54,6 @@ export function buildFaqJsonLd(
     })),
   };
 }
-
-// -- Product + BreadcrumbList (vehicle detail) --
 
 type VehicleForJsonLd = {
   make: string;
@@ -168,8 +161,6 @@ export function buildVehicleJsonLd(
   return [product, breadcrumbs];
 }
 
-// -- AutoRental (each location) - local SEO + GEO --
-
 type LocationForJsonLd = {
   name: string;
   address: string | null;
@@ -187,25 +178,29 @@ export async function buildLocationsJsonLd(
     "@context": "https://schema.org",
     "@graph": [
       org,
-      ...locations.map((l) => ({
-        "@type": "AutoRental",
-        "@id": `${baseUrl}/locations/${l.name.toLowerCase()}#autorental`,
-        name: `FernDrive ${l.name}`,
-        url: `${baseUrl}/locations/${l.name.toLowerCase()}`,
-        image: `${baseUrl}/opengraph-image`,
-        telephone: l.phone || undefined,
-        address: l.address
-          ? {
-              "@type": "PostalAddress",
-              streetAddress: l.address,
-              addressLocality: l.name,
-              addressCountry: "NZ",
-            }
-          : undefined,
-        areaServed: { "@type": "City", name: l.name },
-        priceRange: "$$",
-        parentOrganization: { "@id": `${baseUrl}/#organization` },
-      })),
+      ...locations.map((l) => {
+        const meta = getBranchMeta(l.name, l.address, l.phone);
+        return {
+          "@type": "AutoRental",
+          "@id": `${baseUrl}/locations/${l.name.toLowerCase()}#autorental`,
+          name: `FernDrive ${l.name}`,
+          url: `${baseUrl}/locations/${l.name.toLowerCase()}`,
+          hasMap: meta.mapUrl || undefined,
+          image: `${baseUrl}/opengraph-image`,
+          telephone: meta.phone,
+          address: meta.address
+            ? {
+                "@type": "PostalAddress",
+                streetAddress: meta.address,
+                addressLocality: l.name,
+                addressCountry: "NZ",
+              }
+            : undefined,
+          areaServed: { "@type": "City", name: l.name },
+          priceRange: "$$",
+          parentOrganization: { "@id": `${baseUrl}/#organization` },
+        };
+      }),
     ],
   };
 }

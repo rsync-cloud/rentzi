@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireBookingAccess } from "@/lib/booking-access";
@@ -5,6 +6,7 @@ import { formatNZD, formatGstRate } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { ReceiptPrintButton } from "@/components/booking/receipt-print-button";
 import { getBusinessInfoCached } from "@/lib/settings";
+import { FernMark } from "@/components/brand/fern-mark";
 
 export const metadata = { title: "Receipt" };
 
@@ -58,16 +60,16 @@ export default async function ReceiptPage({
     ),
   );
 
-  // Derive the effective GST rate used when this booking was created.
-  // gst = total * r / (1 + r) => r = gst / (total - gst).
-  // This stays accurate even if the admin changes the rate later.
   const effectiveGstRate =
     booking.gstAmount > 0 && booking.totalAmount > booking.gstAmount
       ? booking.gstAmount / (booking.totalAmount - booking.gstAmount)
       : null;
 
   const lines: { label: string; amount: number; isDiscount?: boolean }[] = [
-    { label: `Base rate x ${days} day${days === 1 ? "" : "s"}`, amount: booking.baseAmount },
+    {
+      label: `Base rate x ${days} ${days === 1 ? "day" : "days"}`,
+      amount: booking.baseAmount,
+    },
   ];
   if (booking.appliedDiscountAmount > 0 && booking.appliedDiscountLabel) {
     lines.push({
@@ -77,159 +79,233 @@ export default async function ReceiptPage({
     });
   }
   if (booking.extrasAmount > 0) {
-    lines.push({ label: "Extras (incl. additional driver if selected)", amount: booking.extrasAmount });
+    lines.push({
+      label: "Optional extras (incl. additional driver if selected)",
+      amount: booking.extrasAmount,
+    });
   }
   if (booking.insuranceAmount > 0) {
     lines.push({ label: "Insurance cover", amount: booking.insuranceAmount });
   }
   if (booking.oneWayFee > 0) {
-    lines.push({ label: "One-way fee", amount: booking.oneWayFee });
+    lines.push({
+      label: "Different Return Location fee",
+      amount: booking.oneWayFee,
+    });
   }
   if (booking.outOfHoursFee > 0) {
     lines.push({ label: "Out-of-hours fee", amount: booking.outOfHoursFee });
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10 print:max-w-none print:px-0 print:py-0">
-      <div className="mb-6 print:hidden">
-        <ReceiptPrintButton />
-        <p className="mt-2 text-xs text-stone">
-          Tip: choose "Save as PDF" from the print dialog to download.
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 print:max-w-none print:px-0 print:py-0">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <div className="flex flex-wrap items-center gap-3">
+          <ReceiptPrintButton />
+          <Link
+            href={`/booking/${booking.id}/confirmation`}
+            className="rounded-xl border border-fog bg-white px-4 py-2 text-xs font-semibold text-ink hover:border-stone"
+          >
+            &larr; Back to confirmation
+          </Link>
+        </div>
+        <p className="text-xs text-stone">
+          Choose &ldquo;Save as PDF&rdquo; in the print dialog to download.
         </p>
       </div>
 
-      <article className="rounded-sm border border-fog bg-white p-8 print:rounded-none print:border-0 print:p-0">
-        <header className="flex items-start justify-between border-b border-fog pb-6">
-          <div>
-            <h1 className="font-display text-2xl text-ink">
-              {business.name || "FernDrive"}
-            </h1>
-            <p className="mt-1 text-xs text-stone">New Zealand car rental</p>
-            {business.gstNumber && (
-              <p className="mt-1 text-xs text-stone">GST No. {business.gstNumber}</p>
-            )}
+      <article className="overflow-hidden rounded-2xl border border-fog bg-white shadow-md print:rounded-none print:border-0 print:shadow-none">
+        {/* Top Brand & Receipt Header */}
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-fog bg-bone/50 px-6 py-6 sm:px-8 print:bg-white">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-bush text-bone print:border print:border-fog">
+              <FernMark className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="font-display text-2xl font-semibold text-ink">
+                {business.name || "FernDrive Limited NZ"}
+              </h1>
+              <p className="mt-0.5 text-xs text-stone">New Zealand vehicle rental</p>
+              {business.gstNumber && (
+                <p className="price-mono mt-1 text-[11px] font-medium text-stone">
+                  GST No. {business.gstNumber}
+                </p>
+              )}
+            </div>
           </div>
-          <div className="text-right">
-            <p className="eyebrow text-rust">RECEIPT</p>
-            <p className="mt-1 price-mono text-sm text-ink">{booking.reference}</p>
-            <p className="mt-1 text-xs text-stone">Issued {fmtNZ(new Date())}</p>
+
+          <div className="text-left sm:text-right">
+            <span className="inline-block rounded-full bg-rust/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-rust">
+              Payment Receipt
+            </span>
+            <p className="price-mono mt-2 text-sm font-semibold text-ink">
+              {booking.reference}
+            </p>
+            <p className="mt-0.5 text-xs text-stone">Issued {fmtNZ(new Date())}</p>
           </div>
         </header>
 
-        <section className="mt-6 grid gap-6 sm:grid-cols-2">
-          <div>
-            <p className="eyebrow">CUSTOMER</p>
-            <p className="mt-1 text-sm font-medium text-ink">{booking.guestName ?? "-"}</p>
-            {driver.email && <p className="text-xs text-stone">{driver.email}</p>}
-            {booking.guestPhone && <p className="text-xs text-stone">{booking.guestPhone}</p>}
-            {driver.licenceNumber && (
-              <p className="mt-1 text-xs text-stone">Licence: {driver.licenceNumber}</p>
-            )}
-          </div>
-          <div>
-            <p className="eyebrow">VEHICLE</p>
-            <p className="mt-1 text-sm font-medium text-ink">
-              {booking.vehicle.make} {booking.vehicle.model}
-            </p>
-            <p className="text-xs text-stone">
-              {booking.vehicle.rego} - {booking.vehicle.category.name}
-            </p>
-          </div>
-        </section>
-
-        <section className="mt-6 grid gap-6 border-t border-fog pt-6 sm:grid-cols-2">
-          <div>
-            <p className="eyebrow">PICKUP</p>
-            <p className="mt-1 text-sm text-ink">
-              {fmtNZ(booking.pickupDate)} at {fmtNZTime(booking.pickupDate)}
-            </p>
-            <p className="text-xs text-stone">
-              {booking.pickupLocation.name} - {booking.pickupLocation.address ?? ""}
-            </p>
-          </div>
-          <div>
-            <p className="eyebrow">RETURN</p>
-            <p className="mt-1 text-sm text-ink">
-              {fmtNZ(booking.returnDate)} at {fmtNZTime(booking.returnDate)}
-            </p>
-            <p className="text-xs text-stone">
-              {booking.returnLocation.name} - {booking.returnLocation.address ?? ""}
-            </p>
-          </div>
-        </section>
-
-        <section className="mt-6 border-t border-fog pt-6">
-          <p className="eyebrow mb-3">CHARGES</p>
-          <table className="w-full text-sm">
-            <tbody>
-              {lines.map((l, i) => (
-                <tr key={i}>
-                  <td className="py-1 text-stone">{l.label}</td>
-                  <td className={`py-1 text-right price-mono ${l.isDiscount ? "text-success" : "text-ink"}`}>
-                    {l.amount < 0 ? "-" : ""}
-                    {formatNZD(Math.abs(l.amount))}
-                  </td>
-                </tr>
-              ))}
-              <tr className="border-t border-fog">
-                <td className="pt-3 text-ink font-medium">Total</td>
-                <td className="pt-3 text-right price-mono text-ink font-medium">
-                  {formatNZD(booking.totalAmount)}
-                </td>
-              </tr>
-              <tr>
-                <td className="text-xs text-stone">
-                  GST included
-                  {effectiveGstRate !== null ? ` (${formatGstRate(effectiveGstRate)})` : ""}
-                </td>
-                <td className="text-right price-mono text-xs text-stone">
-                  {formatNZD(booking.gstAmount)}
-                </td>
-              </tr>
-              {booking.paymentStatus === "deposit_paid" ? (
-                <>
-                  <tr>
-                    <td className="text-xs text-stone">Deposit paid</td>
-                    <td className="text-right price-mono text-xs text-stone">
-                      {formatNZD(booking.paidAmount)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="text-xs font-medium text-warning">Balance due at pickup</td>
-                    <td className="text-right price-mono text-xs font-medium text-warning">
-                      {formatNZD(booking.totalAmount - booking.paidAmount)}
-                    </td>
-                  </tr>
-                </>
-              ) : (
-                <tr>
-                  <td className="text-xs text-stone">Paid</td>
-                  <td className="text-right price-mono text-xs text-stone">
-                    {formatNZD(booking.paidAmount)}
-                  </td>
-                </tr>
+        <div className="space-y-6 px-6 py-6 sm:px-8">
+          {/* Driver & Vehicle */}
+          <section className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-fog/80 bg-bone/35 p-4">
+              <p className="eyebrow">PRIMARY DRIVER</p>
+              <p className="mt-1.5 text-sm font-semibold text-ink">
+                {booking.guestName ?? "-"}
+              </p>
+              {driver.email && (
+                <p className="mt-0.5 text-xs text-stone">{driver.email}</p>
               )}
-            </tbody>
-          </table>
-        </section>
+              {booking.guestPhone && (
+                <p className="price-mono mt-0.5 text-xs text-stone">
+                  {booking.guestPhone}
+                </p>
+              )}
+              {driver.licenceNumber && (
+                <p className="price-mono mt-1.5 text-xs font-medium text-ink">
+                  Licence: {driver.licenceNumber}
+                </p>
+              )}
+            </div>
 
-        <footer className="mt-8 border-t border-fog pt-6 text-[11px] leading-relaxed text-stone">
-          <p>
-            All prices in NZD, GST inclusive. This receipt confirms payment received;
-            it is not a tax invoice for GST-claim purposes unless accompanied by a
-            valid tax invoice issued separately.
-          </p>
-          <p className="mt-2">
-            Rental terms and cancellation policy apply. Full terms at{" "}
-            {process.env.NEXT_PUBLIC_APP_URL ?? "ferndrive.co.nz"}/terms.
-          </p>
-          {business.email && (
-            <p className="mt-2">
-              {business.name || "FernDrive"} - {business.email}
-              {business.phone ? ` - ${business.phone}` : ""}
+            <div className="rounded-xl border border-fog/80 bg-bone/35 p-4">
+              <p className="eyebrow">VEHICLE</p>
+              <p className="mt-1.5 text-sm font-semibold text-ink">
+                {booking.vehicle.make} {booking.vehicle.model}{" "}
+                <span className="font-normal text-stone">{booking.vehicle.year}</span>
+              </p>
+              <p className="price-mono mt-1 text-xs font-medium text-stone">
+                Rego: <strong className="text-ink">{booking.vehicle.rego}</strong> &middot;{" "}
+                {booking.vehicle.category.name}
+              </p>
+            </div>
+          </section>
+
+          {/* Pickup & Return */}
+          <section className="grid gap-4 border-t border-fog pt-6 sm:grid-cols-2">
+            <div className="rounded-xl border border-fog/80 bg-bone/35 p-4">
+              <p className="eyebrow">PICKUP</p>
+              <p className="mt-1.5 text-sm font-semibold text-ink">
+                {fmtNZ(booking.pickupDate)}{" "}
+                <span className="price-mono font-normal text-stone">
+                  at {fmtNZTime(booking.pickupDate)}
+                </span>
+              </p>
+              <p className="mt-1 text-xs font-medium text-bush">
+                📍 {booking.pickupLocation.name}
+              </p>
+              {booking.pickupLocation.address && (
+                <p className="mt-0.5 text-xs text-stone">
+                  {booking.pickupLocation.address}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-fog/80 bg-bone/35 p-4">
+              <p className="eyebrow">RETURN</p>
+              <p className="mt-1.5 text-sm font-semibold text-ink">
+                {fmtNZ(booking.returnDate)}{" "}
+                <span className="price-mono font-normal text-stone">
+                  at {fmtNZTime(booking.returnDate)}
+                </span>
+              </p>
+              <p className="mt-1 text-xs font-medium text-bush">
+                📍 {booking.returnLocation.name}
+              </p>
+              {booking.returnLocation.address && (
+                <p className="mt-0.5 text-xs text-stone">
+                  {booking.returnLocation.address}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Charges Table */}
+          <section className="border-t border-fog pt-6">
+            <p className="eyebrow mb-3">ITEMIZED CHARGES</p>
+            <div className="overflow-x-auto rounded-xl border border-fog">
+              <table className="w-full text-sm">
+                <tbody className="divide-y divide-fog/70">
+                  {lines.map((l, i) => (
+                    <tr key={i} className="bg-white">
+                      <td className="px-4 py-2.5 text-stone">{l.label}</td>
+                      <td
+                        className={`price-mono px-4 py-2.5 text-right font-medium ${
+                          l.isDiscount ? "text-success" : "text-ink"
+                        }`}
+                      >
+                        {l.amount < 0 ? "-" : ""}
+                        {formatNZD(Math.abs(l.amount))}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="bg-bone/60 font-semibold">
+                    <td className="px-4 py-3 text-ink">Total (NZD)</td>
+                    <td className="price-mono px-4 py-3 text-right text-base text-ink">
+                      {formatNZD(booking.totalAmount)}
+                    </td>
+                  </tr>
+                  <tr className="bg-white">
+                    <td className="px-4 py-2 text-xs text-stone">
+                      GST included
+                      {effectiveGstRate !== null
+                        ? ` (${formatGstRate(effectiveGstRate)})`
+                        : ""}
+                    </td>
+                    <td className="price-mono px-4 py-2 text-right text-xs text-stone">
+                      {formatNZD(booking.gstAmount)}
+                    </td>
+                  </tr>
+                  {booking.paymentStatus === "deposit_paid" ? (
+                    <>
+                      <tr className="bg-white">
+                        <td className="px-4 py-2 text-xs text-stone">Deposit paid</td>
+                        <td className="price-mono px-4 py-2 text-right text-xs font-medium text-ink">
+                          {formatNZD(booking.paidAmount)}
+                        </td>
+                      </tr>
+                      <tr className="bg-rust/5">
+                        <td className="px-4 py-2.5 text-xs font-semibold text-rust-dark">
+                          Balance due at pickup
+                        </td>
+                        <td className="price-mono px-4 py-2.5 text-right text-xs font-semibold text-rust-dark">
+                          {formatNZD(booking.totalAmount - booking.paidAmount)}
+                        </td>
+                      </tr>
+                    </>
+                  ) : (
+                    <tr className="bg-bush/5">
+                      <td className="px-4 py-2.5 text-xs font-semibold text-bush">
+                        Amount paid
+                      </td>
+                      <td className="price-mono px-4 py-2.5 text-right text-xs font-semibold text-bush">
+                        {formatNZD(booking.paidAmount)}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer className="border-t border-fog pt-5 text-[11px] leading-relaxed text-stone print:break-inside-avoid">
+            <p>
+              All amounts in NZD, GST inclusive. This receipt confirms payment recorded
+              for this reservation.
             </p>
-          )}
-        </footer>
+            <p className="mt-1.5">
+              Rental terms and cancellation policy apply. Details at{" "}
+              {process.env.NEXT_PUBLIC_APP_URL ?? "ferndrive.co.nz"}/terms.
+            </p>
+            {(business.email || business.phone) && (
+              <p className="mt-2 font-medium text-ink">
+                {business.name || "FernDrive Limited NZ"}
+                {business.email ? ` · ${business.email}` : ""}
+                {business.phone ? ` · ${business.phone}` : ""}
+              </p>
+            )}
+          </footer>
+        </div>
       </article>
     </div>
   );

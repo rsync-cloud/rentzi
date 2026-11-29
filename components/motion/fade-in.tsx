@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 /**
  * Wraps content so it fades + slides up when scrolled into view.
- * Respects prefers-reduced-motion — no animation, just renders children.
+ * Respects prefers-reduced-motion - no animation, just renders children.
  * Once-only: doesn't re-animate on scroll up.
  */
 export function FadeIn({

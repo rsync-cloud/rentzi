@@ -7,6 +7,6 @@ export default async function ExtrasRedirect({
 }) {
   const { id } = await params;
   // Step 2 was merged into Step 1 (configure). Preserve old bookmarks and
-  // emails by redirecting — customer lands on the merged configurator.
+  // emails by redirecting - customer lands on the merged configurator.
   redirect(`/booking/${id}`);
 }

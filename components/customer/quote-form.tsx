@@ -2,21 +2,20 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { submitQuote, type QuoteState } from "@/app/(customer)/quote/actions";
+import { DatePicker } from "@/components/customer/date-picker";
+import { TimePicker } from "@/components/customer/time-picker";
 import { formatNZD } from "@/lib/format";
 
 type CategoryOption = { slug: string; name: string; defaultDailyRate: number };
 type Tier = { minDays: number; type: "Fixed" | "Percent"; value: number };
 
-function daysBetween(a: string, b: string): number {
-  if (!a || !b) return 0;
-  const d1 = new Date(a + "T00:00:00Z").getTime();
-  const d2 = new Date(b + "T00:00:00Z").getTime();
-  return Math.max(0, Math.ceil((d2 - d1) / 86_400_000));
-}
-
 function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function isValidEmail(v: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 }
 
 export function QuoteForm({
@@ -26,7 +25,10 @@ export function QuoteForm({
   categories: CategoryOption[];
   lengthTiers: Tier[];
 }) {
-  const [state, formAction, pending] = useActionState<QuoteState, FormData>(submitQuote, null);
+  const [state, formAction, pending] = useActionState<QuoteState, FormData>(
+    submitQuote,
+    null,
+  );
 
   const [pickupDate, setPickupDate] = useState("");
   const [returnDate, setReturnDate] = useState("");
@@ -35,6 +37,18 @@ export function QuoteForm({
   const [pickupLocation, setPickupLocation] = useState("Auckland");
   const [returnLocation, setReturnLocation] = useState("Auckland");
   const [categorySlug, setCategorySlug] = useState(categories[0]?.slug ?? "");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  function clearField(key: string) {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setServerError(null);
+  }
 
   const category = categories.find((c) => c.slug === categorySlug);
   const days = (() => {
@@ -49,7 +63,6 @@ export function QuoteForm({
     if (!category || days <= 0) return null;
     const base = category.defaultDailyRate * days;
 
-    // Length discount
     let discountAmount = 0;
     let discountLabel: string | null = null;
     const applicable = [...lengthTiers]
@@ -57,150 +70,347 @@ export function QuoteForm({
       .sort((a, b) => b.minDays - a.minDays);
     if (applicable.length > 0) {
       const tier = applicable[0];
-      discountAmount = tier.type === "Percent"
-        ? Math.round((base * tier.value) / 100)
-        : Math.min(tier.value, base);
+      discountAmount =
+        tier.type === "Percent"
+          ? Math.round((base * tier.value) / 100)
+          : Math.min(tier.value, base);
       if (discountAmount > 0) {
-        discountLabel = tier.type === "Percent"
-          ? `Length discount (${tier.value}% for ${tier.minDays}+ days)`
-          : `Length discount ($${(tier.value / 100).toFixed(2)})`;
+        discountLabel =
+          tier.type === "Percent"
+            ? `Length discount (${tier.value}% for ${tier.minDays}+ days)`
+            : `Length discount ($${(tier.value / 100).toFixed(2)})`;
       }
     }
 
-    const oneWayFee = pickupLocation !== returnLocation ? 7500 : 0;
-    const subtotal = base - discountAmount + oneWayFee;
+    const differentReturnFee = pickupLocation !== returnLocation ? 7500 : 0;
+    const subtotal = base - discountAmount + differentReturnFee;
     const gst = Math.round((subtotal * 0.15) / 1.15);
 
-    return { base, discountAmount, discountLabel, oneWayFee, subtotal, gst };
+    return { base, discountAmount, discountLabel, differentReturnFee, subtotal, gst };
   }, [category, days, lengthTiers, pickupLocation, returnLocation]);
 
+  const minToday = todayIso();
+  const displayServerError =
+    serverError ?? (state?.ok === false ? state.error : null);
+
   return (
-    <form action={formAction} className="space-y-4">
-      <input type="text" name="honeypot" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+    <form
+      noValidate
+      action={formAction}
+      onSubmit={(e) => {
+        const fd = new FormData(e.currentTarget);
+        const fullNameVal = String(fd.get("fullName") ?? "").trim();
+        const emailVal = String(fd.get("email") ?? "").trim();
+        const phoneVal = String(fd.get("phone") ?? "").trim();
+        const errs: Record<string, string> = {};
+
+        if (!fullNameVal) errs.fullName = "Your name is required.";
+        if (!emailVal) errs.email = "Email is required.";
+        else if (!isValidEmail(emailVal)) {
+          errs.email = "Enter a valid email address (e.g. name@example.com).";
+        }
+        if (!phoneVal) errs.phone = "Phone number is required.";
+        else if (phoneVal.replace(/\D/g, "").length < 7) {
+          errs.phone = "Enter a valid phone number (at least 7 digits).";
+        }
+        if (!pickupDate) errs.pickupDate = "Pickup date is required.";
+        if (!returnDate) errs.returnDate = "Return date is required.";
+        else if (pickupDate && returnDate < pickupDate) {
+          errs.returnDate = "Return date cannot be earlier than pickup date.";
+        }
+        if (!categorySlug) errs.categorySlug = "Select a vehicle category.";
+
+        if (Object.keys(errs).length > 0) {
+          e.preventDefault();
+          setFieldErrors(errs);
+          return;
+        }
+        setFieldErrors({});
+        setServerError(null);
+      }}
+      className="space-y-4"
+    >
+      <input
+        type="text"
+        name="honeypot"
+        tabIndex={-1}
+        autoComplete="off"
+        className="hidden"
+        aria-hidden="true"
+      />
+      <input type="hidden" name="pickupDate" value={pickupDate} />
+      <input type="hidden" name="returnDate" value={returnDate} />
+      <input type="hidden" name="pickupTime" value={pickupTime} />
+      <input type="hidden" name="returnTime" value={returnTime} />
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-stone">Your name <span className="text-rust">*</span></label>
-        <input name="fullName" required maxLength={100} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+        <label htmlFor="quote-fullName" className="mb-1.5 block text-xs font-medium text-stone">
+          Your name <span className="text-rust">*</span>
+        </label>
+        <input
+          id="quote-fullName"
+          name="fullName"
+          required
+          maxLength={100}
+          onChange={() => clearField("fullName")}
+          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+            fieldErrors.fullName
+              ? "border-error focus:border-error focus:ring-error/25"
+              : "border-fog focus:border-rust focus:ring-rust/25"
+          }`}
+        />
+        {fieldErrors.fullName && (
+          <p role="alert" className="mt-1 text-xs font-medium text-error">
+            {fieldErrors.fullName}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Email <span className="text-rust">*</span></label>
-          <input name="email" type="email" required maxLength={255} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Phone <span className="text-rust">*</span></label>
-          <input name="phone" type="tel" required maxLength={30} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Pickup location <span className="text-rust">*</span></label>
-          <select name="pickupLocation" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm">
-            <option value="Auckland">Auckland</option>
-            <option value="Hamilton">Hamilton</option>
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Return location <span className="text-rust">*</span></label>
-          <select name="returnLocation" value={returnLocation} onChange={(e) => setReturnLocation(e.target.value)} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm">
-            <option value="Auckland">Auckland</option>
-            <option value="Hamilton">Hamilton</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Pickup date (NZ) <span className="text-rust">*</span></label>
+          <label htmlFor="quote-email" className="mb-1.5 block text-xs font-medium text-stone">
+            Email <span className="text-rust">*</span>
+          </label>
           <input
-            name="pickupDate"
-            type="date"
+            id="quote-email"
+            name="email"
+            type="email"
             required
+            maxLength={255}
+            onChange={() => clearField("email")}
+            className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+              fieldErrors.email
+                ? "border-error focus:border-error focus:ring-error/25"
+                : "border-fog focus:border-rust focus:ring-rust/25"
+            }`}
+          />
+          {fieldErrors.email && (
+            <p role="alert" className="mt-1 text-xs font-medium text-error">
+              {fieldErrors.email}
+            </p>
+          )}
+        </div>
+        <div>
+          <label htmlFor="quote-phone" className="mb-1.5 block text-xs font-medium text-stone">
+            Phone <span className="text-rust">*</span>
+          </label>
+          <input
+            id="quote-phone"
+            name="phone"
+            type="tel"
+            required
+            maxLength={30}
+            onChange={() => clearField("phone")}
+            className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+              fieldErrors.phone
+                ? "border-error focus:border-error focus:ring-error/25"
+                : "border-fog focus:border-rust focus:ring-rust/25"
+            }`}
+          />
+          {fieldErrors.phone && (
+            <p role="alert" className="mt-1 text-xs font-medium text-error">
+              {fieldErrors.phone}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="quote-pickupLoc" className="mb-1.5 block text-xs font-medium text-stone">
+            Pickup location <span className="text-rust">*</span>
+          </label>
+          <select
+            id="quote-pickupLoc"
+            name="pickupLocation"
+            value={pickupLocation}
+            onChange={(e) => setPickupLocation(e.target.value)}
+            className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
+          >
+            <option value="Auckland">Auckland</option>
+            <option value="Hamilton">Hamilton</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="quote-returnLoc" className="mb-1.5 block text-xs font-medium text-stone">
+            Return location <span className="text-rust">*</span>
+          </label>
+          <select
+            id="quote-returnLoc"
+            name="returnLocation"
+            value={returnLocation}
+            onChange={(e) => setReturnLocation(e.target.value)}
+            className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
+          >
+            <option value="Auckland">Auckland</option>
+            <option value="Hamilton">Hamilton</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.35fr_1fr]">
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-stone">
+            Pickup date (NZ) <span className="text-rust">*</span>
+          </span>
+          <DatePicker
             value={pickupDate}
-            min={todayIso()}
-            onChange={(e) => {
-              setPickupDate(e.target.value);
-              if (returnDate && e.target.value && returnDate < e.target.value) {
+            onChange={(v) => {
+              clearField("pickupDate");
+              setPickupDate(v);
+              if (returnDate && v && returnDate < v) {
                 setReturnDate("");
               }
             }}
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            min={minToday}
+            ariaLabel="Pickup date"
+            mode="pickup"
           />
+          {fieldErrors.pickupDate && (
+            <p role="alert" className="mt-1 text-xs font-medium text-error">
+              {fieldErrors.pickupDate}
+            </p>
+          )}
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Pickup time (NZ) <span className="text-rust">*</span></label>
-          <input name="pickupTime" type="time" required value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+          <span className="mb-1.5 block text-xs font-medium text-stone">
+            Pickup time <span className="text-rust">*</span>
+          </span>
+          <TimePicker
+            value={pickupTime}
+            onChange={setPickupTime}
+            ariaLabel="Pickup time"
+            align="right"
+          />
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.35fr_1fr]">
         <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Return date (NZ) <span className="text-rust">*</span></label>
-          <input
-            name="returnDate"
-            type="date"
-            required
+          <span className="mb-1.5 block text-xs font-medium text-stone">
+            Return date (NZ) <span className="text-rust">*</span>
+          </span>
+          <DatePicker
             value={returnDate}
-            min={pickupDate || todayIso()}
-            onChange={(e) => setReturnDate(e.target.value)}
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            onChange={(v) => {
+              clearField("returnDate");
+              setReturnDate(v);
+            }}
+            min={pickupDate || minToday}
+            fallbackViewIso={pickupDate || minToday}
+            rangeStartIso={pickupDate || undefined}
+            ariaLabel="Return date"
+            mode="return"
           />
+          {fieldErrors.returnDate && (
+            <p role="alert" className="mt-1 text-xs font-medium text-error">
+              {fieldErrors.returnDate}
+            </p>
+          )}
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-stone">Return time (NZ) <span className="text-rust">*</span></label>
-          <input name="returnTime" type="time" required value={returnTime} onChange={(e) => setReturnTime(e.target.value)} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+          <span className="mb-1.5 block text-xs font-medium text-stone">
+            Return time <span className="text-rust">*</span>
+          </span>
+          <TimePicker
+            value={returnTime}
+            onChange={setReturnTime}
+            ariaLabel="Return time"
+            align="right"
+          />
         </div>
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-stone">Category <span className="text-rust">*</span></label>
-        <select name="categorySlug" value={categorySlug} onChange={(e) => setCategorySlug(e.target.value)} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm">
-          {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+        <label htmlFor="quote-category" className="mb-1.5 block text-xs font-medium text-stone">
+          Category <span className="text-rust">*</span>
+        </label>
+        <select
+          id="quote-category"
+          name="categorySlug"
+          value={categorySlug}
+          onChange={(e) => {
+            clearField("categorySlug");
+            setCategorySlug(e.target.value);
+          }}
+          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+            fieldErrors.categorySlug
+              ? "border-error focus:border-error focus:ring-error/25"
+              : "border-fog focus:border-rust focus:ring-rust/25"
+          }`}
+        >
+          {categories.map((c) => (
+            <option key={c.slug} value={c.slug}>
+              {c.name}
+            </option>
+          ))}
         </select>
+        {fieldErrors.categorySlug && (
+          <p role="alert" className="mt-1 text-xs font-medium text-error">
+            {fieldErrors.categorySlug}
+          </p>
+        )}
       </div>
 
-      {/* Live estimate */}
       {estimate && (
-        <div className="rounded-sm border border-sage/40 bg-sage/5 p-4 text-sm">
+        <div className="rounded-xl border border-bush/30 bg-bush/5 p-4 text-sm">
           <p className="eyebrow text-rust">ESTIMATE</p>
-          <div className="mt-2 space-y-0.5">
+          <div className="mt-2 space-y-1">
             <div className="flex justify-between text-xs text-stone">
-              <span>Base rate × {days} day{days === 1 ? "" : "s"}</span>
-              <span className="price-mono">{formatNZD(estimate.base)}</span>
+              <span>
+                Base rate &times; {days} {days === 1 ? "day" : "days"}
+              </span>
+              <span className="price-mono font-medium text-ink">
+                {formatNZD(estimate.base)}
+              </span>
             </div>
             {estimate.discountAmount > 0 && estimate.discountLabel && (
               <div className="flex justify-between text-xs text-success">
                 <span>{estimate.discountLabel}</span>
-                <span className="price-mono">−{formatNZD(estimate.discountAmount)}</span>
+                <span className="price-mono font-medium">
+                  &minus;{formatNZD(estimate.discountAmount)}
+                </span>
               </div>
             )}
-            {estimate.oneWayFee > 0 && (
+            {estimate.differentReturnFee > 0 && (
               <div className="flex justify-between text-xs text-stone">
-                <span>One-way fee</span>
-                <span className="price-mono">{formatNZD(estimate.oneWayFee)}</span>
+                <span>Different Return Location fee</span>
+                <span className="price-mono font-medium text-ink">
+                  {formatNZD(estimate.differentReturnFee)}
+                </span>
               </div>
             )}
-            <div className="flex justify-between border-t border-sage/30 pt-1 mt-1 text-sm">
-              <span className="text-ink">Estimated total</span>
-              <span className="price-mono text-ink font-medium">{formatNZD(estimate.subtotal)}</span>
+            <div className="mt-1.5 flex items-baseline justify-between border-t border-bush/20 pt-2 text-sm">
+              <span className="font-semibold text-ink">Estimated total</span>
+              <span className="price-mono text-lg font-semibold text-rust">
+                {formatNZD(estimate.subtotal)}
+              </span>
             </div>
-            <p className="text-[10px] text-stone">GST included · {formatNZD(estimate.gst)}</p>
+            <p className="price-mono text-[11px] text-stone">
+              GST included &middot; {formatNZD(estimate.gst)}
+            </p>
           </div>
-          <p className="mt-2 text-[10px] text-stone">
+          <p className="mt-2 text-[11px] text-stone">
             Estimate based on category rate. Extras and cover are quoted at booking.
           </p>
         </div>
       )}
 
-      {state?.ok === false && (
-        <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{state.error}</p>
+      {displayServerError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error"
+        >
+          {displayServerError}
+        </p>
       )}
 
-      <button type="submit" disabled={pending}
-        className="w-full rounded-sm bg-rust px-5 py-3 text-base font-medium text-white hover:bg-rust-dark disabled:opacity-60">
-        {pending ? "Generating quote…" : "Email me this quote"}
+      <button
+        type="submit"
+        disabled={pending}
+        className="w-full rounded-xl bg-rust px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rust-dark disabled:opacity-60 sm:text-base"
+      >
+        {pending ? "Generating quote..." : "Email me this quote"}
       </button>
 
       <p className="text-[11px] leading-relaxed text-stone">
