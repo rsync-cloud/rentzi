@@ -5,7 +5,7 @@ export default function TermsPage() {
     <article className="mx-auto max-w-[900px] px-4 py-12 md:px-6 md:py-16">
       <p className="eyebrow">TERMS</p>
       <h1 className="mt-3 text-ink">Terms of rental.</h1>
-      <p className="mt-2 text-sm text-stone">Last updated: 21 October 2026.</p>
+      <p className="mt-2 text-sm text-stone">Last updated: 30 November 2026.</p>
 
       <div className="mt-10 space-y-8 text-sm leading-relaxed text-stone">
         <section>
@@ -19,8 +19,12 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl text-ink">2. Driver requirements</h2>
           <p className="mt-2">
-            The primary driver must be at least 18 years old, hold a full current
-            driver licence, and present a valid form of identification at pickup.
+            All listed drivers must be at least 20 years old, hold a full current
+            driver licence (with an accredited English translation or International
+            Driving Permit if not in English), and present their physical licence
+            and valid identification at pickup. FernDrive reserves the right to
+            refuse vehicle handover if age or licence requirements are not met at
+            pickup.
           </p>
         </section>
         <section>

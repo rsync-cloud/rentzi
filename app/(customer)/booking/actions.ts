@@ -285,11 +285,14 @@ export async function updateExtras(
         gstAmount: r.pricing.gstAmount,
         outOfHoursFee: r.pricing.outOfHoursFee,
         totalAmount: r.pricing.total,
+        acceptedTermsAt: null,
+        acceptedCancellationAt: null,
       },
     }),
   ]);
 
   revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true };
 }
 
@@ -311,10 +314,13 @@ export async function updateInsurance(
       gstAmount: r.pricing.gstAmount,
       outOfHoursFee: r.pricing.outOfHoursFee,
       totalAmount: r.pricing.total,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
     },
   });
 
   revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true };
 }
 
@@ -354,8 +360,12 @@ export async function validatePromo(bookingId: string, code: string): Promise<Pr
       appliedDiscountAmount: r.pricing.appliedDiscountAmount,
       gstAmount: r.pricing.gstAmount,
       totalAmount: r.pricing.total,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
     },
   });
+
+  revalidatePath(`/booking/${bookingId}/payment`);
 
   const promoWon = r.pricing.appliedDiscountKind === "Promo";
   const promo = r.pricing.candidateDiscounts.find((c) => c.kind === "Promo");
@@ -389,8 +399,12 @@ export async function clearPromo(bookingId: string): Promise<{ ok: true } | { ok
       appliedDiscountAmount: r.pricing.appliedDiscountAmount,
       gstAmount: r.pricing.gstAmount,
       totalAmount: r.pricing.total,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
     },
   });
+
+  revalidatePath(`/booking/${bookingId}/payment`);
 
   return { ok: true };
 }
@@ -969,10 +983,13 @@ export async function updateReturnLocation(
       outOfHoursFee: r.pricing.outOfHoursFee,
       oneWayFee: r.pricing.oneWayFee,
       totalAmount: r.pricing.total,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
     },
   });
 
   revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true, total: r.pricing.total };
 }
 
@@ -1000,10 +1017,13 @@ export async function setSecondDriver(
       gstAmount: r.pricing.gstAmount,
       outOfHoursFee: r.pricing.outOfHoursFee,
       totalAmount: r.pricing.total,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
     },
   });
 
   revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true, total: r.pricing.total };
 }
 
