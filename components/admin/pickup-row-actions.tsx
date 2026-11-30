@@ -48,7 +48,7 @@ export function PickupRowActions({
   if (!canWrite) return <span className="text-xs text-stone">Read-only</span>;
 
   const canCheckIn = mode === "pickup" && booking.status === "Confirmed";
-  const canCheckOut = mode === "return" && booking.status === "Hired";
+  const canCheckOut = mode === "return" && (booking.status === "Hired" || booking.status === "Overdue");
 
   return (
     <div>

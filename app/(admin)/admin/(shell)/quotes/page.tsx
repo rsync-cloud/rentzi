@@ -9,6 +9,7 @@ import {
 } from "@/lib/admin/quotes-data";
 import { formatNZD, formatDate } from "@/lib/format";
 import { ResendQuoteButton } from "@/components/admin/resend-quote-button";
+import { SortableTh } from "@/components/admin/sortable-th";
 
 export const metadata = { title: "Quotes" };
 
@@ -28,7 +29,7 @@ const TONE_STYLES: Record<"success" | "warning" | "error" | "info", string> = {
 export default async function QuotesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; expiry?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ search?: string; expiry?: string; from?: string; to?: string; sort?: string; dir?: string }>;
 }) {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
@@ -37,13 +38,28 @@ export default async function QuotesPage({
   const expiryFilter: QuoteExpiryFilter =
     sp.expiry === "valid" || sp.expiry === "expired" ? sp.expiry : "all";
 
-  const { quotes, total, validCount, expiredCount, convertedCount } =
-    await getQuotesForAdmin({
-      search: sp.search,
-      expiry: expiryFilter,
-      from: sp.from,
-      to: sp.to,
-    });
+  const sort = sp.sort ?? "";
+  const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
+  const sortParams = { search: sp.search, expiry: sp.expiry, from: sp.from, to: sp.to };
+  const quoteResult = await getQuotesForAdmin({
+    search: sp.search,
+    expiry: expiryFilter,
+    from: sp.from,
+    to: sp.to,
+  });
+  const { total, validCount, expiredCount, convertedCount } = quoteResult;
+  const quotes = [...quoteResult.quotes].sort((a, b) => {
+    const mult = dir === "asc" ? 1 : -1;
+    switch (sort) {
+      case "reference": return a.reference.localeCompare(b.reference) * mult;
+      case "customer": return a.fullName.localeCompare(b.fullName) * mult;
+      case "category": return a.categorySlug.localeCompare(b.categorySlug) * mult;
+      case "dates": return (a.days - b.days) * mult;
+      case "total": return (a.totalAmount - b.totalAmount) * mult;
+      case "created": return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * mult;
+      default: return 0;
+    }
+  });
 
   const tabCount = (id: QuoteExpiryFilter) =>
     id === "valid" ? validCount : id === "expired" ? expiredCount : total;

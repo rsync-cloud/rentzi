@@ -14,7 +14,7 @@ export default async function AdminDashboardPage() {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
-  const [stats, pendingRefundCandidates, pendingReviewCount, depositDueBookings] = await Promise.all([
+  const [stats, pendingRefundCandidates, pendingReviewCount, depositDueBookings, overdueReturnCount] = await Promise.all([
     getDashboardStats(),
     prisma.booking.findMany({
       where: {
@@ -36,6 +36,12 @@ export default async function AdminDashboardPage() {
         pickupDate: { lte: new Date(Date.now() + 7 * 86_400_000) },
       },
       select: { id: true, pickupDate: true },
+    }),
+    prisma.booking.count({
+      where: {
+        status: { in: ["Hired", "Overdue"] },
+        returnDate: { lt: new Date() },
+      },
     }),
   ]);
 
@@ -64,6 +70,15 @@ export default async function AdminDashboardPage() {
   };
 
   const actionItems: ActionItem[] = [];
+
+  if (overdueReturnCount > 0) {
+    actionItems.push({
+      label: `${overdueReturnCount} overdue vehicle return${overdueReturnCount === 1 ? "" : "s"}`,
+      hint: "Scheduled return time has passed. Follow up with driver or process vehicle check-in.",
+      href: "/admin/pickups?tab=returns",
+      severity: "error",
+    });
+  }
 
   if (pendingRefundCount > 0) {
     actionItems.push({

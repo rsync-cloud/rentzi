@@ -125,7 +125,7 @@ export function BookingActions({
   const showCollectBalance =
     canManagePayments && isDepositPaid && balanceDue > 0 && status !== "Cancelled";
   const showMarkHired = canWrite && status === "Confirmed";
-  const showMarkReturned = canWrite && status === "Hired";
+  const showMarkReturned = canWrite && (status === "Hired" || status === "Overdue");
   const showClose = canWrite && status === "Returned";
   const showRefund = canManagePayments && refundableAmount > 0;
   const anyAction = showMarkHired || showMarkReturned || showClose || showRefund || canCancel || showCollectBalance;
@@ -193,7 +193,7 @@ export function BookingActions({
             Issue refund
           </button>
         )}
-        {(status === "Confirmed" || status === "Hired" || status === "Returned" || status === "Closed") && (
+        {(status === "Confirmed" || status === "Hired" || status === "Overdue" || status === "Returned" || status === "Closed") && (
           <button
             onClick={onResendConfirmation}
             disabled={pending || resendPending}
@@ -202,7 +202,7 @@ export function BookingActions({
             {resendPending ? "Sending..." : "Resend confirmation email"}
           </button>
         )}
-        {canManagePayments && (status === "Confirmed" || status === "Hired") && (
+        {canManagePayments && (status === "Confirmed" || status === "Hired" || status === "Overdue") && (
           <button
             onClick={() => setExtendOpen(true)}
             disabled={pending}

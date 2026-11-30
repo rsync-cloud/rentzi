@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
 import { getComplianceRows } from "@/lib/admin/maintenance-data";
 import { fmtNZ } from "@/lib/nz-time";
+import { SortableTh } from "@/components/admin/sortable-th";
 
 export const metadata = { title: "Maintenance" };
 
@@ -24,11 +25,30 @@ function DateCell({ date, severity }: { date: Date | null; severity: string }) {
   );
 }
 
-export default async function MaintenancePage() {
+export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string }> }) {
+  const sp = await searchParams;
+  const sort = sp.sort ?? "";
+  const dir: "asc" | "desc" = sp.dir === "desc" ? "desc" : "asc";
+  const sortParams: Record<string, string | undefined> = {};
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
-  const rows = await getComplianceRows();
+  const rawRows = await getComplianceRows();
+  const rows = [...rawRows].sort((a, b) => {
+    const mult = dir === "asc" ? 1 : -1;
+    switch (sort) {
+      case "rego": return a.rego.localeCompare(b.rego) * mult;
+      case "vehicle": return `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`) * mult;
+      case "location": return a.location.localeCompare(b.location) * mult;
+      case "odometer": return (a.odometer - b.odometer) * mult;
+      case "wof": return ((a.wofExpiry?.getTime() ?? 0) - (b.wofExpiry?.getTime() ?? 0)) * mult;
+      case "regoExpiry": return ((a.regoExpiry?.getTime() ?? 0) - (b.regoExpiry?.getTime() ?? 0)) * mult;
+      case "serviceDue": return ((a.serviceDueDate?.getTime() ?? 0) - (b.serviceDueDate?.getTime() ?? 0)) * mult;
+      case "inspection": return ((a.inspectionExpiry?.getTime() ?? 0) - (b.inspectionExpiry?.getTime() ?? 0)) * mult;
+      case "blocks": return (a.activeBlockCount - b.activeBlockCount) * mult;
+      default: return 0;
+    }
+  });
   const now = new Date();
   const badge = (date: Date | null) => {
     if (!date) return "ok";
@@ -67,15 +87,15 @@ export default async function MaintenancePage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
               <tr>
-                <th className="p-3">Rego</th>
-                <th className="p-3">Vehicle</th>
-                <th className="p-3">Location</th>
-                <th className="p-3">Odometer</th>
-                <th className="p-3">WOF</th>
-                <th className="p-3">Rego expiry</th>
-                <th className="p-3">Service due</th>
-                <th className="p-3">Inspection</th>
-                <th className="p-3">Blocks</th>
+                <SortableTh label="Rego" column="rego" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="Vehicle" column="vehicle" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="Location" column="location" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="Odometer" column="odometer" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="WOF" column="wof" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="Rego expiry" column="regoExpiry" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="Service due" column="serviceDue" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="Inspection" column="inspection" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+                <SortableTh label="Blocks" column="blocks" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
                 <th className="p-3"></th>
               </tr>
             </thead>

@@ -28,6 +28,7 @@ const STATUS_COLORS: Record<string, string> = {
   Reserved:  "bg-[#D9A22A] text-[#1C1B18] border-[#B8851F]",
   Confirmed: "bg-[#2A4D3A] text-[#F7F4EE] border-[#1D3629]",
   Hired:     "bg-[#B8542A] text-[#F7F4EE] border-[#983F1D]",
+  Overdue:   "bg-[#9E2A2B] text-[#F7F4EE] border-[#781D1E] ring-2 ring-[#9E2A2B]/30",
   Returned:  "bg-[#D6D2C7] text-[#1C1B18] border-[#B0A89C]",
   Closed:    "bg-[#E8E5DD] text-[#7A756C] border-[#C8C2B5]",
 };
@@ -503,6 +504,7 @@ export function CalendarGrid({
       <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-stone">
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm border border-[#1D3629] bg-[#2A4D3A]" /> Confirmed</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm border border-[#983F1D] bg-[#B8542A]" /> Hired</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm border border-[#781D1E] bg-[#9E2A2B] ring-2 ring-[#9E2A2B]/30" /> Overdue</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm border border-[#B8851F] bg-[#D9A22A]" /> Reserved</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm border border-[#B0A89C] bg-[#D6D2C7]" /> Returned</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm border border-[#C8C2B5] bg-[#E8E5DD]" /> Closed</span>

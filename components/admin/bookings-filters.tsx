@@ -52,6 +52,7 @@ export function BookingsFilters({
         <option value="Reserved">Reserved</option>
         <option value="Confirmed">Confirmed</option>
         <option value="Hired">Hired</option>
+        <option value="Overdue">Overdue</option>
         <option value="Returned">Returned</option>
         <option value="Closed">Closed</option>
         <option value="Cancelled">Cancelled</option>

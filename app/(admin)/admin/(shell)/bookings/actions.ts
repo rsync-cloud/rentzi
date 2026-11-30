@@ -127,8 +127,8 @@ export async function markBookingReturned(input: {
     include: { vehicle: true },
   });
   if (!booking) return { ok: false, error: "Booking not found." };
-  if (booking.status !== "Hired") {
-    return { ok: false, error: `Booking is ${booking.status}, not Hired.` };
+  if (booking.status !== "Hired" && booking.status !== "Overdue") {
+    return { ok: false, error: `Booking is ${booking.status}, not Hired or Overdue.` };
   }
   if (booking.pickupOdometer != null && d.odometer < booking.pickupOdometer) {
     return {
@@ -160,6 +160,18 @@ export async function markBookingReturned(input: {
       });
     }
   });
+
+  await prisma.notification.create({
+    data: {
+      userId: auth.user.id,
+      type: "booking.returned",
+      title: `Vehicle returned: ${booking.reference}`,
+      body: booking.vehicle
+        ? `${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.rego}) checked back in at ${d.odometer.toLocaleString()} km.`
+        : `Booking ${booking.reference} marked returned.`,
+      link: `/admin/bookings/${input.bookingId}`,
+    },
+  }).catch(() => null);
 
   await writeAuditLog({
     userId: auth.user.id,
@@ -270,7 +282,7 @@ export async function cancelBookingAdmin(
         },
       });
     }
-    if (booking.status === "Hired" && booking.vehicleId) {
+    if ((booking.status === "Hired" || booking.status === "Overdue") && booking.vehicleId) {
       await tx.vehicle.update({
         where: { id: booking.vehicleId },
         data: { status: "Available" },
@@ -527,10 +539,10 @@ export async function extendBooking(input: {
   });
   if (!booking) return { ok: false, error: "Booking not found." };
   if (!booking.vehicle) return { ok: false, error: "Booking has no vehicle allocated." };
-  if (booking.status !== "Confirmed" && booking.status !== "Hired") {
+  if (booking.status !== "Confirmed" && booking.status !== "Hired" && booking.status !== "Overdue") {
     return {
       ok: false,
-      error: `Cannot extend a ${booking.status} booking. Only Confirmed or Hired bookings can be extended.`,
+      error: `Cannot extend a ${booking.status} booking. Only Confirmed, Hired, or Overdue bookings can be extended.`,
     };
   }
 

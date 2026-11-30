@@ -14,6 +14,7 @@ const STATUS_STYLES: Record<string, string> = {
   Reserved: "bg-warning/10 text-warning",
   Confirmed: "bg-info/10 text-info",
   Hired: "bg-success/10 text-success",
+  Overdue: "bg-error/10 text-error",
   Returned: "bg-fog text-stone",
   Closed: "bg-fog text-stone",
   Cancelled: "bg-error/10 text-error",
@@ -68,11 +69,16 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">
             <span className="price-mono">{booking.reference}</span>
           </h1>
-          <p className="mt-1 text-sm text-stone">
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone">
             <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES[booking.status] ?? ""}`}>
               {booking.status}
             </span>
-            {" "}- created {fmtNZ(booking.createdAt)}
+            {booking.status === "Hired" && booking.returnDate < new Date() && (
+              <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES.Overdue}`}>
+                Overdue
+              </span>
+            )}
+            <span>- created {fmtNZ(booking.createdAt)}</span>
           </p>
         </div>
         <p className="price-mono text-xl text-ink">{formatNZD(booking.totalAmount)}</p>

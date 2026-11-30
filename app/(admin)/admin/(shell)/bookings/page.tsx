@@ -6,6 +6,7 @@ import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { BookingsFilters } from "@/components/admin/bookings-filters";
 import { Pagination } from "@/components/ui/pagination";
+import { SortableTh } from "@/components/admin/sortable-th";
 
 export const metadata = { title: "Bookings" };
 
@@ -15,6 +16,7 @@ const STATUS_STYLES: Record<string, string> = {
   Reserved: "bg-warning/10 text-warning",
   Confirmed: "bg-info/10 text-info",
   Hired: "bg-success/10 text-success",
+  Overdue: "bg-error/10 text-error",
   Returned: "bg-fog text-stone",
   Closed: "bg-fog text-stone",
   Cancelled: "bg-error/10 text-error",
@@ -23,19 +25,24 @@ const STATUS_STYLES: Record<string, string> = {
 export default async function BookingsListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; location?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; location?: string; page?: string; sort?: string; dir?: string }>;
 }) {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
   const sp = await searchParams;
   const page = Math.max(1, parseInt(sp.page ?? "1", 10));
+  const sort = sp.sort ?? "createdAt";
+  const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
+  const sortParams = { q: sp.q, status: sp.status, location: sp.location };
 
   const locations = await prisma.location.findMany({ orderBy: { name: "asc" } });
 
   const where = {
     ...(sp.status
-      ? { status: sp.status }
+      ? sp.status === "Overdue"
+        ? { status: "Hired", returnDate: { lt: new Date() } }
+        : { status: sp.status }
       : {
           OR: [
             { status: { not: "Draft" } },
@@ -65,7 +72,16 @@ export default async function BookingsListPage({
         customer: { select: { firstName: true, lastName: true } },
         refunds: { select: { amount: true } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy:
+        sort === "reference" ? { reference: dir }
+        : sort === "customer" ? { guestName: dir }
+        : sort === "vehicle" ? { vehicle: { rego: dir } }
+        : sort === "pickup" ? { pickupDate: dir }
+        : sort === "return" ? { returnDate: dir }
+        : sort === "status" ? { status: dir }
+        : sort === "total" ? { totalAmount: dir }
+        : sort === "balance" ? { totalAmount: dir }
+        : { createdAt: dir },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
@@ -102,14 +118,14 @@ export default async function BookingsListPage({
         <table className="w-full text-left text-sm">
           <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
             <tr>
-              <th className="p-3">Reference</th>
-              <th className="p-3">Customer</th>
-              <th className="p-3">Vehicle</th>
-              <th className="p-3">Pickup</th>
-              <th className="p-3">Return</th>
-              <th className="p-3">Status</th>
-              <th className="p-3 text-right">Total</th>
-              <th className="p-3 text-right">Balance</th>
+              <SortableTh label="Reference" column="reference" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" />
+              <SortableTh label="Customer" column="customer" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" />
+              <SortableTh label="Vehicle" column="vehicle" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" />
+              <SortableTh label="Pickup" column="pickup" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" />
+              <SortableTh label="Return" column="return" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" />
+              <SortableTh label="Status" column="status" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" />
+              <SortableTh label="Total" column="total" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" align="right" />
+              <SortableTh label="Balance" column="balance" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/bookings" align="right" />
               <th className="p-3"></th>
             </tr>
           </thead>
@@ -176,6 +192,11 @@ export default async function BookingsListPage({
                       <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES[b.status] ?? ""}`}>
                         {b.status}
                       </span>
+                      {b.status === "Hired" && b.returnDate < new Date() && (
+                        <span className="rounded-sm bg-error/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-error">
+                          Overdue
+                        </span>
+                      )}
                       {b.status === "Reserved" && b.paymentStatus === "unpaid" && (
                         <span className="rounded-sm bg-warning/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-warning">
                           Pending payment

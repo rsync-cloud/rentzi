@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth/guard";
 import { formatNZD, formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
+import { VehicleArchiveButton } from "@/components/admin/vehicle-archive-button";
 
 export default async function VehicleDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin();
@@ -55,7 +56,12 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
             {v.archived && <Badge variant="warning" className="ml-2">Archived</Badge>}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <VehicleArchiveButton
+            vehicleId={v.id}
+            archived={v.archived}
+            rego={v.rego}
+          />
           <Link href={`/admin/vehicles/${v.id}/edit`} className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark">
             Edit
           </Link>

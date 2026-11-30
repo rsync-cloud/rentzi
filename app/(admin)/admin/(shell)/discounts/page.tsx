@@ -4,14 +4,31 @@ import { requireRole } from "@/lib/auth/guard";
 import { getPromoCodes, promoStats } from "@/lib/admin/discounts-data";
 import { formatNZD, formatDate } from "@/lib/format";
 import { TogglePromoButton } from "@/components/admin/toggle-promo-button";
+import { SortableTh } from "@/components/admin/sortable-th";
 
 export const metadata = { title: "Discounts" };
 
-export default async function DiscountsPage() {
+export default async function DiscountsPage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string }> }) {
+  const sp = await searchParams;
+  const sort = sp.sort ?? "";
+  const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
+  const sortParams: Record<string, string | undefined> = {};
   const auth = await requireRole(["super_admin", "manager"]);
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/admin");
 
-  const promos = await getPromoCodes();
+  const rawPromos = await getPromoCodes();
+  const promos = [...rawPromos].sort((a, b) => {
+    const mult = dir === "asc" ? 1 : -1;
+    switch (sort) {
+      case "code": return a.code.localeCompare(b.code) * mult;
+      case "discount": return (a.value - b.value) * mult;
+      case "window": return ((a.startDate ? new Date(a.startDate).getTime() : 0) - (b.startDate ? new Date(b.startDate).getTime() : 0)) * mult;
+      case "usage": return (promoStats(a).used - promoStats(b).used) * mult;
+      case "totalGiven": return (promoStats(a).totalDiscount - promoStats(b).totalDiscount) * mult;
+      case "status": return (Number(a.active) - Number(b.active)) * mult;
+      default: return 0;
+    }
+  });
 
   return (
     <div className="space-y-4">
@@ -35,12 +52,12 @@ export default async function DiscountsPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
               <tr>
-                <th className="p-3">Code</th>
-                <th className="p-3">Discount</th>
-                <th className="p-3">Window</th>
-                <th className="p-3">Usage</th>
-                <th className="p-3 text-right">Total given</th>
-                <th className="p-3">Status</th>
+                <SortableTh label="Code" column="code" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/discounts" />
+                <SortableTh label="Discount" column="discount" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/discounts" />
+                <SortableTh label="Window" column="window" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/discounts" />
+                <SortableTh label="Usage" column="usage" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/discounts" />
+                <SortableTh label="Total given" column="totalGiven" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/discounts" align="right" />
+                <SortableTh label="Status" column="status" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/discounts" />
                 <th className="p-3"></th>
               </tr>
             </thead>

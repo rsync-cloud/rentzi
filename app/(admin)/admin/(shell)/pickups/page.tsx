@@ -6,19 +6,23 @@ import { nzDayRange } from "@/lib/admin/nz-range";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { PickupRowActions } from "@/components/admin/pickup-row-actions";
+import { SortableTh } from "@/components/admin/sortable-th";
 
 export const metadata = { title: "Pickups & returns" };
 
 export default async function PickupsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; location?: string }>;
+  searchParams: Promise<{ tab?: string; location?: string; sort?: string; dir?: string }>;
 }) {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
   const sp = await searchParams;
   const tab = sp.tab === "returns" ? "returns" : "pickups";
+  const sort = sp.sort ?? (tab === "pickups" ? "pickupDate" : "returnDate");
+  const dir: "asc" | "desc" = sp.dir === "desc" ? "desc" : "asc";
+  const sortParams = { tab: sp.tab, location: sp.location };
   const { start: todayStart, end: tomorrowStart } = nzDayRange();
   const now = new Date();
 
@@ -35,7 +39,7 @@ export default async function PickupsPage({
           }
         : {
             returnDate: { gte: todayStart, lt: tomorrowStart },
-            status: { in: ["Confirmed", "Hired", "Returned"] },
+            status: { in: ["Confirmed", "Hired", "Overdue", "Returned"] },
             ...(locationFilter ? { returnLocation: locationFilter } : {}),
           },
     include: {
@@ -43,7 +47,14 @@ export default async function PickupsPage({
       pickupLocation: true,
       returnLocation: true,
     },
-    orderBy: tab === "pickups" ? { pickupDate: "asc" } : { returnDate: "asc" },
+    orderBy:
+      sort === "customer" ? { guestName: dir }
+      : sort === "vehicle" ? { vehicle: { rego: dir } }
+      : sort === "location" ? (tab === "pickups" ? { pickupLocation: { name: dir } } : { returnLocation: { name: dir } })
+      : sort === "reference" ? { reference: dir }
+      : sort === "status" ? { status: dir }
+      : sort === "total" ? { totalAmount: dir }
+      : tab === "pickups" ? { pickupDate: dir } : { returnDate: dir },
   });
 
   const canWrite = auth.role !== "read_only";
@@ -87,13 +98,13 @@ export default async function PickupsPage({
           <table className="w-full text-left text-sm">
             <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
               <tr>
-                <th className="p-3">Time</th>
-                <th className="p-3">Customer</th>
-                <th className="p-3">Vehicle</th>
-                <th className="p-3">Location</th>
-                <th className="p-3">Reference</th>
-                <th className="p-3">Status</th>
-                <th className="p-3 text-right">Total</th>
+                <SortableTh label="Time" column="time" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/pickups" />
+                <SortableTh label="Customer" column="customer" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/pickups" />
+                <SortableTh label="Vehicle" column="vehicle" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/pickups" />
+                <SortableTh label="Location" column="location" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/pickups" />
+                <SortableTh label="Reference" column="reference" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/pickups" />
+                <SortableTh label="Status" column="status" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/pickups" />
+                <SortableTh label="Total" column="total" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/pickups" align="right" />
                 <th className="p-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -102,7 +113,7 @@ export default async function PickupsPage({
                 const scheduledAt = tab === "pickups" ? b.pickupDate : b.returnDate;
                 const scheduledTime = tab === "pickups" ? b.pickupTime : b.returnTime;
                 const location = tab === "pickups" ? b.pickupLocation : b.returnLocation;
-                const isLate = tab === "returns" && scheduledAt < now && b.status === "Hired";
+                const isLate = tab === "returns" && scheduledAt < now && (b.status === "Hired" || b.status === "Overdue");
                 return (
                   <tr key={b.id} className={`border-t border-fog ${isLate ? "bg-error/5" : ""}`}>
                     <td className="p-3 price-mono text-xs">
@@ -130,6 +141,7 @@ export default async function PickupsPage({
                     <td className="p-3">
                       <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
                         b.status === "Confirmed" ? "bg-info/10 text-info"
+                        : b.status === "Overdue" ? "bg-error/10 text-error"
                         : b.status === "Hired" ? "bg-success/10 text-success"
                         : "bg-fog text-stone"
                       }`}>{b.status}</span>

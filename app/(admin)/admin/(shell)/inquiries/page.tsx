@@ -4,6 +4,7 @@ import { requireRead } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 import { fmtNZ } from "@/lib/nz-time";
 import { InquiryRowControls } from "@/components/admin/inquiry-row-controls";
+import { SortableTh } from "@/components/admin/sortable-th";
 
 export const metadata = { title: "Inquiries" };
 
@@ -12,7 +13,7 @@ const STATUSES = ["New", "Contacted", "Converted", "Lost"] as const;
 export default async function InquiriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; sort?: string; dir?: string }>;
 }) {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
@@ -21,11 +22,19 @@ export default async function InquiriesPage({
   const statusFilter = STATUSES.includes((sp.status ?? "") as typeof STATUSES[number])
     ? sp.status!
     : "";
+  const sort = sp.sort ?? "createdAt";
+  const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
+  const sortParams = { status: sp.status };
 
-  const [leads, counts] = await Promise.all([
+  const [rawLeads, counts] = await Promise.all([
     prisma.lead.findMany({
       where: statusFilter ? { status: statusFilter } : {},
-      orderBy: { createdAt: "desc" },
+      orderBy:
+        sort === "name" ? { fullName: dir }
+        : sort === "phone" ? { phone: dir }
+        : sort === "location" ? { location: dir }
+        : sort === "status" ? { status: dir }
+        : { createdAt: dir },
       take: 200,
     }),
     prisma.lead.groupBy({
@@ -33,6 +42,17 @@ export default async function InquiriesPage({
       _count: { _all: true },
     }),
   ]);
+
+  const leads = [...rawLeads].sort((a, b) => {
+    const mult = dir === "asc" ? 1 : -1;
+    if (sort === "need") {
+      return a.vehicleNeed.localeCompare(b.vehicleNeed) * mult;
+    }
+    if (sort === "dates") {
+      return ((a.pickupDate ? new Date(a.pickupDate).getTime() : 0) - (b.pickupDate ? new Date(b.pickupDate).getTime() : 0)) * mult;
+    }
+    return 0;
+  });
 
   const countMap = new Map(counts.map((c) => [c.status, c._count._all]));
   const totalCount = counts.reduce((sum, c) => sum + c._count._all, 0);
@@ -68,13 +88,13 @@ export default async function InquiriesPage({
           <table className="w-full text-left text-sm">
             <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
               <tr>
-                <th className="p-3">Created</th>
-                <th className="p-3">Name / Message</th>
-                <th className="p-3">Contact</th>
-                <th className="p-3">Need</th>
-                <th className="p-3">Dates</th>
-                <th className="p-3">Location</th>
-                <th className="p-3">Status</th>
+                <SortableTh label="Created" column="created" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/inquiries" />
+                <SortableTh label="Name / Message" column="name" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/inquiries" />
+                <SortableTh label="Contact" column="phone" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/inquiries" />
+                <SortableTh label="Need" column="need" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/inquiries" />
+                <SortableTh label="Dates" column="dates" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/inquiries" />
+                <SortableTh label="Location" column="location" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/inquiries" />
+                <SortableTh label="Status" column="status" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/inquiries" />
                 <th className="p-3 text-right">Actions</th>
               </tr>
             </thead>

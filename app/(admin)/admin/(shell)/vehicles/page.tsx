@@ -4,19 +4,24 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth/guard";
 import { formatNZD } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
+import { VehicleArchiveButton } from "@/components/admin/vehicle-archive-button";
+import { SortableTh } from "@/components/admin/sortable-th";
 
 export const metadata = { title: "Vehicles · Admin" };
 
 export default async function VehiclesListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; status?: string; archived?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; status?: string; archived?: string; sort?: string; dir?: string }>;
 }) {
   const auth = await requireAdmin();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
   const sp = await searchParams;
   const archived = sp.archived === "1";
+  const sort = sp.sort ?? "updatedAt";
+  const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
+  const sortParams = { q: sp.q, category: sp.category, status: sp.status, archived: sp.archived };
 
   const vehicles = await prisma.vehicle.findMany({
     where: {
@@ -32,7 +37,14 @@ export default async function VehiclesListPage({
       ...(sp.status ? { status: sp.status } : {}),
     },
     include: { category: true, location: true },
-    orderBy: { updatedAt: "desc" },
+    orderBy:
+      sort === "rego" ? { rego: dir }
+      : sort === "vehicle" ? { make: dir }
+      : sort === "category" ? { category: { name: dir } }
+      : sort === "location" ? { location: { name: dir } }
+      : sort === "status" ? { status: dir }
+      : sort === "daily" ? { dailyRate: dir }
+      : { updatedAt: dir },
   });
 
   const categories = await prisma.vehicleCategory.findMany({ orderBy: { name: "asc" } });
@@ -70,22 +82,29 @@ export default async function VehiclesListPage({
         <div className="flex gap-2">
           <button type="submit" className="rounded-sm bg-bush px-3 py-2 text-sm font-medium text-bone">Filter</button>
           <Link href="/admin/vehicles" className="rounded-sm border border-ink px-3 py-2 text-sm font-medium text-ink">Reset</Link>
-          <Link href={archived ? "/admin/vehicles" : "/admin/vehicles?archived=1"} className="rounded-sm border border-fog px-3 py-2 text-xs text-stone">
-            {archived ? "Active" : "Archived"}
+          <Link
+            href={archived ? "/admin/vehicles" : "/admin/vehicles?archived=1"}
+            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-sm border px-3 py-2 text-xs font-semibold transition-colors ${
+              archived
+                ? "border-rust bg-rust/10 text-rust hover:bg-rust hover:text-white"
+                : "border-ink/30 bg-white text-ink hover:border-ink hover:bg-bone"
+            }`}
+          >
+            {archived ? "View active" : "View archived"}
           </Link>
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-sm border border-fog bg-white">
+      <div className="overflow-visible rounded-sm border border-fog bg-white">
         <table className="w-full text-left text-sm">
           <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
             <tr>
-              <th className="p-3">Rego</th>
-              <th className="p-3">Make / model</th>
-              <th className="p-3">Category</th>
-              <th className="p-3">Location</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Daily</th>
+              <SortableTh label="Rego" column="rego" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/vehicles" />
+              <SortableTh label="Make / model" column="vehicle" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/vehicles" />
+              <SortableTh label="Category" column="category" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/vehicles" />
+              <SortableTh label="Location" column="location" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/vehicles" />
+              <SortableTh label="Status" column="status" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/vehicles" />
+              <SortableTh label="Daily" column="daily" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/vehicles" />
               <th className="p-3"></th>
             </tr>
           </thead>
@@ -105,9 +124,18 @@ export default async function VehiclesListPage({
                 </td>
                 <td className="p-3 price-mono text-xs">{formatNZD(v.dailyRate)}</td>
                 <td className="p-3 text-right">
-                  <Link href={`/admin/vehicles/${v.id}`} className="text-xs font-medium text-rust hover:underline">View</Link>
-                  {" · "}
-                  <Link href={`/admin/vehicles/${v.id}/edit`} className="text-xs font-medium text-rust hover:underline">Edit</Link>
+                  <div className="inline-flex items-center justify-end gap-2">
+                    <Link href={`/admin/vehicles/${v.id}`} className="text-xs font-medium text-rust hover:underline">View</Link>
+                    <span className="text-stone/40">·</span>
+                    <Link href={`/admin/vehicles/${v.id}/edit`} className="text-xs font-medium text-rust hover:underline">Edit</Link>
+                    <span className="text-stone/40">·</span>
+                    <VehicleArchiveButton
+                      vehicleId={v.id}
+                      archived={v.archived}
+                      rego={v.rego}
+                      compact
+                    />
+                  </div>
                 </td>
               </tr>
             ))}

@@ -8,6 +8,7 @@ export const CALENDAR_DEFAULT_STATUSES = [
   "Reserved",
   "Confirmed",
   "Hired",
+  "Overdue",
   "Returned",
   "Closed",
 ] as const;
@@ -60,7 +61,7 @@ export async function getCalendarData(args: {
   const rangeEnd = nzDateTimeToUtc(args.rangeEndIso, "23:59");
 
   const allowedStatuses = args.statuses && args.statuses.length > 0
-    ? args.statuses
+    ? Array.from(new Set([...args.statuses, ...(args.statuses.includes("Hired") ? ["Overdue"] : [])]))
     : [...CALENDAR_DEFAULT_STATUSES];
 
   const [vehicles, bookings, blocks] = await Promise.all([
@@ -109,14 +110,17 @@ export async function getCalendarData(args: {
 
   const vehicleIds = new Set(calendarVehicles.map((v) => v.id));
 
+  const now = new Date();
   const calendarBookings: CalendarBooking[] = bookings
     .filter((b) => b.vehicleId && vehicleIds.has(b.vehicleId))
     .map((b) => {
       const refundedAmount = b.refunds.reduce((s, r) => s + r.amount, 0);
+      const effectiveStatus =
+        b.status === "Hired" && b.returnDate < now ? "Overdue" : b.status;
       return {
         id: b.id,
         reference: b.reference,
-        status: b.status,
+        status: effectiveStatus,
         vehicleId: b.vehicleId,
         vehicleRego: b.vehicle?.rego ?? null,
         customerName: b.guestName ?? "Guest",
