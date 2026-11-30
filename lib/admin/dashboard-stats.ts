@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { nzDayRange, nzWeekStart, nzMonthStart } from "./nz-range";
+import { fmtNZ } from "@/lib/nz-time";
+import { computeDays } from "@/lib/pricing";
 
 export type DashboardStats = Awaited<ReturnType<typeof getDashboardStats>>;
 
@@ -165,7 +167,12 @@ export async function getDashboardStats() {
       vehicleRego: b.vehicle?.rego ?? null,
       vehicleName: b.vehicle ? `${b.vehicle.make} ${b.vehicle.model}` : "Unallocated",
       pickupAt: b.pickupDate,
+      returnAt: b.returnDate,
+      pickupDateLabel: fmtNZ(b.pickupDate),
+      returnDateLabel: fmtNZ(b.returnDate),
+      days: computeDays(b.pickupDate, b.returnDate),
       pickupTime: b.pickupTime,
+      returnTime: b.returnTime,
       location: b.pickupLocation.name,
       status: b.status,
     })),
@@ -179,7 +186,12 @@ export async function getDashboardStats() {
         customerPhone: b.guestPhone,
         vehicleRego: b.vehicle?.rego ?? null,
         vehicleName: b.vehicle ? `${b.vehicle.make} ${b.vehicle.model}` : "Unallocated",
+        pickupAt: b.pickupDate,
+        pickupDateLabel: fmtNZ(b.pickupDate),
         returnAt,
+        returnDateLabel: fmtNZ(b.returnDate),
+        days: computeDays(b.pickupDate, b.returnDate),
+        pickupTime: b.pickupTime,
         returnTime: b.returnTime,
         location: b.returnLocation.name,
         status: b.status,

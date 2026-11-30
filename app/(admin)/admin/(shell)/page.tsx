@@ -210,15 +210,6 @@ export default async function AdminDashboardPage() {
       )}
 
       <section>
-        <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-stone">REVENUE</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <RevenueKpi label="Today" value={formatNZD(stats.revenue.today)} />
-          <RevenueKpi label="Week to date" value={formatNZD(stats.revenue.wtd)} />
-          <RevenueKpi label="Month to date" value={formatNZD(stats.revenue.mtd)} />
-        </div>
-      </section>
-
-      <section>
         <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-stone">OPERATIONS</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Active bookings" value={String(stats.counts.activeBookings)} href="/admin/bookings?status=Confirmed" />
@@ -227,6 +218,73 @@ export default async function AdminDashboardPage() {
           <Kpi label="Fleet utilisation" value={`${stats.utilisationPct}%`} hint={`${stats.counts.vehiclesOnHire} on hire / ${stats.counts.vehiclesAvailable + stats.counts.vehiclesOnHire} active`} />
         </div>
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-sm border border-fog bg-white">
+          <div className="flex items-baseline justify-between border-b border-fog px-4 py-3">
+            <p className="eyebrow">TODAY'S PICKUPS</p>
+            <Link href="/admin/pickups" className="text-xs text-rust hover:underline">See all &rarr;</Link>
+          </div>
+          {stats.todayPickups.length === 0 ? (
+            <p className="p-4 text-sm text-stone">Nothing scheduled.</p>
+          ) : (
+            <ul className="divide-y divide-fog/60">
+              {stats.todayPickups.slice(0, 4).map((b) => (
+                <li key={b.id} className="group relative px-4 py-3 hover:bg-bone/50">
+                  <Link href={`/admin/bookings/${b.id}`} className="flex items-start justify-between gap-3 text-sm hover:text-rust">
+                    <div className="min-w-0">
+                      <p className="text-ink">{b.customerName} <span className="text-xs text-stone">- {b.reference}</span></p>
+                      <p className="text-xs text-stone">{b.vehicleName} - {b.location} - {b.pickupTime}</p>
+                    </div>
+                    <span className="shrink-0 text-xs text-rust">View</span>
+                  </Link>
+                  <div className="pointer-events-none invisible absolute right-4 top-full z-30 mt-1 w-64 rounded-sm border border-fog bg-white p-3 text-xs text-ink opacity-0 shadow-md transition-opacity group-hover:visible group-hover:opacity-100">
+                    <p className="font-semibold text-rust">{b.reference}</p>
+                    <p className="mt-1 text-stone">Rego: <span className="price-mono font-medium text-ink">{b.vehicleRego ?? "Unallocated"}</span></p>
+                    <p className="text-stone">Pickup: <span className="font-medium text-ink">{b.pickupDateLabel} ({b.pickupTime})</span></p>
+                    <p className="text-stone">Return: <span className="font-medium text-ink">{b.returnDateLabel} ({b.returnTime})</span></p>
+                    <p className="text-stone">Duration: <span className="font-medium text-ink">{b.days} day{b.days === 1 ? "" : "s"}</span></p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-sm border border-fog bg-white">
+          <div className="flex items-baseline justify-between border-b border-fog px-4 py-3">
+            <p className="eyebrow">TODAY'S RETURNS</p>
+            <Link href="/admin/pickups?tab=returns" className="text-xs text-rust hover:underline">See all &rarr;</Link>
+          </div>
+          {stats.todayReturns.length === 0 ? (
+            <p className="p-4 text-sm text-stone">Nothing scheduled.</p>
+          ) : (
+            <ul className="divide-y divide-fog/60">
+              {stats.todayReturns.slice(0, 4).map((b) => (
+                <li key={b.id} className="group relative px-4 py-3 hover:bg-bone/50">
+                  <Link href={`/admin/bookings/${b.id}`} className={`flex items-start justify-between gap-3 text-sm hover:text-rust ${b.isLate ? "text-error" : ""}`}>
+                    <div className="min-w-0">
+                      <p className={b.isLate ? "text-error" : "text-ink"}>
+                        {b.customerName} <span className="text-xs text-stone">- {b.reference}</span>
+                        {b.isLate && <span className="ml-2 rounded-sm bg-error/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-error">Late</span>}
+                      </p>
+                      <p className="text-xs text-stone">{b.vehicleName} - {b.location} - {b.returnTime}</p>
+                    </div>
+                    <span className="shrink-0 text-xs text-rust">View</span>
+                  </Link>
+                  <div className="pointer-events-none invisible absolute right-4 top-full z-30 mt-1 w-64 rounded-sm border border-fog bg-white p-3 text-xs text-ink opacity-0 shadow-md transition-opacity group-hover:visible group-hover:opacity-100">
+                    <p className="font-semibold text-rust">{b.reference}</p>
+                    <p className="mt-1 text-stone">Rego: <span className="price-mono font-medium text-ink">{b.vehicleRego ?? "Unallocated"}</span></p>
+                    <p className="text-stone">Pickup: <span className="font-medium text-ink">{b.pickupDateLabel} ({b.pickupTime})</span></p>
+                    <p className="text-stone">Return: <span className="font-medium text-ink">{b.returnDateLabel} ({b.returnTime})</span></p>
+                    <p className="text-stone">Duration: <span className="font-medium text-ink">{b.days} day{b.days === 1 ? "" : "s"}</span></p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
       {stats.complianceAlerts.length > 0 && (
         <section className="rounded-sm border border-fog bg-white">
@@ -259,58 +317,14 @@ export default async function AdminDashboardPage() {
         </section>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-sm border border-fog bg-white">
-          <div className="flex items-baseline justify-between border-b border-fog px-4 py-3">
-            <p className="eyebrow">TODAY'S PICKUPS</p>
-            <Link href="/admin/pickups" className="text-xs text-rust hover:underline">See all &rarr;</Link>
-          </div>
-          {stats.todayPickups.length === 0 ? (
-            <p className="p-4 text-sm text-stone">Nothing scheduled.</p>
-          ) : (
-            <ul className="divide-y divide-fog/60">
-              {stats.todayPickups.slice(0, 4).map((b) => (
-                <li key={b.id} className="px-4 py-3">
-                  <Link href={`/admin/bookings/${b.id}`} className="flex items-start justify-between gap-3 text-sm hover:text-rust">
-                    <div className="min-w-0">
-                      <p className="text-ink">{b.customerName} <span className="text-xs text-stone">- {b.reference}</span></p>
-                      <p className="text-xs text-stone">{b.vehicleName} - {b.location} - {b.pickupTime}</p>
-                    </div>
-                    <span className="shrink-0 text-xs text-rust">View</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="rounded-sm border border-fog bg-white">
-          <div className="flex items-baseline justify-between border-b border-fog px-4 py-3">
-            <p className="eyebrow">TODAY'S RETURNS</p>
-            <Link href="/admin/pickups?tab=returns" className="text-xs text-rust hover:underline">See all &rarr;</Link>
-          </div>
-          {stats.todayReturns.length === 0 ? (
-            <p className="p-4 text-sm text-stone">Nothing scheduled.</p>
-          ) : (
-            <ul className="divide-y divide-fog/60">
-              {stats.todayReturns.slice(0, 4).map((b) => (
-                <li key={b.id} className="px-4 py-3">
-                  <Link href={`/admin/bookings/${b.id}`} className={`flex items-start justify-between gap-3 text-sm hover:text-rust ${b.isLate ? "text-error" : ""}`}>
-                    <div className="min-w-0">
-                      <p className={b.isLate ? "text-error" : "text-ink"}>
-                        {b.customerName} <span className="text-xs text-stone">- {b.reference}</span>
-                        {b.isLate && <span className="ml-2 rounded-sm bg-error/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-error">Late</span>}
-                      </p>
-                      <p className="text-xs text-stone">{b.vehicleName} - {b.location} - {b.returnTime}</p>
-                    </div>
-                    <span className="shrink-0 text-xs text-rust">View</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+      <section>
+        <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-stone">REVENUE</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <RevenueKpi label="Today" value={formatNZD(stats.revenue.today)} />
+          <RevenueKpi label="Week to date" value={formatNZD(stats.revenue.wtd)} />
+          <RevenueKpi label="Month to date" value={formatNZD(stats.revenue.mtd)} />
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-sm border border-fog bg-white">
