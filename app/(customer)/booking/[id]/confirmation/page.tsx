@@ -173,6 +173,12 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
             >
               Pay now to confirm instantly
             </Link>
+            <a
+              href={`/api/bookings/${booking.id}/pdf`}
+              className="rounded-xl border border-bush bg-bush/5 px-5 py-2.5 text-sm font-semibold text-bush hover:bg-bush hover:text-bone"
+            >
+              Download Reservation PDF
+            </a>
             <Link
               href={`/booking/${booking.id}/cancel`}
               className="rounded-xl border border-fog bg-white px-5 py-2.5 text-sm font-semibold text-stone hover:border-error hover:text-error"
@@ -282,9 +288,15 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href={`/api/bookings/${booking.id}/pdf`}
+            className="rounded-xl bg-rust px-5 py-2.5 text-sm font-semibold text-white hover:bg-rust-dark"
+          >
+            Download Booking PDF
+          </a>
           <Link
             href={`/booking/${booking.id}/receipt`}
-            className="rounded-xl bg-rust px-5 py-2.5 text-sm font-semibold text-white hover:bg-rust-dark"
+            className="rounded-xl border border-ink bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-ink hover:text-bone"
           >
             View / print receipt
           </Link>

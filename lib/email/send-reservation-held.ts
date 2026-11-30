@@ -2,6 +2,7 @@ import { getResend, FROM_EMAIL } from "./resend";
 import type { Booking, Vehicle, Location } from "@prisma/client";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { formatNZD } from "@/lib/format";
+import { generateBookingPdfBuffer } from "@/lib/pdf/generate-booking-pdf";
 
 type Data = {
   booking: Booking;
@@ -23,6 +24,24 @@ export async function sendReservationHeldEmail({
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const payUrl = `${appUrl}/booking/${booking.id}/payment`;
+  const pdfUrl = booking.accessToken
+    ? `${appUrl}/api/bookings/${booking.id}/pdf?token=${encodeURIComponent(booking.accessToken)}`
+    : payUrl;
+
+  let attachments: { filename: string; content: Buffer }[] = [];
+  try {
+    const generated = await generateBookingPdfBuffer(booking.id);
+    if (generated) {
+      attachments = [
+        {
+          filename: `ferndrive-reservation-${booking.reference}.pdf`,
+          content: generated.buffer,
+        },
+      ];
+    }
+  } catch (e) {
+    console.error("[email] Reservation PDF generation failed:", e);
+  }
 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
@@ -31,7 +50,7 @@ export async function sendReservationHeldEmail({
       <p style="color:#7A756C;line-height:1.6;margin:0 0 16px">
         Hi ${booking.guestName ?? "there"} - thanks for your interest in the
         <strong>${vehicle.make} ${vehicle.model}</strong>. We've logged your
-        reservation request. Reference:
+        reservation request and attached your reservation summary PDF. Reference:
         <strong style="font-family:ui-monospace,monospace;color:#1C1B18">${booking.reference}</strong>.
       </p>
 
@@ -51,8 +70,11 @@ export async function sendReservationHeldEmail({
       </p>
 
       <p style="margin:24px 0">
-        <a href="${payUrl}" style="display:inline-block;background:#B8542A;color:#fff;padding:12px 24px;border-radius:4px;text-decoration:none;font-weight:500">
+        <a href="${payUrl}" style="display:inline-block;background:#B8542A;color:#fff;padding:12px 24px;border-radius:4px;text-decoration:none;font-weight:500;margin-right:10px">
           Pay now and confirm
+        </a>
+        <a href="${pdfUrl}" style="display:inline-block;background:#2A4D3A;color:#F7F4EE;padding:12px 20px;border-radius:4px;text-decoration:none;font-weight:500">
+          Download PDF
         </a>
       </p>
 
@@ -73,6 +95,7 @@ export async function sendReservationHeldEmail({
       to,
       subject: `Your FernDrive reservation - ${booking.reference}`,
       html,
+      ...(attachments.length > 0 ? { attachments } : {}),
     });
     if (error) console.error("[email] reservation-held send failed:", error);
   } catch (e) {
