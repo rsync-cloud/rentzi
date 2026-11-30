@@ -10,13 +10,17 @@ export async function getDashboardStats() {
   const weekStart = nzWeekStart();
   const monthStart = nzMonthStart();
   const now = new Date();
-  const next7Days = new Date(now.getTime() + 7 * 86_400_000);
-  const next30Days = new Date(now.getTime() + 30 * 86_400_000);
+  const next7Days = new Date(todayStart.getTime() + 7 * 86_400_000);
+  const next30Days = new Date(todayStart.getTime() + 30 * 86_400_000);
+  const next365Days = new Date(todayStart.getTime() + 365 * 86_400_000);
 
   const [
     revenueToday,
     revenueWtd,
     revenueMtd,
+    futureNextWeek,
+    futureNextMonth,
+    futureNext365Days,
     activeBookings,
     todaysPickupsRaw,
     todaysReturnsRaw,
@@ -38,6 +42,30 @@ export async function getDashboardStats() {
     prisma.payment.aggregate({
       where: { status: "succeeded", createdAt: { gte: monthStart } },
       _sum: { amount: true },
+    }),
+    prisma.booking.aggregate({
+      where: {
+        status: { in: ["Reserved", "Confirmed", "Hired"] },
+        pickupDate: { gte: todayStart, lt: next7Days },
+      },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
+    }),
+    prisma.booking.aggregate({
+      where: {
+        status: { in: ["Reserved", "Confirmed", "Hired"] },
+        pickupDate: { gte: todayStart, lt: next30Days },
+      },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
+    }),
+    prisma.booking.aggregate({
+      where: {
+        status: { in: ["Reserved", "Confirmed", "Hired"] },
+        pickupDate: { gte: todayStart, lt: next365Days },
+      },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
     }),
     prisma.booking.count({
       where: { status: { in: ["Confirmed", "Hired"] } },
@@ -145,6 +173,12 @@ export async function getDashboardStats() {
       today: revenueToday._sum.amount ?? 0,
       wtd: revenueWtd._sum.amount ?? 0,
       mtd: revenueMtd._sum.amount ?? 0,
+      nextWeek: futureNextWeek._sum.totalAmount ?? 0,
+      nextWeekCount: futureNextWeek._count._all,
+      nextMonth: futureNextMonth._sum.totalAmount ?? 0,
+      nextMonthCount: futureNextMonth._count._all,
+      next365Days: futureNext365Days._sum.totalAmount ?? 0,
+      next365DaysCount: futureNext365Days._count._all,
     },
     counts: {
       activeBookings,

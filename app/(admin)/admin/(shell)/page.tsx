@@ -4,6 +4,7 @@ import { requireRead } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 import { getDashboardStats } from "@/lib/admin/dashboard-stats";
 import { formatNZD } from "@/lib/format";
+import { RevenueSection } from "@/components/admin/revenue-section";
 import { fmtNZ } from "@/lib/nz-time";
 import { DashboardAutoRefresh } from "@/components/admin/dashboard-auto-refresh";
 import { NzClock } from "@/components/admin/nz-clock";
@@ -317,14 +318,7 @@ export default async function AdminDashboardPage() {
         </section>
       )}
 
-      <section>
-        <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-stone">REVENUE</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <RevenueKpi label="Today" value={formatNZD(stats.revenue.today)} />
-          <RevenueKpi label="Week to date" value={formatNZD(stats.revenue.wtd)} />
-          <RevenueKpi label="Month to date" value={formatNZD(stats.revenue.mtd)} />
-        </div>
-      </section>
+      <RevenueSection revenue={stats.revenue} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-sm border border-fog bg-white">
@@ -419,11 +413,4 @@ function Kpi({ label, value, hint, href }: {
   );
 }
 
-function RevenueKpi({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-sm border border-fog bg-white p-4">
-      <p className="text-xs font-medium text-stone">{label}</p>
-      <p className="price-mono mt-2 text-3xl font-medium text-ink">{value}</p>
-    </div>
-  );
-}
+
