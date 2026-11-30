@@ -3,133 +3,413 @@ import { redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
 import { getComplianceRows } from "@/lib/admin/maintenance-data";
 import { fmtNZ } from "@/lib/nz-time";
-import { SortableTh } from "@/components/admin/sortable-th";
+import { FieldHint } from "@/components/ui/field-hint";
 
-export const metadata = { title: "Maintenance" };
+export const metadata = { title: "Maintenance & compliance" };
 
-const SEVERITY_STYLES: Record<string, string> = {
-  overdue: "bg-error/10 text-error font-medium",
-  urgent: "bg-error/5 text-error",
-  warning: "bg-warning/10 text-warning",
-  ok: "text-ink",
-};
+type HorizonFilter = "all" | "expired" | "due_soon" | "within_30_days";
+type SortColumn =
+  | "rego"
+  | "vehicle"
+  | "location"
+  | "odometer"
+  | "wof"
+  | "regoExpiry"
+  | "serviceDue"
+  | "inspection"
+  | "blocks";
+type SortDir = "asc" | "desc";
 
-function DateCell({ date, severity }: { date: Date | null; severity: string }) {
+const VALID_COLUMNS: SortColumn[] = [
+  "rego",
+  "vehicle",
+  "location",
+  "odometer",
+  "wof",
+  "regoExpiry",
+  "serviceDue",
+  "inspection",
+  "blocks",
+];
+
+function classifyDateHorizon(
+  date: Date | null,
+  now: Date,
+): "expired" | "due_soon" | "within_30_days" | "ok" {
+  if (!date) return "ok";
+  const days = Math.ceil((date.getTime() - now.getTime()) / 86_400_000);
+  if (days < 0) return "expired";
+  if (days <= 7) return "due_soon";
+  if (days <= 30) return "within_30_days";
+  return "ok";
+}
+
+function getRowHorizon(
+  dates: Array<Date | null>,
+  now: Date,
+): "expired" | "due_soon" | "within_30_days" | "ok" {
+  const horizons = dates.map((d) => classifyDateHorizon(d, now));
+  if (horizons.includes("expired")) return "expired";
+  if (horizons.includes("due_soon")) return "due_soon";
+  if (horizons.includes("within_30_days")) return "within_30_days";
+  return "ok";
+}
+
+function buildUrl(params: {
+  filter?: HorizonFilter;
+  q?: string;
+  sort?: string;
+  dir?: SortDir;
+}) {
+  const sp = new URLSearchParams();
+  if (params.filter && params.filter !== "all") sp.set("filter", params.filter);
+  if (params.q && params.q.trim()) sp.set("q", params.q.trim());
+  if (params.sort) sp.set("sort", params.sort);
+  if (params.dir) sp.set("dir", params.dir);
+  const qs = sp.toString();
+  return qs ? `/admin/maintenance?${qs}` : "/admin/maintenance";
+}
+
+function DateCell({ date, now }: { date: Date | null; now: Date }) {
   if (!date) return <span className="text-xs text-stone">-</span>;
-  const days = Math.floor((date.getTime() - Date.now()) / 86_400_000);
-  const suffix = days < 0 ? ` (${Math.abs(days)}d overdue)` : days <= 30 ? ` (${days}d)` : "";
+  const days = Math.floor((date.getTime() - now.getTime()) / 86_400_000);
+  const horizon = classifyDateHorizon(date, now);
+  const suffix =
+    days < 0 ? ` (${Math.abs(days)}d overdue)` : days <= 30 ? ` (${days}d)` : "";
+
+  const styleClass =
+    horizon === "expired"
+      ? "bg-error/10 px-1.5 py-0.5 rounded-sm text-error font-medium"
+      : horizon === "due_soon"
+        ? "bg-warning/15 px-1.5 py-0.5 rounded-sm text-ink font-medium"
+        : horizon === "within_30_days"
+          ? "text-ink font-medium"
+          : "text-ink";
+
   return (
-    <span className={`text-xs ${SEVERITY_STYLES[severity] ?? ""}`}>
-      {fmtNZ(date)}{suffix}
+    <span className={`text-xs whitespace-nowrap ${styleClass}`}>
+      {fmtNZ(date)}
+      {suffix}
     </span>
   );
 }
 
-export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string }> }) {
-  const sp = await searchParams;
-  const sort = sp.sort ?? "";
-  const dir: "asc" | "desc" = sp.dir === "desc" ? "desc" : "asc";
-  const sortParams: Record<string, string | undefined> = {};
+export default async function MaintenancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string; q?: string; sort?: string; dir?: string }>;
+}) {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
-  const rawRows = await getComplianceRows();
-  const rows = [...rawRows].sort((a, b) => {
-    const mult = dir === "asc" ? 1 : -1;
-    switch (sort) {
-      case "rego": return a.rego.localeCompare(b.rego) * mult;
-      case "vehicle": return `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`) * mult;
-      case "location": return a.location.localeCompare(b.location) * mult;
-      case "odometer": return (a.odometer - b.odometer) * mult;
-      case "wof": return ((a.wofExpiry?.getTime() ?? 0) - (b.wofExpiry?.getTime() ?? 0)) * mult;
-      case "regoExpiry": return ((a.regoExpiry?.getTime() ?? 0) - (b.regoExpiry?.getTime() ?? 0)) * mult;
-      case "serviceDue": return ((a.serviceDueDate?.getTime() ?? 0) - (b.serviceDueDate?.getTime() ?? 0)) * mult;
-      case "inspection": return ((a.inspectionExpiry?.getTime() ?? 0) - (b.inspectionExpiry?.getTime() ?? 0)) * mult;
-      case "blocks": return (a.activeBlockCount - b.activeBlockCount) * mult;
-      default: return 0;
-    }
-  });
+  const sp = await searchParams;
+  const activeFilter: HorizonFilter =
+    sp.filter === "expired" || sp.filter === "due_soon" || sp.filter === "within_30_days"
+      ? sp.filter
+      : "all";
+  const queryText = (sp.q ?? "").trim().toLowerCase();
+  const sort: SortColumn = VALID_COLUMNS.includes(sp.sort as SortColumn)
+    ? (sp.sort as SortColumn)
+    : "wof";
+  const dir: SortDir = sp.dir === "desc" ? "desc" : "asc";
   const now = new Date();
-  const badge = (date: Date | null) => {
-    if (!date) return "ok";
-    const days = Math.floor((date.getTime() - now.getTime()) / 86_400_000);
-    if (days < 0) return "overdue";
-    if (days <= 7) return "urgent";
-    if (days <= 30) return "warning";
-    return "ok";
-  };
 
-  const counts = {
-    overdue: rows.filter((r) => r.worstSeverity === "overdue").length,
-    urgent: rows.filter((r) => r.worstSeverity === "urgent").length,
-    warning: rows.filter((r) => r.worstSeverity === "warning").length,
+  const rawRows = await getComplianceRows();
+
+  const enriched = rawRows.map((r) => {
+    const horizon = getRowHorizon(
+      [r.wofExpiry, r.regoExpiry, r.serviceDueDate, r.inspectionExpiry],
+      now,
+    );
+    return { ...r, horizon };
+  });
+
+  const overdueCount = enriched.filter((r) => r.horizon === "expired").length;
+  const dueSoonCount = enriched.filter((r) => r.horizon === "due_soon").length;
+  const within30Count = enriched.filter(
+    (r) => r.horizon === "due_soon" || r.horizon === "within_30_days",
+  ).length;
+
+  const filtered = enriched
+    .filter((r) => {
+      if (activeFilter === "expired" && r.horizon !== "expired") return false;
+      if (activeFilter === "due_soon" && r.horizon !== "due_soon") return false;
+      if (
+        activeFilter === "within_30_days" &&
+        !(r.horizon === "due_soon" || r.horizon === "within_30_days")
+      ) {
+        return false;
+      }
+      if (queryText) {
+        const hay = `${r.rego} ${r.make} ${r.model} ${r.year} ${r.location}`.toLowerCase();
+        if (!hay.includes(queryText)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const mult = dir === "asc" ? 1 : -1;
+      switch (sort) {
+        case "rego":
+          return a.rego.localeCompare(b.rego) * mult;
+        case "vehicle":
+          return `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`) * mult;
+        case "location":
+          return a.location.localeCompare(b.location) * mult;
+        case "odometer":
+          return (a.odometer - b.odometer) * mult;
+        case "regoExpiry":
+          return ((a.regoExpiry?.getTime() ?? 0) - (b.regoExpiry?.getTime() ?? 0)) * mult;
+        case "serviceDue":
+          return ((a.serviceDueDate?.getTime() ?? 0) - (b.serviceDueDate?.getTime() ?? 0)) * mult;
+        case "inspection":
+          return ((a.inspectionExpiry?.getTime() ?? 0) - (b.inspectionExpiry?.getTime() ?? 0)) * mult;
+        case "blocks":
+          return (a.activeBlockCount - b.activeBlockCount) * mult;
+        case "wof":
+        default:
+          return ((a.wofExpiry?.getTime() ?? 0) - (b.wofExpiry?.getTime() ?? 0)) * mult;
+      }
+    });
+
+  const filterTabs: { key: HorizonFilter; label: string; count: number; hint: string }[] = [
+    {
+      key: "all",
+      label: "All vehicles",
+      count: enriched.length,
+      hint: "Shows all active fleet vehicles and their WOF, registration, service, and inspection dates.",
+    },
+    {
+      key: "expired",
+      label: "Expired",
+      count: overdueCount,
+      hint: "Vehicles with at least one compliance or service date already in the past (overdue).",
+    },
+    {
+      key: "due_soon",
+      label: "Due soon",
+      count: dueSoonCount,
+      hint: "Vehicles with a compliance or service date due within the next 7 days.",
+    },
+    {
+      key: "within_30_days",
+      label: "Within 30 days",
+      count: within30Count,
+      hint: "Vehicles with a compliance or service date falling within the next 30 days.",
+    },
+  ];
+
+  const renderSortTh = (col: SortColumn, label: string, alignRight = false) => {
+    const isSorted = sort === col;
+    const nextDir: SortDir = isSorted && dir === "asc" ? "desc" : "asc";
+    const arrow = isSorted ? (dir === "asc" ? "↑" : "↓") : "↕";
+    const href = buildUrl({ filter: activeFilter, q: sp.q, sort: col, dir: nextDir });
+
+    return (
+      <th className={`p-3 ${alignRight ? "text-right" : ""}`}>
+        <Link
+          href={href}
+          className={`inline-flex items-center gap-1 hover:text-ink ${
+            isSorted ? "font-semibold text-ink" : ""
+          }`}
+        >
+          <span>{label}</span>
+          <span className="text-[11px]">{arrow}</span>
+        </Link>
+      </th>
+    );
   };
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="eyebrow">FLEET</p>
-        <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">Maintenance & compliance</h1>
-        <p className="mt-1 text-sm text-stone">
-          {rows.length} vehicles
-          {counts.overdue > 0 && <span className="ml-2 rounded-sm bg-error/10 px-2 py-0.5 text-xs text-error">{counts.overdue} overdue</span>}
-          {counts.urgent > 0 && <span className="ml-2 rounded-sm bg-error/5 px-2 py-0.5 text-xs text-error">{counts.urgent} due soon</span>}
-          {counts.warning > 0 && <span className="ml-2 rounded-sm bg-warning/10 px-2 py-0.5 text-xs text-warning">{counts.warning} within 30 days</span>}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-fog pb-4">
+        <div>
+          <p className="eyebrow">FLEET</p>
+          <h1 className="mt-1.5 text-2xl font-display font-semibold text-ink md:text-3xl">
+            Maintenance &amp; compliance
+          </h1>
+          <p className="mt-1 text-sm text-stone">
+            {enriched.length} active vehicles · Click any vehicle row to update expiries, log service/inspection records, or manage blocks.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1 rounded-sm border border-error/30 bg-error/10 px-2.5 py-1 font-medium text-error">
+            {overdueCount} overdue
+            <FieldHint text="1 overdue means 1 vehicle has a compliance or service date that has already passed." />
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-sm border border-warning/30 bg-warning/15 px-2.5 py-1 font-medium text-ink">
+            {dueSoonCount} due soon
+            <FieldHint text="1 due soon means 1 vehicle has a compliance or service date within the next 7 days." />
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-sm border border-fog bg-white px-2.5 py-1 font-medium text-ink">
+            {within30Count} within 30 days
+            <FieldHint text="1 within 30 days means 1 vehicle has a compliance or service date within the next 30 days." />
+          </span>
+        </div>
       </header>
 
-      {rows.length === 0 ? (
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-sm border border-fog bg-white p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-stone">
+              Service vs. Inspection
+            </span>
+            <FieldHint text="Service covers scheduled mechanical care (oil, filters, brakes, service-due date/odometer). Inspection covers periodic safety & compliance checks (WOF, COF, inspection expiry)." />
+          </div>
+          <p className="mt-2 text-sm font-medium text-ink">Mechanical service vs. safety inspection</p>
+          <p className="mt-1 text-xs text-stone">
+            Service maintains mechanical health; Inspection verifies roadworthiness and compliance dates.
+          </p>
+        </div>
+
+        <div className="rounded-sm border border-fog bg-white p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-stone">
+              Due Soon Logic
+            </span>
+            <FieldHint text="Past dates are Expired (overdue); dates within 7 days are flagged as Due soon for immediate action; dates within 30 days appear under Within 30 days for forward planning." />
+          </div>
+          <p className="mt-2 text-sm font-medium text-ink">7-day urgent · 30-day window</p>
+          <p className="mt-1 text-xs text-stone">
+            Past date = Expired · Within 7 days = Due soon · Within 30 days = 30-day horizon.
+          </p>
+        </div>
+
+        <div className="rounded-sm border border-fog bg-white p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-stone">
+              Status Counters
+            </span>
+            <FieldHint text="Summary counters show exact vehicle counts—for example, 1 overdue, 1 due soon, 1 within 30 days—so staff can prioritize urgent compliance items first." />
+          </div>
+          <p className="mt-2 text-sm font-medium text-ink">Live compliance counts</p>
+          <p className="mt-1 text-xs text-stone">
+            Filter by Expired, Due soon, or Within 30 days, or sort any column below.
+          </p>
+        </div>
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-fog bg-white p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filterTabs.map((tab) => {
+            const isActive = activeFilter === tab.key;
+            const href = buildUrl({ filter: tab.key, q: sp.q, sort, dir });
+            return (
+              <div key={tab.key} className="inline-flex items-center gap-0.5">
+                <Link
+                  href={href}
+                  className={`rounded-sm px-3 py-1.5 text-xs font-medium transition ${
+                    isActive
+                      ? "bg-bush text-white"
+                      : "bg-bone text-ink hover:bg-fog/70"
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </Link>
+                <FieldHint text={tab.hint} />
+              </div>
+            );
+          })}
+        </div>
+
+        <form method="GET" action="/admin/maintenance" className="flex items-center gap-2">
+          {activeFilter !== "all" && <input type="hidden" name="filter" value={activeFilter} />}
+          <input type="hidden" name="sort" value={sort} />
+          <input type="hidden" name="dir" value={dir} />
+          <input
+            type="search"
+            name="q"
+            defaultValue={sp.q ?? ""}
+            placeholder="Search rego, make, model, branch…"
+            className="rounded-sm border border-fog bg-bone px-3 py-1.5 text-xs text-ink placeholder:text-stone focus:border-ink focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="rounded-sm border border-ink bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink hover:text-bone"
+          >
+            Filter
+          </button>
+        </form>
+      </div>
+
+      {filtered.length === 0 ? (
         <div className="rounded-sm border border-fog bg-white p-8 text-center text-sm text-stone">
-          No active vehicles.
+          No vehicles match the selected maintenance filter.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-sm border border-fog bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
               <tr>
-                <SortableTh label="Rego" column="rego" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="Vehicle" column="vehicle" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="Location" column="location" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="Odometer" column="odometer" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="WOF" column="wof" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="Rego expiry" column="regoExpiry" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="Service due" column="serviceDue" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="Inspection" column="inspection" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <SortableTh label="Blocks" column="blocks" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
-                <th className="p-3"></th>
+                {renderSortTh("rego", "Rego")}
+                {renderSortTh("vehicle", "Vehicle")}
+                {renderSortTh("location", "Location")}
+                {renderSortTh("odometer", "Odometer")}
+                {renderSortTh("wof", "WOF")}
+                {renderSortTh("regoExpiry", "Rego expiry")}
+                {renderSortTh("serviceDue", "Service due")}
+                {renderSortTh("inspection", "Inspection")}
+                {renderSortTh("blocks", "Blocks")}
+                <th className="p-3 text-right">Manage</th>
               </tr>
             </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className={`border-t border-fog ${r.worstSeverity === "overdue" ? "bg-error/5" : r.worstSeverity === "urgent" ? "bg-warning/5" : ""}`}>
-                  <td className="p-3 price-mono text-xs">
-                    <span className={`inline-block rounded-sm px-1.5 py-0.5 ${
-                      r.worstSeverity === "overdue" ? "bg-error/10 text-error"
-                      : r.worstSeverity === "urgent" ? "bg-error/5 text-error"
-                      : r.worstSeverity === "warning" ? "bg-warning/10 text-warning"
-                      : "bg-transparent text-ink"
-                    }`}>
-                      {r.rego}
-                    </span>
+            <tbody className="divide-y divide-fog">
+              {filtered.map((r) => (
+                <tr
+                  key={r.id}
+                  className={
+                    r.horizon === "expired"
+                      ? "bg-error/5 hover:bg-error/10"
+                      : r.horizon === "due_soon"
+                        ? "bg-warning/5 hover:bg-warning/10"
+                        : "hover:bg-bone/50"
+                  }
+                >
+                  <td className="p-3 price-mono text-xs font-medium text-ink whitespace-nowrap">
+                    {r.rego}
                   </td>
-                  <td className="p-3 text-ink">{r.make} {r.model} <span className="text-xs text-stone">{r.year}</span></td>
-                  <td className="p-3 text-xs text-stone">{r.location}</td>
-                  <td className="p-3 price-mono text-xs text-stone">{r.odometer.toLocaleString()} km</td>
-                  <td className="p-3"><DateCell date={r.wofExpiry} severity={badge(r.wofExpiry)} /></td>
-                  <td className="p-3"><DateCell date={r.regoExpiry} severity={badge(r.regoExpiry)} /></td>
-                  <td className="p-3"><DateCell date={r.serviceDueDate} severity={badge(r.serviceDueDate)} /></td>
-                  <td className="p-3"><DateCell date={r.inspectionExpiry} severity={badge(r.inspectionExpiry)} /></td>
+                  <td className="p-3 text-ink whitespace-nowrap">
+                    <Link
+                      href={`/admin/vehicles/${r.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-rust hover:underline"
+                    >
+                      {r.make} {r.model} <span className="text-xs text-stone">{r.year}</span>
+                    </Link>
+                  </td>
+                  <td className="p-3 text-xs text-stone whitespace-nowrap">{r.location}</td>
+                  <td className="p-3 price-mono text-xs text-stone whitespace-nowrap">
+                    {r.odometer.toLocaleString()} km
+                  </td>
                   <td className="p-3">
+                    <DateCell date={r.wofExpiry} now={now} />
+                  </td>
+                  <td className="p-3">
+                    <DateCell date={r.regoExpiry} now={now} />
+                  </td>
+                  <td className="p-3">
+                    <DateCell date={r.serviceDueDate} now={now} />
+                  </td>
+                  <td className="p-3">
+                    <DateCell date={r.inspectionExpiry} now={now} />
+                  </td>
+                  <td className="p-3 whitespace-nowrap">
                     {r.activeBlockCount > 0 ? (
-                      <span className="rounded-sm bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">
+                      <span className="rounded-sm bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-ink">
                         {r.activeBlockCount} block{r.activeBlockCount === 1 ? "" : "s"}
                       </span>
                     ) : (
                       <span className="text-xs text-stone">-</span>
                     )}
                   </td>
-                  <td className="p-3 text-right">
-                    <Link href={`/admin/maintenance/${r.id}`} className="text-xs font-medium text-rust hover:underline">Manage</Link>
+                  <td className="p-3 text-right whitespace-nowrap">
+                    <Link
+                      href={`/admin/maintenance/${r.id}`}
+                      className="text-xs font-medium text-rust hover:underline"
+                    >
+                      Manage →
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -139,7 +419,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       )}
 
       <p className="text-xs text-stone">
-        WOF, rego, and service dates are set on each vehicle. Blocks created here exclude the vehicle from bookings and appear as dark blocks on the calendar.
+        WOF, rego, service, and inspection dates are managed per vehicle. Blocks exclude the vehicle from bookings and appear on the calendar.
       </p>
     </div>
   );

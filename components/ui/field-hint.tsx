@@ -1,9 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export function FieldHint({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const tipRef = useRef<HTMLSpanElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !btnRef.current) {
+      setCoords(null);
+      return;
+    }
+    const pad = 12;
+    const rect = btnRef.current.getBoundingClientRect();
+    const tipWidth = Math.min(256, window.innerWidth - pad * 2);
+    const tipHeight = tipRef.current?.offsetHeight || 68;
+
+    const idealLeft = rect.left + rect.width / 2 - tipWidth / 2;
+    const left = Math.max(pad, Math.min(idealLeft, window.innerWidth - tipWidth - pad));
+
+    const aboveTop = rect.top - tipHeight - 8;
+    const top =
+      aboveTop >= pad
+        ? aboveTop
+        : Math.min(rect.bottom + 8, window.innerHeight - tipHeight - pad);
+
+    setCoords({ left, top });
+  }, [open, text]);
 
   return (
     <span
@@ -12,6 +37,7 @@ export function FieldHint({ text }: { text: string }) {
       onMouseLeave={() => setOpen(false)}
     >
       <button
+        ref={btnRef}
         type="button"
         aria-label={text}
         onClick={(e) => {
@@ -36,8 +62,14 @@ export function FieldHint({ text }: { text: string }) {
       </button>
       {open && (
         <span
+          ref={tipRef}
           role="tooltip"
-          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 w-64 -translate-x-1/2 rounded-sm border border-fog bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-bone shadow-lg"
+          style={{
+            left: coords ? `${coords.left}px` : "12px",
+            top: coords ? `${coords.top}px` : "12px",
+            width: "min(16rem, calc(100vw - 1.5rem))",
+          }}
+          className="pointer-events-none fixed z-50 rounded-sm border border-fog bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-bone shadow-lg"
         >
           {text}
         </span>

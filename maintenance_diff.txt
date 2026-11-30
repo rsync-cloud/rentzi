@@ -1,0 +1,850 @@
+diff --git a/app/(admin)/admin/(shell)/maintenance/[id]/page.tsx b/app/(admin)/admin/(shell)/maintenance/[id]/page.tsx
+index 96a9e2e..fb8d665 100644
+--- a/app/(admin)/admin/(shell)/maintenance/[id]/page.tsx
++++ b/app/(admin)/admin/(shell)/maintenance/[id]/page.tsx
+@@ -1,133 +1,197 @@
+ import Link from "next/link";
+ import { notFound, redirect } from "next/navigation";
++import { prisma } from "@/lib/prisma";
+ import { requireRead } from "@/lib/auth/guard";
+-import { getVehicleMaintenanceData } from "@/lib/admin/maintenance-data";
+-import { formatNZD, formatDate } from "@/lib/format";
+-import { ExpiryUpdateForm } from "@/components/admin/expiry-update-form";
+-import { ServiceRecordForm } from "@/components/admin/service-record-form";
+-import { VehicleBlockForm } from "@/components/admin/vehicle-block-form";
++import { FieldHint } from "@/components/ui/field-hint";
++import { Badge } from "@/components/ui/badge";
++import { formatDate, formatNZD } from "@/lib/format";
+ 
+-export const metadata = { title: "Vehicle maintenance" };
+-
+-export default async function VehicleMaintenanceDetail({
++export default async function MaintenanceDetailPage({
+   params,
+ }: {
+   params: Promise<{ id: string }>;
+ }) {
+   const auth = await requireRead();
+-  if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
++  if (!auth.ok) {
++    redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
++  }
+ 
+   const { id } = await params;
+-  const data = await getVehicleMaintenanceData(id);
+-  if (!data) notFound();
+-  const { vehicle, serviceHistory, blocks } = data;
+-  const canWrite = auth.role !== "read_only";
++  const record = await prisma.maintenanceRecord.findUnique({
++    where: { id },
++    include: {
++      vehicle: {
++        include: {
++          category: { select: { name: true, slug: true } },
++          location: { select: { name: true } },
++        },
++      },
++    },
++  });
++
++  if (!record) notFound();
++
++  const now = new Date();
++  const diffDays = Math.ceil(
++    (record.date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
++  );
++
++  const horizonLabel =
++    diffDays < 0
++      ? "Expired"
++      : diffDays <= 7
++        ? "Due soon"
++        : diffDays <= 30
++          ? "Within 30 days"
++          : "Scheduled (>30 days)";
++
++  const kindLabel = /inspect|wof|cof/i.test(record.type) ? "Inspection" : "Service";
+ 
+   return (
+     <div className="space-y-6">
+-      <Link href="/admin/maintenance" className="text-xs text-stone hover:text-ink">Back to maintenance</Link>
+-
+-      <header>
+-        <p className="eyebrow">MAINTENANCE</p>
+-        <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">
+-          <span className="price-mono">{vehicle.rego}</span> - {vehicle.make} {vehicle.model} <span className="text-stone">{vehicle.year}</span>
+-        </h1>
+-        <p className="mt-1 text-sm text-stone">{vehicle.category.name} - {vehicle.location.name} - Status {vehicle.status}</p>
+-      </header>
+-
+-      <ExpiryUpdateForm
+-        key={`exp-${vehicle.id}-${vehicle.wofExpiry?.getTime() ?? 0}-${vehicle.regoExpiry?.getTime() ?? 0}-${vehicle.serviceDueDate?.getTime() ?? 0}-${vehicle.inspectionExpiry?.getTime() ?? 0}-${vehicle.odometer}`}
+-        vehicleId={vehicle.id}
+-        canWrite={canWrite}
+-        initial={{
+-          wofExpiry: vehicle.wofExpiry?.toISOString().slice(0, 10) ?? "",
+-          regoExpiry: vehicle.regoExpiry?.toISOString().slice(0, 10) ?? "",
+-          serviceDueDate: vehicle.serviceDueDate?.toISOString().slice(0, 10) ?? "",
+-          serviceDueOdometer: vehicle.serviceDueOdometer ? String(vehicle.serviceDueOdometer) : "",
+-          inspectionExpiry: vehicle.inspectionExpiry?.toISOString().slice(0, 10) ?? "",
+-          odometer: String(vehicle.odometer),
+-        }}
+-      />
+-
+-      <div className="grid gap-6 lg:grid-cols-2">
+-        <ServiceRecordForm vehicleId={vehicle.id} currentOdometer={vehicle.odometer} canWrite={canWrite} />
+-        <VehicleBlockForm vehicleId={vehicle.id} canWrite={canWrite} />
+-      </div>
++      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-fog pb-4">
++        <div>
++          <Link
++            href="/admin/maintenance"
++            className="text-xs font-medium text-stone hover:text-ink"
++          >
++            ← Back to Maintenance
++          </Link>
++          <div className="mt-2 flex flex-wrap items-center gap-2">
++            <span className="eyebrow">MAINTENANCE RECORD</span>
++            <span className="font-mono text-xs text-stone">{record.id}</span>
++          </div>
++          <h1 className="mt-1 text-3xl text-ink">{record.type}</h1>
++          <p className="mt-1.5 text-sm text-stone">
++            Vehicle:{" "}
++            <Link
++              href={`/admin/vehicles/${record.vehicle.id}`}
++              className="font-medium text-ink underline hover:text-rust"
++            >
++              {record.vehicle.rego} · {record.vehicle.make} {record.vehicle.model} ({record.vehicle.year})
++            </Link>
++            {" · "}
++            <span>{record.vehicle.location?.name ?? "Branch"}</span>
++          </p>
++        </div>
+ 
+-      <section className="rounded-sm border border-fog bg-white p-5">
+-        <p className="eyebrow mb-3">SERVICE HISTORY</p>
+-        {serviceHistory.length === 0 ? (
+-          <p className="text-sm text-stone">No service records yet.</p>
+-        ) : (
+-          <table className="w-full text-sm">
+-            <thead className="text-xs uppercase tracking-wider text-stone">
+-              <tr>
+-                <th className="px-2 pb-2 text-left">Date</th>
+-                <th className="px-2 pb-2 text-left">Type</th>
+-                <th className="px-2 pb-2 text-right">Odometer</th>
+-                <th className="px-2 pb-2 text-right">Cost</th>
+-                <th className="px-2 pb-2 text-left">Provider</th>
+-                <th className="px-2 pb-2 text-left">Notes</th>
+-              </tr>
+-            </thead>
+-            <tbody>
+-              {serviceHistory.map((s) => (
+-                <tr key={s.id} className="border-t border-fog/60">
+-                  <td className="px-2 py-1.5 text-xs text-stone whitespace-nowrap">{formatDate(s.date)}</td>
+-                  <td className="px-2 py-1.5 text-ink">{s.type}</td>
+-                  <td className="px-2 py-1.5 text-right price-mono text-xs text-stone whitespace-nowrap">{s.odometer.toLocaleString()} km</td>
+-                  <td className="px-2 py-1.5 text-right price-mono text-xs whitespace-nowrap">{formatNZD(s.cost)}</td>
+-                  <td className="px-2 py-1.5 text-xs text-stone">{s.provider ?? "-"}</td>
+-                  <td className="px-2 py-1.5 text-xs text-stone">{s.notes ?? "-"}</td>
+-                </tr>
+-              ))}
+-            </tbody>
+-          </table>
+-        )}
+-      </section>
+-
+-      <section className="rounded-sm border border-fog bg-white p-5">
+-        <div className="mb-3 flex items-baseline justify-between">
+-          <p className="eyebrow">ACTIVE & UPCOMING BLOCKS</p>
+-          <p className="text-xs text-stone">{blocks.length} total</p>
++        <div className="flex flex-wrap items-center gap-2">
++          <Badge variant={kindLabel === "Inspection" ? "warning" : "default"}>
++            {kindLabel}
++          </Badge>
++          <Badge
++            variant={
++              horizonLabel === "Expired"
++                ? "error"
++                : horizonLabel === "Due soon"
++                  ? "warning"
++                  : "success"
++            }
++          >
++            {horizonLabel}
++          </Badge>
+         </div>
+-        {blocks.length === 0 ? (
+-          <p className="text-sm text-stone">
+-            No active or upcoming blocks. A vehicle with no blocks appears in searches for its available dates.
+-          </p>
+-        ) : (
+-          <ul className="space-y-2 text-sm">
+-            {blocks.map((b) => {
+-              const isPast = b.endDate < new Date();
+-              const isOngoing = b.startDate <= new Date() && b.endDate >= new Date();
+-              return (
+-                <li key={b.id} className="flex items-center justify-between gap-3 border-b border-fog/60 pb-2">
+-                  <div className="min-w-0">
+-                    <p className="text-ink">
+-                      {b.reason}
+-                      {isOngoing && <span className="ml-2 rounded-sm bg-warning/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-warning">Ongoing</span>}
+-                      {isPast && <span className="ml-2 rounded-sm bg-fog px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone">Ended</span>}
+-                    </p>
+-                    <p className="text-xs text-stone">
+-                      {formatDate(b.startDate)} to {formatDate(b.endDate)}
+-                    </p>
+-                  </div>
+-                  {canWrite ? (
+-                    <form action={`/api/admin/maintenance/blocks/${b.id}/delete`} method="POST">
+-                      <button type="submit" className="shrink-0 rounded-sm border border-error px-3 py-1 text-xs font-medium text-error hover:bg-error hover:text-white">
+-                        Unblock
+-                      </button>
+-                    </form>
+-                  ) : null}
+-                </li>
+-              );
+-            })}
++      </div>
++
++      <div className="grid gap-6 lg:grid-cols-3">
++        <section className="space-y-4 rounded-sm border border-fog bg-white p-6 lg:col-span-2">
++          <div className="flex items-center justify-between border-b border-fog pb-3">
++            <h2 className="text-base font-semibold text-ink">
++              Record Details, Odometer &amp; Cost
++            </h2>
++            <FieldHint text="Service covers mechanical servicing/upkeep; Inspection covers safety and compliance checks. Due soon flags items within 7 days; Within 30 days covers the 30-day planning window." />
++          </div>
++
++          <dl className="grid gap-4 text-sm sm:grid-cols-2">
++            <div className="rounded-sm bg-bone p-3.5">
++              <dt className="flex items-center text-xs text-stone">
++                Classification
++                <FieldHint text="Service = mechanical maintenance/servicing; Inspection = safety/compliance inspection (WOF/COF/audit)." />
++              </dt>
++              <dd className="mt-1 font-medium text-ink">{kindLabel}</dd>
++            </div>
++
++            <div className="rounded-sm bg-bone p-3.5">
++              <dt className="flex items-center text-xs text-stone">
++                Horizon Status
++                <FieldHint text="Expired = past date; Due soon = within 7 days; Within 30 days = within 30 days." />
++              </dt>
++              <dd className="mt-1 font-medium text-ink">{horizonLabel}</dd>
++            </div>
++
++            <div className="rounded-sm bg-bone p-3.5">
++              <dt className="text-xs text-stone">Record Date</dt>
++              <dd className="mt-1 font-medium text-ink">{formatDate(record.date)}</dd>
++            </div>
++
++            <div className="rounded-sm bg-bone p-3.5">
++              <dt className="text-xs text-stone">Recorded Odometer</dt>
++              <dd className="mt-1 font-medium text-ink">
++                {record.odometer.toLocaleString()} km
++              </dd>
++            </div>
++
++            <div className="rounded-sm bg-bone p-3.5">
++              <dt className="text-xs text-stone">Cost</dt>
++              <dd className="mt-1 font-medium text-ink">{formatNZD(record.cost)}</dd>
++            </div>
++
++            <div className="rounded-sm bg-bone p-3.5">
++              <dt className="text-xs text-stone">Provider</dt>
++              <dd className="mt-1 font-medium text-ink">
++                {record.provider?.trim() || "—"}
++              </dd>
++            </div>
++          </dl>
++
++          {record.invoiceUrl && (
++            <div className="rounded-sm border border-fog bg-bone/60 p-3.5 text-xs">
++              <span className="font-medium text-ink">Invoice reference: </span>
++              <a
++                href={record.invoiceUrl}
++                target="_blank"
++                rel="noreferrer"
++                className="text-rust underline hover:text-rust-dark"
++              >
++                {record.invoiceUrl} ↗
++              </a>
++            </div>
++          )}
++
++          <div className="border-t border-fog pt-4">
++            <h3 className="text-xs font-semibold uppercase tracking-wider text-stone">
++              Notes
++            </h3>
++            <p className="mt-2 whitespace-pre-wrap text-sm text-ink">
++              {record.notes?.trim() || "No notes recorded for this entry."}
++            </p>
++          </div>
++        </section>
++
++        <aside className="space-y-4 rounded-sm border border-fog bg-white p-6">
++          <h2 className="border-b border-fog pb-3 text-base font-semibold text-ink">
++            Status &amp; Window Guide
++          </h2>
++          <ul className="space-y-3 text-xs text-stone">
++            <li>
++              <strong className="text-ink">Service vs. Inspection:</strong>{" "}
++              Service is mechanical maintenance and servicing; Inspection is safety and compliance verification.
++            </li>
++            <li>
++              <strong className="text-ink">Expired:</strong>{" "}
++              Date is in the past—confirm compliance/completion status before dispatching the vehicle.
++            </li>
++            <li>
++              <strong className="text-ink">Due soon:</strong>{" "}
++              Within 7 days—arrange workshop slot or follow-up immediately.
++            </li>
++            <li>
++              <strong className="text-ink">Within 30 days:</strong>{" "}
++              Within the 30-day window—plan ahead around bookings and branch availability.
++            </li>
+           </ul>
+-        )}
+-        <p className="mt-3 text-[11px] text-stone">
+-          Click <strong>Unblock</strong> to remove a block immediately. The vehicle becomes available for those dates on the next search.
+-        </p>
+-      </section>
++        </aside>
++      </div>
+     </div>
+   );
+ }
+diff --git a/app/(admin)/admin/(shell)/maintenance/page.tsx b/app/(admin)/admin/(shell)/maintenance/page.tsx
+index a047d58..71d0a99 100644
+--- a/app/(admin)/admin/(shell)/maintenance/page.tsx
++++ b/app/(admin)/admin/(shell)/maintenance/page.tsx
+@@ -1,146 +1,414 @@
+ import Link from "next/link";
+ import { redirect } from "next/navigation";
++import { prisma } from "@/lib/prisma";
+ import { requireRead } from "@/lib/auth/guard";
+-import { getComplianceRows } from "@/lib/admin/maintenance-data";
+-import { fmtNZ } from "@/lib/nz-time";
+-import { SortableTh } from "@/components/admin/sortable-th";
++import { FieldHint } from "@/components/ui/field-hint";
++import { Badge } from "@/components/ui/badge";
++import { formatDate, formatNZD } from "@/lib/format";
+ 
+-export const metadata = { title: "Maintenance" };
++export const metadata = { title: "Maintenance · Admin" };
+ 
+-const SEVERITY_STYLES: Record<string, string> = {
+-  overdue: "bg-error/10 text-error font-medium",
+-  urgent: "bg-error/5 text-error",
+-  warning: "bg-warning/10 text-warning",
+-  ok: "text-ink",
++type HorizonFilter = "all" | "expired" | "due_soon" | "within_30_days";
++type SortField = "vehicle" | "kind" | "type" | "date" | "horizon" | "cost";
++type SortDir = "asc" | "desc";
++
++const VALID_SORT_FIELDS: SortField[] = ["vehicle", "kind", "type", "date", "horizon", "cost"];
++const HORIZON_RANK: Record<string, number> = {
++  expired: 0,
++  due_soon: 1,
++  within_30_days: 2,
++  scheduled: 3,
+ };
+ 
+-function DateCell({ date, severity }: { date: Date | null; severity: string }) {
+-  if (!date) return <span className="text-xs text-stone">-</span>;
+-  const days = Math.floor((date.getTime() - Date.now()) / 86_400_000);
+-  const suffix = days < 0 ? ` (${Math.abs(days)}d overdue)` : days <= 30 ? ` (${days}d)` : "";
+-  return (
+-    <span className={`text-xs ${SEVERITY_STYLES[severity] ?? ""}`}>
+-      {fmtNZ(date)}{suffix}
+-    </span>
+-  );
++function classifyHorizon(
++  targetDate: Date | null | undefined,
++  now: Date,
++): "expired" | "due_soon" | "within_30_days" | "scheduled" {
++  if (!targetDate) return "scheduled";
++  const diffDays = Math.ceil((targetDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
++  if (diffDays < 0) return "expired";
++  if (diffDays <= 7) return "due_soon";
++  if (diffDays <= 30) return "within_30_days";
++  return "scheduled";
+ }
+ 
+-export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string }> }) {
+-  const sp = await searchParams;
+-  const sort = sp.sort ?? "";
+-  const dir: "asc" | "desc" = sp.dir === "desc" ? "desc" : "asc";
+-  const sortParams: Record<string, string | undefined> = {};
++function buildMaintenanceHref(params: {
++  filter?: HorizonFilter;
++  q?: string;
++  sort?: SortField;
++  dir?: SortDir;
++}) {
++  const sp = new URLSearchParams();
++  if (params.filter && params.filter !== "all") sp.set("filter", params.filter);
++  if (params.q && params.q.trim()) sp.set("q", params.q.trim());
++  if (params.sort) sp.set("sort", params.sort);
++  if (params.dir) sp.set("dir", params.dir);
++  const qs = sp.toString();
++  return qs ? `/admin/maintenance?${qs}` : "/admin/maintenance";
++}
++
++export default async function MaintenancePage({
++  searchParams,
++}: {
++  searchParams: Promise<{ filter?: string; q?: string; sort?: string; dir?: string }>;
++}) {
+   const auth = await requireRead();
+-  if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
+-
+-  const rawRows = await getComplianceRows();
+-  const rows = [...rawRows].sort((a, b) => {
+-    const mult = dir === "asc" ? 1 : -1;
+-    switch (sort) {
+-      case "rego": return a.rego.localeCompare(b.rego) * mult;
+-      case "vehicle": return `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`) * mult;
+-      case "location": return a.location.localeCompare(b.location) * mult;
+-      case "odometer": return (a.odometer - b.odometer) * mult;
+-      case "wof": return ((a.wofExpiry?.getTime() ?? 0) - (b.wofExpiry?.getTime() ?? 0)) * mult;
+-      case "regoExpiry": return ((a.regoExpiry?.getTime() ?? 0) - (b.regoExpiry?.getTime() ?? 0)) * mult;
+-      case "serviceDue": return ((a.serviceDueDate?.getTime() ?? 0) - (b.serviceDueDate?.getTime() ?? 0)) * mult;
+-      case "inspection": return ((a.inspectionExpiry?.getTime() ?? 0) - (b.inspectionExpiry?.getTime() ?? 0)) * mult;
+-      case "blocks": return (a.activeBlockCount - b.activeBlockCount) * mult;
+-      default: return 0;
+-    }
+-  });
++  if (!auth.ok) {
++    redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
++  }
++
++  const sp = await searchParams;
++  const activeFilter: HorizonFilter =
++    sp.filter === "expired" || sp.filter === "due_soon" || sp.filter === "within_30_days"
++      ? sp.filter
++      : "all";
++  const queryText = (sp.q ?? "").trim().toLowerCase();
++  const sortField: SortField = VALID_SORT_FIELDS.includes(sp.sort as SortField)
++    ? (sp.sort as SortField)
++    : "date";
++  const sortDir: SortDir = sp.dir === "asc" || sp.dir === "desc" ? sp.dir : "desc";
+   const now = new Date();
+-  const badge = (date: Date | null) => {
+-    if (!date) return "ok";
+-    const days = Math.floor((date.getTime() - now.getTime()) / 86_400_000);
+-    if (days < 0) return "overdue";
+-    if (days <= 7) return "urgent";
+-    if (days <= 30) return "warning";
+-    return "ok";
+-  };
+ 
+-  const counts = {
+-    overdue: rows.filter((r) => r.worstSeverity === "overdue").length,
+-    urgent: rows.filter((r) => r.worstSeverity === "urgent").length,
+-    warning: rows.filter((r) => r.worstSeverity === "warning").length,
++  const records = await prisma.maintenanceRecord.findMany({
++    include: {
++      vehicle: {
++        select: {
++          id: true,
++          rego: true,
++          make: true,
++          model: true,
++          year: true,
++          odometer: true,
++          location: { select: { name: true } },
++        },
++      },
++    },
++    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
++  });
++
++  const enriched = records.map((r) => {
++    const horizon = classifyHorizon(r.date, now);
++    const kindLabel = /inspect|wof|cof/i.test(r.type) ? "Inspection" : "Service";
++    return { ...r, horizon, kindLabel };
++  });
++
++  const overdueCount = enriched.filter((r) => r.horizon === "expired").length;
++  const dueSoonCount = enriched.filter((r) => r.horizon === "due_soon").length;
++  const within30Count = enriched.filter(
++    (r) => r.horizon === "due_soon" || r.horizon === "within_30_days",
++  ).length;
++
++  const filtered = enriched
++    .filter((r) => {
++      if (activeFilter === "expired" && r.horizon !== "expired") return false;
++      if (activeFilter === "due_soon" && r.horizon !== "due_soon") return false;
++      if (
++        activeFilter === "within_30_days" &&
++        !(r.horizon === "due_soon" || r.horizon === "within_30_days")
++      ) {
++        return false;
++      }
++      if (queryText) {
++        const hay = `${r.vehicle.rego} ${r.vehicle.make} ${r.vehicle.model} ${r.type} ${r.kindLabel} ${r.provider ?? ""} ${r.notes ?? ""} ${r.vehicle.location?.name ?? ""}`.toLowerCase();
++        if (!hay.includes(queryText)) return false;
++      }
++      return true;
++    })
++    .sort((a, b) => {
++      const mult = sortDir === "asc" ? 1 : -1;
++      switch (sortField) {
++        case "vehicle": {
++          const av = `${a.vehicle.rego} ${a.vehicle.make} ${a.vehicle.model}`;
++          const bv = `${b.vehicle.rego} ${b.vehicle.make} ${b.vehicle.model}`;
++          return av.localeCompare(bv) * mult;
++        }
++        case "kind":
++          return a.kindLabel.localeCompare(b.kindLabel) * mult;
++        case "type": {
++          const av = `${a.type} ${a.provider ?? ""}`;
++          const bv = `${b.type} ${b.provider ?? ""}`;
++          return av.localeCompare(bv) * mult;
++        }
++        case "horizon":
++          return ((HORIZON_RANK[a.horizon] ?? 9) - (HORIZON_RANK[b.horizon] ?? 9)) * mult;
++        case "cost":
++          return (a.cost - b.cost) * mult;
++        case "date":
++        default:
++          return (a.date.getTime() - b.date.getTime()) * mult;
++      }
++    });
++
++  const filterTabs: { key: HorizonFilter; label: string; count: number; hint: string }[] = [
++    {
++      key: "all",
++      label: "All records",
++      count: enriched.length,
++      hint: "Shows all recorded maintenance and inspection entries across the fleet.",
++    },
++    {
++      key: "expired",
++      label: "Expired",
++      count: overdueCount,
++      hint: "Items whose date is in the past; verify compliance or follow-up status immediately.",
++    },
++    {
++      key: "due_soon",
++      label: "Due soon",
++      count: dueSoonCount,
++      hint: "Items falling within a 7-day window so workshop scheduling and parts can be arranged promptly.",
++    },
++    {
++      key: "within_30_days",
++      label: "Within 30 days",
++      count: within30Count,
++      hint: "Items falling within a 30-day planning window for upcoming branch and booking visibility.",
++    },
++  ];
++
++  const renderSortHeader = (
++    field: SortField,
++    label: string,
++    hint?: string,
++    defaultAsc = true,
++  ) => {
++    const isSorted = sortField === field;
++    const nextDir: SortDir = isSorted
++      ? sortDir === "asc"
++        ? "desc"
++        : "asc"
++      : defaultAsc
++        ? "asc"
++        : "desc";
++    const indicator = isSorted ? (sortDir === "asc" ? "↑" : "↓") : "↕";
++    const href = buildMaintenanceHref({
++      filter: activeFilter,
++      q: sp.q,
++      sort: field,
++      dir: nextDir,
++    });
++
++    return (
++      <span className="inline-flex items-center gap-1">
++        <Link
++          href={href}
++          className={`inline-flex items-center gap-1 hover:text-ink ${
++            isSorted ? "font-semibold text-ink" : ""
++          }`}
++        >
++          <span>{label}</span>
++          <span className="text-[11px]">{indicator}</span>
++        </Link>
++        {hint && <FieldHint text={hint} />}
++      </span>
++    );
+   };
+ 
+   return (
+     <div className="space-y-6">
+-      <header>
+-        <p className="eyebrow">FLEET</p>
+-        <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">Maintenance & compliance</h1>
+-        <p className="mt-1 text-sm text-stone">
+-          {rows.length} vehicles
+-          {counts.overdue > 0 && <span className="ml-2 rounded-sm bg-error/10 px-2 py-0.5 text-xs text-error">{counts.overdue} overdue</span>}
+-          {counts.urgent > 0 && <span className="ml-2 rounded-sm bg-error/5 px-2 py-0.5 text-xs text-error">{counts.urgent} due soon</span>}
+-          {counts.warning > 0 && <span className="ml-2 rounded-sm bg-warning/10 px-2 py-0.5 text-xs text-warning">{counts.warning} within 30 days</span>}
+-        </p>
++      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-fog pb-4">
++        <div>
++          <p className="eyebrow">FLEET CARE &amp; COMPLIANCE</p>
++          <h1 className="mt-1.5 text-3xl text-ink">Maintenance</h1>
++          <p className="mt-1.5 text-sm text-stone">
++            Review mechanical services, safety inspections, workshop providers, and due-window status.
++          </p>
++        </div>
++
++        <div className="flex flex-wrap items-center gap-2 text-xs">
++          <span className="inline-flex items-center gap-1 rounded-sm border border-error/30 bg-error/10 px-2.5 py-1 font-medium text-error">
++            {overdueCount} overdue
++            <FieldHint text="1 overdue means 1 item is past its date threshold and needs immediate review." />
++          </span>
++          <span className="inline-flex items-center gap-1 rounded-sm border border-warning/30 bg-warning/15 px-2.5 py-1 font-medium text-ink">
++            {dueSoonCount} due soon
++            <FieldHint text="1 due soon means 1 item is within the 7-day urgent scheduling window." />
++          </span>
++          <span className="inline-flex items-center gap-1 rounded-sm border border-fog bg-white px-2.5 py-1 font-medium text-ink">
++            {within30Count} within 30 days
++            <FieldHint text="1 within 30 days means 1 item sits inside the 30-day planning window." />
++          </span>
++        </div>
+       </header>
+ 
+-      {rows.length === 0 ? (
+-        <div className="rounded-sm border border-fog bg-white p-8 text-center text-sm text-stone">
+-          No active vehicles.
++      <section className="grid gap-4 sm:grid-cols-3">
++        <div className="rounded-sm border border-fog bg-white p-4">
++          <div className="flex items-center justify-between">
++            <span className="text-xs font-medium uppercase tracking-wider text-stone">
++              Service vs. Inspection
++            </span>
++            <FieldHint text="Service refers to routine mechanical upkeep and servicing (oil, filters, brakes, intervals). Inspection refers to safety and compliance checks (such as WOF, COF, or pre-hire safety inspections)." />
++          </div>
++          <p className="mt-2 text-sm font-medium text-ink">
++            Mechanical care vs. safety checks
++          </p>
++          <p className="mt-1 text-xs text-stone">
++            Service maintains mechanical reliability; Inspection verifies compliance and safety standards.
++          </p>
++        </div>
++
++        <div className="rounded-sm border border-fog bg-white p-4">
++          <div className="flex items-center justify-between">
++            <span className="text-xs font-medium uppercase tracking-wider text-stone">
++              Due Soon Logic
++            </span>
++            <FieldHint text="Past dates classify as Expired; items within 7 days classify as Due soon for immediate action; items within 30 days classify under Within 30 days for forward planning." />
++          </div>
++          <p className="mt-2 text-sm font-medium text-ink">
++            7-day urgent · 30-day window
++          </p>
++          <p className="mt-1 text-xs text-stone">
++            Past date = Expired · Within 7 days = Due soon · Within 30 days = 30-day horizon.
++          </p>
++        </div>
++
++        <div className="rounded-sm border border-fog bg-white p-4">
++          <div className="flex items-center justify-between">
++            <span className="text-xs font-medium uppercase tracking-wider text-stone">
++              Counter Meanings
++            </span>
++            <FieldHint text="Summary badges show exact counts per bucket—for example, 1 overdue, 1 due soon, 1 within 30 days—so staff know how many items sit in each urgency window." />
++          </div>
++          <p className="mt-2 text-sm font-medium text-ink">
++            Clear bucket counts
++          </p>
++          <p className="mt-1 text-xs text-stone">
++            Filter by Expired, Due soon, or Within 30 days using the controls below.
++          </p>
+         </div>
+-      ) : (
+-        <div className="overflow-x-auto rounded-sm border border-fog bg-white">
+-          <table className="w-full text-left text-sm">
+-            <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
++      </section>
++
++      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-fog bg-white p-3">
++        <div className="flex flex-wrap items-center gap-1.5">
++          {filterTabs.map((tab) => {
++            const isActive = activeFilter === tab.key;
++            const href = buildMaintenanceHref({
++              filter: tab.key,
++              q: sp.q,
++              sort: sortField,
++              dir: sortDir,
++            });
++            return (
++              <div key={tab.key} className="inline-flex items-center gap-0.5">
++                <Link
++                  href={href}
++                  className={`rounded-sm px-3 py-1.5 text-xs font-medium transition ${
++                    isActive
++                      ? "bg-bush text-white"
++                      : "bg-bone text-ink hover:bg-fog/70"
++                  }`}
++                >
++                  {tab.label} ({tab.count})
++                </Link>
++                <FieldHint text={tab.hint} />
++              </div>
++            );
++          })}
++        </div>
++
++        <form method="GET" action="/admin/maintenance" className="flex items-center gap-2">
++          {activeFilter !== "all" && (
++            <input type="hidden" name="filter" value={activeFilter} />
++          )}
++          <input type="hidden" name="sort" value={sortField} />
++          <input type="hidden" name="dir" value={sortDir} />
++          <input
++            type="search"
++            name="q"
++            defaultValue={sp.q ?? ""}
++            placeholder="Search rego, make, type, provider…"
++            className="rounded-sm border border-fog bg-bone px-3 py-1.5 text-xs text-ink placeholder:text-stone focus:border-ink focus:outline-none"
++          />
++          <button
++            type="submit"
++            className="rounded-sm border border-ink bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink hover:text-bone"
++          >
++            Filter
++          </button>
++        </form>
++      </div>
++
++      <div className="overflow-hidden rounded-sm border border-fog bg-white">
++        <table className="w-full text-left text-sm">
++          <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
++            <tr>
++              <th className="p-3">{renderSortHeader("vehicle", "Vehicle", undefined, true)}</th>
++              <th className="p-3">
++                {renderSortHeader(
++                  "kind",
++                  "Classification",
++                  "Service = mechanical care/servicing; Inspection = safety/compliance check.",
++                  true,
++                )}
++              </th>
++              <th className="p-3">{renderSortHeader("type", "Type / Provider", undefined, true)}</th>
++              <th className="p-3">{renderSortHeader("date", "Date", undefined, false)}</th>
++              <th className="p-3">{renderSortHeader("horizon", "Window Status", undefined, true)}</th>
++              <th className="p-3">{renderSortHeader("cost", "Cost", undefined, false)}</th>
++              <th className="p-3 text-right">Details</th>
++            </tr>
++          </thead>
++          <tbody className="divide-y divide-fog">
++            {filtered.length === 0 ? (
+               <tr>
+-                <SortableTh label="Rego" column="rego" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="Vehicle" column="vehicle" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="Location" column="location" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="Odometer" column="odometer" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="WOF" column="wof" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="Rego expiry" column="regoExpiry" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="Service due" column="serviceDue" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="Inspection" column="inspection" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <SortableTh label="Blocks" column="blocks" currentSort={sort} currentDir={dir} searchParams={sortParams} basePath="/admin/maintenance" />
+-                <th className="p-3"></th>
++                <td colSpan={7} className="p-8 text-center text-sm text-stone">
++                  No maintenance records match the current filter.
++                </td>
+               </tr>
+-            </thead>
+-            <tbody>
+-              {rows.map((r) => (
+-                <tr key={r.id} className={`border-t border-fog ${r.worstSeverity === "overdue" ? "bg-error/5" : r.worstSeverity === "urgent" ? "bg-warning/5" : ""}`}>
+-                  <td className="p-3 price-mono text-xs">
+-                    <span className={`inline-block rounded-sm px-1.5 py-0.5 ${
+-                      r.worstSeverity === "overdue" ? "bg-error/10 text-error"
+-                      : r.worstSeverity === "urgent" ? "bg-error/5 text-error"
+-                      : r.worstSeverity === "warning" ? "bg-warning/10 text-warning"
+-                      : "bg-transparent text-ink"
+-                    }`}>
+-                      {r.rego}
+-                    </span>
+-                  </td>
+-                  <td className="p-3 text-ink">{r.make} {r.model} <span className="text-xs text-stone">{r.year}</span></td>
+-                  <td className="p-3 text-xs text-stone">{r.location}</td>
+-                  <td className="p-3 price-mono text-xs text-stone">{r.odometer.toLocaleString()} km</td>
+-                  <td className="p-3"><DateCell date={r.wofExpiry} severity={badge(r.wofExpiry)} /></td>
+-                  <td className="p-3"><DateCell date={r.regoExpiry} severity={badge(r.regoExpiry)} /></td>
+-                  <td className="p-3"><DateCell date={r.serviceDueDate} severity={badge(r.serviceDueDate)} /></td>
+-                  <td className="p-3"><DateCell date={r.inspectionExpiry} severity={badge(r.inspectionExpiry)} /></td>
++            ) : (
++              filtered.map((item) => (
++                <tr key={item.id} className="hover:bg-bone/50">
+                   <td className="p-3">
+-                    {r.activeBlockCount > 0 ? (
+-                      <span className="rounded-sm bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">
+-                        {r.activeBlockCount} block{r.activeBlockCount === 1 ? "" : "s"}
+-                      </span>
+-                    ) : (
+-                      <span className="text-xs text-stone">-</span>
++                    <div className="font-medium text-ink">
++                      {item.vehicle.rego} · {item.vehicle.make} {item.vehicle.model}
++                    </div>
++                    <div className="text-xs text-stone">
++                      {item.vehicle.year} · {item.vehicle.location?.name ?? "Branch"}
++                    </div>
++                  </td>
++                  <td className="p-3 text-xs">
++                    <Badge variant={item.kindLabel === "Inspection" ? "warning" : "default"}>
++                      {item.kindLabel}
++                    </Badge>
++                  </td>
++                  <td className="p-3 text-xs">
++                    <div className="font-medium text-ink">{item.type}</div>
++                    {item.provider && <div className="text-stone">{item.provider}</div>}
++                  </td>
++                  <td className="p-3 text-xs text-stone">
++                    {formatDate(item.date)}
++                  </td>
++                  <td className="p-3 text-xs">
++                    {item.horizon === "expired" && (
++                      <Badge variant="error">Expired</Badge>
++                    )}
++                    {item.horizon === "due_soon" && (
++                      <Badge variant="warning">Due soon</Badge>
+                     )}
++                    {item.horizon === "within_30_days" && (
++                      <Badge variant="default">Within 30 days</Badge>
++                    )}
++                    {item.horizon === "scheduled" && (
++                      <Badge variant="success">Scheduled</Badge>
++                    )}
++                  </td>
++                  <td className="p-3 text-xs font-medium text-ink">
++                    {formatNZD(item.cost)}
+                   </td>
+                   <td className="p-3 text-right">
+-                    <Link href={`/admin/maintenance/${r.id}`} className="text-xs font-medium text-rust hover:underline">Manage</Link>
++                    <Link
++                      href={`/admin/maintenance/${item.id}`}
++                      className="text-xs font-medium text-rust hover:underline"
++                    >
++                      View →
++                    </Link>
+                   </td>
+                 </tr>
+-              ))}
+-            </tbody>
+-          </table>
+-        </div>
+-      )}
+-
+-      <p className="text-xs text-stone">
+-        WOF, rego, and service dates are set on each vehicle. Blocks created here exclude the vehicle from bookings and appear as dark blocks on the calendar.
+-      </p>
++              ))
++            )}
++          </tbody>
++        </table>
++      </div>
+     </div>
+   );
+ }
