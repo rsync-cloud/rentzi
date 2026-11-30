@@ -8,6 +8,7 @@ import {
   refundBooking,
   resendBookingConfirmation,
   markBalancePaid,
+  sendBookingDocumentEmail,
 } from "@/app/(admin)/admin/(shell)/bookings/actions";
 import { formatNZD } from "@/lib/format";
 import { InspectionModal } from "@/components/admin/inspection-modal";
@@ -59,6 +60,9 @@ export function BookingActions({
   const [extendOpen, setExtendOpen] = useState(false);
   const [resendPending, setResendPending] = useState(false);
   const [resendEmail, setResendEmail] = useState<string | null>(null);
+  const [docType, setDocType] = useState<"invoice" | "receipt" | "agreement" | "bond">("invoice");
+  const [docSending, setDocSending] = useState(false);
+  const [docSentNotice, setDocSentNotice] = useState<string | null>(null);
   const [refundAmountStr, setRefundAmountStr] = useState((refundableAmount / 100).toFixed(2));
   const [refundReason, setRefundReason] = useState("");
   const [cancelReason, setCancelReason] = useState("");
@@ -133,6 +137,35 @@ export function BookingActions({
   if (!anyAction) {
     return (
       <div className="rounded-sm border border-fog bg-white p-5">
+      {canWrite && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-sm border border-fog bg-bone/50 p-3">
+          <span className="text-xs font-medium text-stone">Send document to customer:</span>
+          <select
+            aria-label="Document type to email"
+            value={docType}
+            onChange={(e) => setDocType(e.target.value as "invoice" | "receipt" | "agreement" | "bond")}
+            className="rounded-sm border border-fog bg-white px-2.5 py-1.5 text-xs text-ink"
+          >
+            <option value="invoice">Invoice PDF</option>
+            <option value="receipt">Receipt PDF</option>
+            <option value="agreement">Rental Agreement PDF</option>
+            <option value="bond">Bond Details PDF</option>
+          </select>
+          <button
+            type="button"
+            disabled={docSending || pending}
+            onClick={handleSendDocument}
+            className="rounded-sm border border-bush bg-bush px-3 py-1.5 text-xs font-medium text-bone hover:bg-bush/90 disabled:opacity-50"
+          >
+            {docSending ? "Sending..." : "Email PDF"}
+          </button>
+          {docSentNotice && (
+            <span className="text-xs font-medium text-success">{docSentNotice}</span>
+          )}
+          {error && <span className="text-xs font-medium text-error">{error}</span>}
+        </div>
+      )}
+
         <p className="eyebrow mb-2">ACTIONS</p>
         <p className="text-sm text-stone">
           {role === "read_only"
@@ -143,9 +176,53 @@ export function BookingActions({
     );
   }
 
+  async function handleSendDocument() {
+    setError(null);
+    setDocSentNotice(null);
+    setDocSending(true);
+    try {
+      const res = await sendBookingDocumentEmail(bookingId, docType);
+      if (!res.ok) {
+        setError(res.error);
+      } else {
+        setDocSentNotice(`Sent ${docType} PDF to ${res.email}`);
+        router.refresh();
+      }
+    } finally {
+      setDocSending(false);
+    }
+  }
+
   return (
     <div className="rounded-sm border border-fog bg-white p-5">
       <p className="eyebrow mb-3">ACTIONS</p>
+      {canWrite && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-sm border border-fog bg-bone/50 p-3">
+          <span className="text-xs font-medium text-stone">Send document to customer:</span>
+          <select
+            aria-label="Document type to email"
+            value={docType}
+            onChange={(e) => setDocType(e.target.value as "invoice" | "receipt" | "agreement" | "bond")}
+            className="rounded-sm border border-fog bg-white px-2.5 py-1.5 text-xs text-ink"
+          >
+            <option value="invoice">Invoice PDF</option>
+            <option value="receipt">Receipt PDF</option>
+            <option value="agreement">Rental Agreement PDF</option>
+            <option value="bond">Bond Details PDF</option>
+          </select>
+          <button
+            type="button"
+            disabled={docSending || pending}
+            onClick={handleSendDocument}
+            className="rounded-sm border border-bush bg-bush px-3 py-1.5 text-xs font-medium text-bone hover:bg-bush/90 disabled:opacity-50"
+          >
+            {docSending ? "Sending..." : "Email PDF"}
+          </button>
+          {docSentNotice && (
+            <span className="text-xs font-medium text-success">{docSentNotice}</span>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {showMarkHired && (

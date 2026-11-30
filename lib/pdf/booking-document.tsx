@@ -2,7 +2,10 @@ import React from "react";
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { PDF_COLORS, sharedStyles, PdfLetterhead, PdfFooter } from "./letterhead";
 
+export type BookingPdfDocType = "confirmation" | "invoice" | "receipt" | "agreement" | "bond";
+
 export type BookingPdfData = {
+  docType?: BookingPdfDocType;
   reference: string;
   status: string;
   issuedAtLabel: string;
@@ -76,10 +79,39 @@ function deriveGstRate(gstAmount: number, totalAmount: number): number | null {
 
 export function BookingDocument({ data }: { data: BookingPdfData }) {
   const isReservedHold = data.status === "Reserved";
-  const badgeText = isReservedHold
-    ? "Reservation Hold Summary"
-    : "Booking Confirmation & Tax Receipt";
-  const badgeVariant = isReservedHold ? "warning" : "bush";
+  const docType: BookingPdfDocType =
+    data.docType ?? (isReservedHold ? "confirmation" : "confirmation");
+
+  const docConfig: Record<
+    BookingPdfDocType,
+    { badgeText: string; badgeVariant: "bush" | "rust" | "warning" }
+  > = {
+    confirmation: {
+      badgeText: isReservedHold
+        ? "Reservation Hold Summary"
+        : "Booking Confirmation & Receipt",
+      badgeVariant: isReservedHold ? "warning" : "bush",
+    },
+    invoice: {
+      badgeText: "Tax Invoice",
+      badgeVariant: "bush",
+    },
+    receipt: {
+      badgeText: "Official Payment Receipt",
+      badgeVariant: "bush",
+    },
+    agreement: {
+      badgeText: "Vehicle Rental Agreement",
+      badgeVariant: "rust",
+    },
+    bond: {
+      badgeText: "Security Bond & Excess Notice",
+      badgeVariant: "warning",
+    },
+  };
+
+  const badgeText = docConfig[docType].badgeText;
+  const badgeVariant = docConfig[docType].badgeVariant;
 
   const gstRate = deriveGstRate(data.pricing.gstAmount, data.pricing.totalAmount);
   const gstPctLabel =
@@ -190,6 +222,24 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
           </View>
         </View>
 
+        {docType === "invoice" && (
+          <View style={[sharedStyles.card, { backgroundColor: PDF_COLORS.paper }]}>
+            <Text style={sharedStyles.sectionEyebrow}>TAX INVOICE SUMMARY</Text>
+            <Text style={{ fontSize: 8.5, color: PDF_COLORS.ink, lineHeight: 1.45 }}>
+              Tax Invoice for booking reference {data.reference}. All listed charges are stated in NZD and include applicable Goods and Services Tax (GST).
+            </Text>
+          </View>
+        )}
+
+        {docType === "receipt" && (
+          <View style={[sharedStyles.card, { backgroundColor: PDF_COLORS.bushLight, borderColor: PDF_COLORS.bush }]}>
+            <Text style={[sharedStyles.sectionEyebrow, { color: PDF_COLORS.bush }]}>PAYMENT RECEIPT RECORD</Text>
+            <Text style={{ fontSize: 8.5, color: PDF_COLORS.ink, lineHeight: 1.45 }}>
+              Amount settled to date: {money(data.pricing.paidAmount)} (Payment status: {data.pricing.paymentStatus.replace(/_/g, " ")}) · Remaining balance: {money(balanceDue)}.
+            </Text>
+          </View>
+        )}
+
         {/* Itemized Charges & Payment Table */}
         <View
           style={{
@@ -292,6 +342,35 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
             </View>
           )}
         </View>
+
+        {docType === "bond" && (
+          <View style={[sharedStyles.card, { backgroundColor: PDF_COLORS.paper }]}>
+            <Text style={sharedStyles.sectionEyebrow}>SECURITY BOND &amp; LIABILITY SUMMARY</Text>
+            <Text style={{ fontSize: 8.5, color: PDF_COLORS.ink, lineHeight: 1.45 }}>
+              • A security bond hold/authorisation is required in the primary driver&apos;s name at pickup and released upon on-time return in original condition.
+            </Text>
+            <Text style={{ fontSize: 8.5, color: PDF_COLORS.stone, lineHeight: 1.45, marginTop: 2.5 }}>
+              • Insurance cover selected: {data.pricing.insuranceAmount > 0 ? money(data.pricing.insuranceAmount) : "Standard excess terms apply"}. Any damage, fuel, or late fees are settled against bond/account per rental terms.
+            </Text>
+          </View>
+        )}
+
+        {docType === "agreement" && (
+          <View style={[sharedStyles.card, { backgroundColor: PDF_COLORS.paper }]}>
+            <Text style={sharedStyles.sectionEyebrow}>HIRER ACKNOWLEDGEMENT &amp; SIGNATURES</Text>
+            <Text style={{ fontSize: 8.5, color: PDF_COLORS.stone, lineHeight: 1.45 }}>
+              The hirer acknowledges inspecting the vehicle ({data.vehicle.make} {data.vehicle.model}, Rego {data.vehicle.rego}) and agrees to return it on or before {data.returnInfo.dateLabel} at {data.returnInfo.timeLabel} to {data.returnInfo.locationName}.
+            </Text>
+            <View style={{ flexDirection: "row", gap: 16, marginTop: 14 }}>
+              <View style={{ flex: 1, borderTopWidth: 1, borderTopColor: PDF_COLORS.stone, paddingTop: 4 }}>
+                <Text style={{ fontSize: 8, color: PDF_COLORS.stone }}>Primary Hirer Signature ({data.customer.name})</Text>
+              </View>
+              <View style={{ flex: 1, borderTopWidth: 1, borderTopColor: PDF_COLORS.stone, paddingTop: 4 }}>
+                <Text style={{ fontSize: 8, color: PDF_COLORS.stone }}>Authorized Representative ({data.business.name})</Text>
+              </View>
+            </View>
+          </View>
+        )}
 
         {/* Pickup Checklist & Terms */}
         <View style={[sharedStyles.card, { backgroundColor: PDF_COLORS.bone }]}>

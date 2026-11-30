@@ -709,3 +709,110 @@ export async function markBalancePaid(
   return { ok: true, amount: balance };
 }
 
+
+export async function sendBookingDocumentEmail(
+  bookingId: string,
+  docType: "invoice" | "receipt" | "agreement" | "bond",
+): Promise<{ ok: true; email: string } | { ok: false; error: string }> {
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: "Unauthorized." };
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: {
+      vehicle: { include: { category: true } },
+      pickupLocation: true,
+      returnLocation: true,
+      customer: true,
+    },
+  });
+  if (!booking) return { ok: false, error: "Booking not found." };
+
+  const driver = (booking.driverJson ?? {}) as Record<string, string>;
+  const recipientEmail = booking.guestEmail ?? driver.email ?? null;
+  if (!recipientEmail) {
+    return { ok: false, error: "No customer email on file for this booking." };
+  }
+
+  const { generateBookingPdfBuffer } = await import("@/lib/pdf/generate-booking-pdf");
+  const { getResend, FROM_EMAIL } = await import("@/lib/email/resend");
+  const { writeAuditLog } = await import("@/lib/audit");
+
+  const labelMap: Record<typeof docType, string> = {
+    invoice: "Tax Invoice",
+    receipt: "Payment Receipt",
+    agreement: "Rental Agreement",
+    bond: "Security Bond Details",
+  };
+  const docLabel = labelMap[docType];
+
+  let pdfBuffer: Buffer | null = null;
+  try {
+    const generated = await generateBookingPdfBuffer(booking.id, docType);
+    if (generated) pdfBuffer = generated.buffer;
+  } catch (e) {
+    console.error("[admin/bookings] PDF generation failed for document email:", e);
+    return { ok: false, error: "Failed to generate PDF attachment." };
+  }
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const downloadUrl = booking.accessToken
+    ? `${appUrl}/api/bookings/${booking.id}/pdf?docType=${docType}&token=${encodeURIComponent(booking.accessToken)}`
+    : `${appUrl}/api/bookings/${booking.id}/pdf?docType=${docType}`;
+
+  const html = `
+    <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 14px">${docLabel} - ${booking.reference}</h1>
+      <p style="color:#7A756C;line-height:1.6;margin:0 0 18px">
+        Hi ${booking.guestName ?? "there"}, please find your <strong>${docLabel}</strong> attached as a PDF for booking reference
+        <strong style="font-family:ui-monospace,monospace;color:#1C1B18">${booking.reference}</strong>.
+      </p>
+      <p style="margin:20px 0">
+        <a href="${downloadUrl}" style="display:inline-block;background:#2A4D3A;color:#F7F4EE;padding:11px 20px;border-radius:4px;text-decoration:none;font-weight:500">
+          Download ${docLabel} PDF
+        </a>
+      </p>
+      <p style="color:#7A756C;font-size:12px;line-height:1.6;margin-top:20px">
+        Need assistance? Reply to this email or call ${booking.pickupLocation.phone ?? "our team"}.
+      </p>
+    </div>
+  `;
+
+  const { error } = await getResend().emails.send({
+    from: FROM_EMAIL,
+    to: recipientEmail,
+    subject: `FernDrive ${docLabel} - ${booking.reference}`,
+    html,
+    ...(pdfBuffer
+      ? {
+          attachments: [
+            {
+              filename: `ferndrive-${docType}-${booking.reference}.pdf`,
+              content: pdfBuffer,
+            },
+          ],
+        }
+      : {}),
+  });
+
+  if (error) {
+    console.error("[admin/bookings] Document email send failed:", error);
+    return { ok: false, error: "Failed to send email. Please try again." };
+  }
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "booking_document_emailed",
+    entity: "Booking",
+    entityId: booking.id,
+    after: {
+      reference: booking.reference,
+      docType,
+      recipientEmail,
+    },
+  });
+
+  revalidatePath(`/admin/bookings/${booking.id}`);
+  return { ok: true, email: recipientEmail };
+}

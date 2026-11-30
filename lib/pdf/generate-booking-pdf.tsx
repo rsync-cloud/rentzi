@@ -3,9 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { getBusinessInfo } from "@/lib/settings";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { computeDays } from "@/lib/pricing";
-import { BookingDocument, type BookingPdfData } from "./booking-document";
+import { BookingDocument, type BookingPdfData, type BookingPdfDocType } from "./booking-document";
 
-export async function generateBookingPdfBuffer(bookingId: string): Promise<{
+export async function generateBookingPdfBuffer(
+  bookingId: string,
+  docType: BookingPdfDocType = "confirmation",
+): Promise<{
   buffer: Buffer;
   reference: string;
   status: string;
@@ -35,6 +38,7 @@ export async function generateBookingPdfBuffer(bookingId: string): Promise<{
     "Valued Customer";
 
   const data: BookingPdfData = {
+    docType,
     reference: booking.reference,
     status: booking.status,
     issuedAtLabel: fmtNZ(new Date()),

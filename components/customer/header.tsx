@@ -11,7 +11,7 @@ import { HeaderNav, HeaderScrollProgress } from "@/components/customer/header-na
 const nav = [
   { href: "/", label: "Home" },
   { href: "/fleet", label: "Fleet" },
-  { href: "/quote", label: "Get a quote" },
+  { href: "/quote", label: "Quote" },
   { href: "/inquire", label: "Inquire" },
   { href: "/locations", label: "Locations" },
   { href: "/insurance", label: "Insurance" },

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireBookingAccess } from "@/lib/booking-access";
 import { requireRead } from "@/lib/auth/guard";
 import { generateBookingPdfBuffer } from "@/lib/pdf/generate-booking-pdf";
+import type { BookingPdfDocType } from "@/lib/pdf/booking-document";
 
 export async function GET(
   req: Request,
@@ -11,6 +12,11 @@ export async function GET(
   const { id } = await params;
   const url = new URL(req.url);
   const token = url.searchParams.get("token");
+  const rawDoc = url.searchParams.get("docType");
+  const allowedDocs: BookingPdfDocType[] = ["confirmation", "invoice", "receipt", "agreement", "bond"];
+  const docType: BookingPdfDocType = allowedDocs.includes(rawDoc as BookingPdfDocType)
+    ? (rawDoc as BookingPdfDocType)
+    : "confirmation";
 
   let authorized = false;
 
@@ -20,11 +26,17 @@ export async function GET(
 
   // 2. Token-gated email link access
   if (!authorized && token) {
-    const b = await prisma.booking.findFirst({
-      where: { id, accessToken: token },
-      select: { id: true, accessTokenExpiresAt: true },
+    const b = await prisma.booking.findUnique({
+      where: { id },
+      select: { id: true, status: true, accessToken: true, accessTokenExpiresAt: true },
     });
-    if (b && (!b.accessTokenExpiresAt || b.accessTokenExpiresAt > new Date())) {
+    const terminalStates = new Set(["Confirmed", "Hired", "Returned", "Closed", "Cancelled"]);
+    const tokenMatches = Boolean(b && b.accessToken && b.accessToken === token);
+    const notExpired =
+      !b?.accessTokenExpiresAt ||
+      terminalStates.has(b.status) ||
+      b.accessTokenExpiresAt > new Date();
+    if (tokenMatches && notExpired) {
       authorized = true;
     }
   }
@@ -40,12 +52,14 @@ export async function GET(
   }
 
   try {
-    const result = await generateBookingPdfBuffer(id);
+    const result = await generateBookingPdfBuffer(id, docType);
     if (!result) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
 
-    const prefix = result.status === "Reserved" ? "ferndrive-reservation" : "ferndrive-booking";
+    const prefix = docType === "confirmation"
+      ? (result.status === "Reserved" ? "ferndrive-reservation" : "ferndrive-booking")
+      : `ferndrive-${docType}`;
     return new NextResponse(new Uint8Array(result.buffer), {
       headers: {
         "content-type": "application/pdf",
