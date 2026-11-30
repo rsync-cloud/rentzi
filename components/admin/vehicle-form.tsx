@@ -43,6 +43,8 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       const fd = new FormData(e.currentTarget);
       const payload = {
         rego: fd.get("rego"),
+        vin: fd.get("vin") ?? "",
+        chassisNumber: fd.get("chassisNumber") ?? "",
         make: fd.get("make"),
         model: fd.get("model"),
         year: fd.get("year"),
@@ -76,6 +78,8 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         purchaseDate: fd.get("purchaseDate") || "",
         purchasePrice: fd.get("purchasePrice") || undefined,
         currentValue: fd.get("currentValue") || undefined,
+        initialExpenseAmount: fd.get("initialExpenseAmount") || undefined,
+        initialExpenseNotes: fd.get("initialExpenseNotes") ?? "",
         internalNotes: fd.get("internalNotes") ?? "",
       };
 
@@ -112,6 +116,8 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
           <Input name="type" required defaultValue={vehicle?.type} placeholder="Sedan, SUV, Ute…" />
         </div>
         <div><Label>Colour</Label><Input name="colour" defaultValue={vehicle?.colour ?? ""} /></div>
+        <div><Label>VIN</Label><Input name="vin" maxLength={32} defaultValue={vehicle?.vin ?? ""} placeholder="Vehicle Identification Number" /></div>
+        <div><Label>Chassis number</Label><Input name="chassisNumber" maxLength={40} defaultValue={vehicle?.chassisNumber ?? ""} placeholder="Chassis / frame number" /></div>
       </Section>
 
       <Section title="Specifications">
@@ -200,6 +206,14 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             ))}
           </div>
         </fieldset>
+      </Section>
+
+      <Section title="Purchase &amp; valuation">
+        <div><Label>Purchase date</Label><Input name="purchaseDate" type="date" defaultValue={vehicle?.purchaseDate?.toISOString().slice(0, 10) ?? ""} /></div>
+        <div><Label>Purchase price (NZD)</Label><Input name="purchasePrice" type="number" min={0} step="0.01" defaultValue={vehicle?.purchasePrice ? vehicle.purchasePrice / 100 : undefined} /></div>
+        <div><Label>Current value (NZD)</Label><Input name="currentValue" type="number" min={0} step="0.01" defaultValue={vehicle?.currentValue ? vehicle.currentValue / 100 : undefined} /></div>
+        <div><Label>Initial expenses (NZD) <FieldHint text="Optional upfront or setup expenses recorded against this vehicle (e.g. compliance, grooming, accessories)." /></Label><Input name="initialExpenseAmount" type="number" min={0} step="0.01" placeholder="0.00" /></div>
+        <div><Label>Expense notes</Label><Input name="initialExpenseNotes" placeholder="Optional note for expense entry" /></div>
       </Section>
 
       <Section title="Photos">

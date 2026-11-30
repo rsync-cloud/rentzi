@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const vehicleInputSchema = z.object({
   rego: z.string().trim().min(1, "Rego is required").max(10).transform((v) => v.toUpperCase()),
+  vin: z.string().trim().max(32).optional().or(z.literal("")),
+  chassisNumber: z.string().trim().max(40).optional().or(z.literal("")),
   make: z.string().trim().min(1, "Make is required").max(50),
   model: z.string().trim().min(1, "Model is required").max(50),
   year: z.coerce.number().int().min(1990).max(new Date().getFullYear() + 1),

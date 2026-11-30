@@ -109,6 +109,8 @@ model VehicleCategory {
 model Vehicle {
   id                 String    @id @default(cuid())
   rego               String
+  vin                String?
+  chassisNumber      String?
   slug               String
   make               String
   model              String
@@ -155,6 +157,7 @@ model Vehicle {
   maintenance MaintenanceRecord[]
   compliance  ComplianceRecord[]
   reviews     Review[]
+  expenses    VehicleExpense[]
 
   @@index([locationId, status])
 }
@@ -491,7 +494,7 @@ model Review {
   rating        Int
   title         String?
   body          String?
-  status        String   @default("Pending")
+  status        String
   adminResponse String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -607,4 +610,17 @@ model RateLimit {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+model VehicleExpense {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  category    String
+  amountCents Int
+  notes       String?
+  incurredAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([vehicleId])
 }

@@ -34,6 +34,40 @@ async function parseAndValidate(input: Record<string, unknown>) {
   return vehicleInputSchema.safeParse(raw);
 }
 
+async function recordInitialExpenseIfPresent(
+  vehicleId: string,
+  rego: string,
+  userId: string,
+  rawAmount: unknown,
+  rawNotes: unknown,
+) {
+  const cents = centsToNum(rawAmount as string | number | undefined);
+  if (!cents || cents <= 0) return;
+  const notes = typeof rawNotes === "string" && rawNotes.trim() ? rawNotes.trim() : "Initial vehicle expense";
+  const expense = await prisma.vehicleExpense.create({
+    data: {
+      vehicleId,
+      category: "General / Setup",
+      amountCents: cents,
+      notes,
+      incurredAt: new Date(),
+    },
+  });
+  await writeAuditLog({
+    userId,
+    action: "vehicle_expense_added",
+    entity: "Vehicle",
+    entityId: vehicleId,
+    after: {
+      expenseId: expense.id,
+      rego,
+      category: "General / Setup",
+      amountCents: cents,
+      notes,
+    },
+  });
+}
+
 export async function createVehicle(input: Record<string, unknown>): Promise<
   { ok: true; id: string } | { ok: false; error: string }
 > {
@@ -64,6 +98,8 @@ export async function createVehicle(input: Record<string, unknown>): Promise<
   const created = await prisma.vehicle.create({
     data: {
       rego: d.rego,
+      vin: d.vin || null,
+      chassisNumber: d.chassisNumber || null,
       slug,
       make: d.make,
       model: d.model,
@@ -110,6 +146,7 @@ export async function createVehicle(input: Record<string, unknown>): Promise<
     after: created,
   });
 
+  await recordInitialExpenseIfPresent(created.id, created.rego, user.id, input.initialExpenseAmount, input.initialExpenseNotes);
   revalidateVehicle(slug, cat.slug);
   return { ok: true, id: created.id };
 }
@@ -151,6 +188,8 @@ export async function updateVehicle(
     where: { id },
     data: {
       rego: d.rego,
+      vin: d.vin || null,
+      chassisNumber: d.chassisNumber || null,
       slug: newSlug,
       make: d.make,
       model: d.model,
@@ -198,6 +237,7 @@ export async function updateVehicle(
     after: updated,
   });
 
+  await recordInitialExpenseIfPresent(id, updated.rego, user.id, input.initialExpenseAmount, input.initialExpenseNotes);
   revalidateVehicle(newSlug, before.category.slug);
   return { ok: true, id };
 }
@@ -270,4 +310,58 @@ export async function requestUploadUrls(
   );
 
   return { ok: true, urls };
+}
+
+
+export async function addVehicleExpense(input: {
+  vehicleId: string;
+  category: string;
+  amountCents: number;
+  notes?: string;
+  incurredAt?: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireWrite();
+  if (!auth.ok) {
+    return {
+      ok: false,
+      error: auth.reason === "mfa_required" ? "MFA verification required. Please refresh and try again." : "Unauthorized.",
+    };
+  }
+
+  const category = input.category.trim();
+  if (!category) return { ok: false, error: "Expense category is required." };
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    return { ok: false, error: "Enter a valid positive amount." };
+  }
+
+  const vehicle = await prisma.vehicle.findUnique({ where: { id: input.vehicleId } });
+  if (!vehicle) return { ok: false, error: "Vehicle not found." };
+
+  const incurredDate = input.incurredAt ? new Date(input.incurredAt) : new Date();
+  const expense = await prisma.vehicleExpense.create({
+    data: {
+      vehicleId: vehicle.id,
+      category,
+      amountCents: input.amountCents,
+      notes: input.notes?.trim() || null,
+      incurredAt: Number.isNaN(incurredDate.getTime()) ? new Date() : incurredDate,
+    },
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "vehicle_expense_added",
+    entity: "Vehicle",
+    entityId: vehicle.id,
+    after: {
+      expenseId: expense.id,
+      rego: vehicle.rego,
+      category,
+      amountCents: input.amountCents,
+    },
+  });
+
+  revalidatePath(`/admin/vehicles/${vehicle.id}`);
+  revalidatePath("/admin/vehicles");
+  return { ok: true };
 }

@@ -59,12 +59,37 @@ export default async function VehiclesListPage({
             {vehicles.length} {archived ? "archived" : "active"} vehicles
           </p>
         </div>
-        <Link href="/admin/vehicles/new" className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark">
+        
+      
+        
+
+      
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/vehicles/new" className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark">
           + Add vehicle
         </Link>
+          <a
+          href="/api/admin/vehicles/export"
+          className="rounded-sm border border-fog bg-white px-4 py-2 text-sm font-medium text-ink hover:bg-bone"
+        >
+          Export CSV
+        </a>
+        </div>
       </header>
 
-      <form className="grid gap-2 rounded-sm border border-fog bg-white p-4 sm:grid-cols-4">
+      
+      <details className="rounded-sm border border-fog bg-white p-4 text-xs">
+        <summary className="cursor-pointer font-medium text-ink">
+          How vehicle archiving works (safe retirement without losing history)
+        </summary>
+        <div className="mt-3 space-y-1.5 text-stone">
+          <p><strong className="text-ink">What archiving does:</strong> Retires a vehicle from active customer searches, new quotes, and new booking allocations without deleting the database record.</p>
+          <p><strong className="text-ink">Preserved history:</strong> Past bookings, payments, inspections, recorded expenses, and audit log entries stay intact for reporting and compliance.</p>
+          <p><strong className="text-ink">Reversing it:</strong> Unarchiving restores the vehicle to active fleet workflows when ready.</p>
+        </div>
+      </details>
+
+<form className="grid gap-2 rounded-sm border border-fog bg-white p-4 sm:grid-cols-4">
         <input
           name="q"
           defaultValue={sp.q}
@@ -93,7 +118,7 @@ export default async function VehiclesListPage({
             {archived ? "View active" : "View archived"}
           </Link>
         </div>
-      </form>
+</form>
 
       <div className="overflow-visible rounded-sm border border-fog bg-white">
         <table className="w-full text-left text-sm">
@@ -142,6 +167,6 @@ export default async function VehiclesListPage({
           </tbody>
         </table>
       </div>
-    </div>
+</div>
   );
 }
