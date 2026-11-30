@@ -103,6 +103,23 @@ export default async function BookingsListPage({
         )}
       </header>
 
+<details className="rounded-sm border border-fog bg-white p-4 text-xs">
+        <summary className="cursor-pointer font-medium text-ink">
+          Booking &amp; queue status guide (Draft, Unallocated, Reserved, Confirmed, Hired, Returned, Closed, Cancelled)
+        </summary>
+        <div className="mt-3 grid gap-2 text-stone sm:grid-cols-2 lg:grid-cols-3">
+          <div><strong className="text-ink">Draft:</strong> Incomplete customer checkout session. No confirmed hold or payment lock yet; cleaned up automatically if abandoned.</div>
+          <div><strong className="text-ink">Unallocated:</strong> A booking or hold without a specific fleet vehicle assigned yet (needs vehicle allocation before pickup).</div>
+          <div><strong className="text-ink">Reserved:</strong> Pay-later reservation hold awaiting payment before its expiry time (<span className="font-mono">paymentDueAt</span>).</div>
+          <div><strong className="text-ink">Confirmed:</strong> Payment/booking confirmed and scheduled for customer pickup.</div>
+          <div><strong className="text-ink">Hired / Overdue:</strong> Vehicle checked out to customer (<em>Overdue</em> if past scheduled return time without return check-in).</div>
+          <div><strong className="text-ink">Returned:</strong> Vehicle checked back in and inspected, but final financial/admin settlement is not yet finalized.</div>
+          <div><strong className="text-ink">Closed:</strong> Fully completed lifecycle—vehicle returned, charges/refunds/bond settled, and record finalized.</div>
+          <div><strong className="text-ink">Cancelled:</strong> Booking or hold cancelled (may still have a refundable balance if payment was taken).</div>
+        </div>
+      </details>
+
+
       <div className="flex flex-wrap gap-2 border-b border-fog pb-2">
         <Link href="/admin/bookings" className="rounded-sm bg-bone px-3 py-1.5 text-xs font-medium text-ink">
           All bookings
@@ -243,6 +260,6 @@ export default async function BookingsListPage({
         basePath="/admin/bookings"
         baseQuery={{ q: sp.q, status: sp.status, location: sp.location }}
       />
-    </div>
+</div>
   );
 }

@@ -10,6 +10,18 @@ import { getInspectionPhotoUrl } from "../actions";
 
 export const metadata = { title: "Booking detail" };
 
+
+const STATUS_MEANING: Record<string, string> = {
+  Draft: "Draft checkout session - not yet a confirmed or held rental.",
+  Reserved: "Pay-later hold - awaiting payment before expiry.",
+  Confirmed: "Confirmed booking - ready for vehicle check-in at pickup.",
+  Hired: "Active rental - vehicle is currently with the customer.",
+  Overdue: "Past scheduled return time - vehicle has not been checked in yet.",
+  Returned: "Vehicle checked back in - complete remaining settlement/checks before closing.",
+  Closed: "Completed and finalized booking record.",
+  Cancelled: "Cancelled booking - check payment/refund status if funds were collected.",
+};
+
 const STATUS_STYLES: Record<string, string> = {
   Reserved: "bg-warning/10 text-warning",
   Confirmed: "bg-info/10 text-info",
@@ -73,6 +85,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES[booking.status] ?? ""}`}>
               {booking.status}
             </span>
+            <span className="text-xs text-stone">{STATUS_MEANING[booking.status] ?? ""}</span>
             {booking.status === "Hired" && booking.returnDate < new Date() && (
               <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES.Overdue}`}>
                 Overdue

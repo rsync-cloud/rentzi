@@ -84,6 +84,99 @@ export default async function StaffPage() {
           </tbody>
         </table>
       </div>
+
+      <section className="space-y-3 rounded-sm border border-fog bg-white p-5">
+        <div>
+          <p className="eyebrow">ACCESS GUIDE</p>
+          <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+            Role Permissions &amp; Feature Matrix
+          </h2>
+          <p className="mt-1 text-xs text-stone">
+            Use this reference when assigning roles. Write actions require MFA verification (AAL2) when enrolled on the account.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto rounded-sm border border-fog">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-bone uppercase tracking-wider text-stone">
+              <tr>
+                <th className="p-3">Portal Tab / Feature</th>
+                <th className="p-3">Capability Scope</th>
+                <th className="p-3">Super Admin</th>
+                <th className="p-3">Manager</th>
+                <th className="p-3">Staff</th>
+                <th className="p-3">Read-only</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-fog text-ink">
+              <tr>
+                <td className="p-3 font-medium">Dashboard &amp; Calendar</td>
+                <td className="p-3 text-stone">View ops queue, KPIs, calendar &amp; reschedule drag/modal</td>
+                <td className="p-3 text-success font-medium">Full + Reschedule</td>
+                <td className="p-3 text-success font-medium">Full + Reschedule</td>
+                <td className="p-3 text-info font-medium">View + Reschedule</td>
+                <td className="p-3 text-stone">View only</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-medium">Bookings &amp; Reservations Tab</td>
+                <td className="p-3 text-stone">View holds/bookings, check-in/out, close, notes &amp; PDFs</td>
+                <td className="p-3 text-success font-medium">Full + Edit/Close</td>
+                <td className="p-3 text-success font-medium">Full + Edit/Close</td>
+                <td className="p-3 text-info font-medium">Check-in/out, Close, Notes</td>
+                <td className="p-3 text-stone">View + PDF download</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-medium">Booking Emails &amp; PDFs</td>
+                <td className="p-3 text-stone">Send Invoice, Receipt, Agreement &amp; Bond PDFs + resend email</td>
+                <td className="p-3 text-success font-medium">Send &amp; Download</td>
+                <td className="p-3 text-success font-medium">Send &amp; Download</td>
+                <td className="p-3 text-success font-medium">Send &amp; Download</td>
+                <td className="p-3 text-stone">Download only (no send)</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-medium">Payments, Refunds &amp; Cancels</td>
+                <td className="p-3 text-stone">Collect deposit balance, issue refunds, extend or cancel</td>
+                <td className="p-3 text-success font-medium">Full financial control</td>
+                <td className="p-3 text-success font-medium">Full financial control</td>
+                <td className="p-3 text-stone">View only (no refund/cancel)</td>
+                <td className="p-3 text-stone">View only</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-medium">Fleet &amp; Vehicle Archive</td>
+                <td className="p-3 text-stone">Add/edit vehicles, maintenance blocks, archive/unarchive</td>
+                <td className="p-3 text-success font-medium">Add, Edit &amp; Archive</td>
+                <td className="p-3 text-success font-medium">Add, Edit &amp; Archive</td>
+                <td className="p-3 text-info font-medium">View &amp; Inspection updates</td>
+                <td className="p-3 text-stone">View only</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-medium">Quotes, Customers &amp; Reports</td>
+                <td className="p-3 text-stone">View quotes/CRM, edit customer notes, inspect analytics</td>
+                <td className="p-3 text-success font-medium">Full access</td>
+                <td className="p-3 text-success font-medium">Full access</td>
+                <td className="p-3 text-info font-medium">View + Customer notes</td>
+                <td className="p-3 text-stone">View only</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-medium">Audit Log</td>
+                <td className="p-3 text-stone">Filter history (including document emails), inspect JSON, export CSV</td>
+                <td className="p-3 text-success font-medium">Full + CSV export</td>
+                <td className="p-3 text-success font-medium">Full + CSV export</td>
+                <td className="p-3 text-info font-medium">View + Filter + CSV</td>
+                <td className="p-3 text-info font-medium">View + Filter + CSV</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-medium">Staff &amp; System Settings</td>
+                <td className="p-3 text-stone">Invite/manage staff roles, business &amp; operational settings</td>
+                <td className="p-3 text-success font-medium">Full access</td>
+                <td className="p-3 text-stone">Settings only (no staff admin)</td>
+                <td className="p-3 text-stone">No access</td>
+                <td className="p-3 text-stone">No access</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }
