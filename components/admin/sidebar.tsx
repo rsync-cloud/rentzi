@@ -17,6 +17,7 @@ type Item = {
 
 const items: Item[] = [
   { href: "/admin", label: "Dashboard", exact: true },
+  { href: "/admin/reservations", label: "Reservations" },
   { href: "/admin/calendar", label: "Calendar" },
   { href: "/admin/bookings", label: "Bookings", exact: true },
   { href: "/admin/bookings/unallocated", label: "Unallocated" },
