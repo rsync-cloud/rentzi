@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireWrite } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
-import { computePricing } from "@/lib/pricing";
+import { computePricing, type PricingExtras } from "@/lib/pricing";
 import { getBookingBufferMinutes } from "@/lib/settings";
 import { randomBytes } from "node:crypto";
 
@@ -14,6 +14,88 @@ function makeReference(): string {
   let out = "FD";
   for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
   return out;
+}
+
+export async function previewManualBookingPricing(input: {
+  vehicleId: string;
+  pickupLocationId: string;
+  returnLocationId: string;
+  pickupDateIso: string;
+  pickupTime: string;
+  returnDateIso: string;
+  returnTime: string;
+  extras?: PricingExtras;
+}): Promise<
+  | {
+      ok: true;
+      days: number;
+      dailyRate: number;
+      baseAmount: number;
+      lengthDiscount: number;
+      extrasAmount: number;
+      oneWayFee: number;
+      outOfHoursFee: number;
+      gstAmount: number;
+      total: number;
+      breakdown: { label: string; amount: number }[];
+    }
+  | { ok: false; error: string }
+> {
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: "Unauthorized." };
+
+  const [vehicle, pickupLoc, returnLoc] = await Promise.all([
+    prisma.vehicle.findUnique({ where: { id: input.vehicleId }, include: { category: true } }),
+    prisma.location.findUnique({ where: { id: input.pickupLocationId } }),
+    prisma.location.findUnique({ where: { id: input.returnLocationId } }),
+  ]);
+  if (!vehicle || !pickupLoc || !returnLoc) {
+    return { ok: false, error: "Invalid vehicle or location." };
+  }
+
+  if (!input.pickupDateIso || !input.returnDateIso) {
+    return { ok: false, error: "Select pickup and return dates." };
+  }
+
+  const pickupAt = nzDateTimeToUtc(input.pickupDateIso, input.pickupTime || "09:00");
+  const returnAt = nzDateTimeToUtc(input.returnDateIso, input.returnTime || "09:00");
+  if (returnAt <= pickupAt) {
+    return { ok: false, error: "Return date/time must be after pickup." };
+  }
+
+  const pricing = await computePricing({
+    vehicle: {
+      dailyRate: vehicle.dailyRate,
+      oneWayEligible: vehicle.oneWayEligible,
+      categorySlug: vehicle.category.slug,
+    },
+    pickupDate: pickupAt,
+    returnDate: returnAt,
+    pickupLocationId: pickupLoc.id,
+    returnLocationId: returnLoc.id,
+    pickupLocationName: pickupLoc.name,
+    returnLocationName: returnLoc.name,
+    insuranceTierId: null,
+    extras: (input.extras ?? []).filter((e) => e.quantity > 0),
+    promoCode: null,
+    customerId: null,
+    hasSecondDriver: false,
+    now: new Date(),
+  });
+
+  return {
+    ok: true,
+    days: pricing.days,
+    dailyRate: vehicle.dailyRate,
+    baseAmount: pricing.baseAmount,
+    lengthDiscount: pricing.lengthDiscount,
+    extrasAmount: pricing.extrasAmount,
+    oneWayFee: pricing.oneWayFee,
+    outOfHoursFee: pricing.outOfHoursFee,
+    gstAmount: pricing.gstAmount,
+    total: pricing.total,
+    breakdown: pricing.breakdown,
+  };
 }
 
 export async function createManualBooking(input: {
@@ -27,6 +109,7 @@ export async function createManualBooking(input: {
   pickupTime: string;
   returnDateIso: string;
   returnTime: string;
+  extras?: PricingExtras;
   notesInternal?: string;
 }): Promise<{ ok: true; id: string; reference: string } | { ok: false; error: string }> {
   const auth = await requireWrite();
@@ -71,8 +154,14 @@ export async function createManualBooking(input: {
   ]);
   if (!pickupLoc || !returnLoc) return { ok: false, error: "Location not found." };
 
+  const selectedExtras = (input.extras ?? []).filter((e) => e.quantity > 0);
+
   const pricing = await computePricing({
-    vehicle: { dailyRate: vehicle.dailyRate, oneWayEligible: vehicle.oneWayEligible },
+    vehicle: {
+      dailyRate: vehicle.dailyRate,
+      oneWayEligible: vehicle.oneWayEligible,
+      categorySlug: vehicle.category.slug,
+    },
     pickupDate: pickupAt,
     returnDate: returnAt,
     pickupLocationId: pickupLoc.id,
@@ -80,49 +169,78 @@ export async function createManualBooking(input: {
     pickupLocationName: pickupLoc.name,
     returnLocationName: returnLoc.name,
     insuranceTierId: null,
-    extras: [],
+    extras: selectedExtras,
     promoCode: null,
     customerId: null,
     hasSecondDriver: false,
     now: new Date(),
   });
 
+  const extraRows =
+    selectedExtras.length > 0
+      ? await prisma.extra.findMany({
+          where: { id: { in: selectedExtras.map((e) => e.extraId) }, active: true },
+        })
+      : [];
+
   const accessToken = randomBytes(24).toString("base64url");
   const reference = makeReference();
 
-  const booking = await prisma.booking.create({
-    data: {
-      reference,
-      vehicleId: vehicle.id,
-      categoryId: vehicle.categoryId,
-      pickupLocationId: pickupLoc.id,
-      returnLocationId: returnLoc.id,
-      pickupDate: pickupAt,
-      pickupTime: input.pickupTime,
-      returnDate: returnAt,
-      returnTime: input.returnTime,
-      status: "Confirmed",
-      source: "Manual",
-      guestName: input.customerName.trim(),
-      guestEmail: input.customerEmail.trim() || null,
-      guestPhone: input.customerPhone.trim(),
-      baseAmount: pricing.baseAmount,
-      lengthDiscount: pricing.lengthDiscount,
-      promoDiscount: 0,
-      extrasAmount: 0,
-      insuranceAmount: 0,
-      oneWayFee: pricing.oneWayFee,
-      outOfHoursFee: pricing.outOfHoursFee,
-      gstAmount: pricing.gstAmount,
-      totalAmount: pricing.total,
-      appliedDiscountKind: pricing.appliedDiscountKind,
-      appliedDiscountLabel: pricing.appliedDiscountLabel,
-      appliedDiscountAmount: pricing.appliedDiscountAmount,
-      notesInternal: input.notesInternal?.trim() || null,
-      createdBy: auth.user.email,
-      accessToken,
-      accessTokenExpiresAt: new Date(Date.now() + 24 * 3_600_000),
-    },
+  const booking = await prisma.$transaction(async (tx) => {
+    const created = await tx.booking.create({
+      data: {
+        reference,
+        vehicleId: vehicle.id,
+        categoryId: vehicle.categoryId,
+        pickupLocationId: pickupLoc.id,
+        returnLocationId: returnLoc.id,
+        pickupDate: pickupAt,
+        pickupTime: input.pickupTime,
+        returnDate: returnAt,
+        returnTime: input.returnTime,
+        status: "Confirmed",
+        source: "Manual",
+        guestName: input.customerName.trim(),
+        guestEmail: input.customerEmail.trim() || null,
+        guestPhone: input.customerPhone.trim(),
+        baseAmount: pricing.baseAmount,
+        lengthDiscount: pricing.lengthDiscount,
+        promoDiscount: 0,
+        extrasAmount: pricing.extrasAmount,
+        insuranceAmount: 0,
+        oneWayFee: pricing.oneWayFee,
+        outOfHoursFee: pricing.outOfHoursFee,
+        gstAmount: pricing.gstAmount,
+        totalAmount: pricing.total,
+        appliedDiscountKind: pricing.appliedDiscountKind,
+        appliedDiscountLabel: pricing.appliedDiscountLabel,
+        appliedDiscountAmount: pricing.appliedDiscountAmount,
+        notesInternal: input.notesInternal?.trim() || null,
+        createdBy: auth.user.email,
+        accessToken,
+        accessTokenExpiresAt: new Date(Date.now() + 24 * 3_600_000),
+      },
+    });
+
+    for (const sel of selectedExtras) {
+      const row = extraRows.find((r) => r.id === sel.extraId);
+      if (!row || row.name === "After-hours pickup") continue;
+      const unitPrice = row.flatPrice
+        ? row.flatPrice
+        : (row.pricePerDay ?? 0) * pricing.days;
+      const totalPrice = unitPrice * sel.quantity;
+      await tx.bookingItem.create({
+        data: {
+          bookingId: created.id,
+          extraId: row.id,
+          quantity: sel.quantity,
+          unitPrice,
+          totalPrice,
+        },
+      });
+    }
+
+    return created;
   });
 
   await writeAuditLog({
