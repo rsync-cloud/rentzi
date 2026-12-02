@@ -6,8 +6,33 @@ import { requireWrite } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 import { computePricing, type PricingExtras } from "@/lib/pricing";
+import { findBookingConflict } from "@/lib/booking-conflicts";
 import { getBookingBufferMinutes } from "@/lib/settings";
 import { randomBytes } from "node:crypto";
+
+export type DriverDetailsInput = {
+  fullName: string;
+  phone: string;
+  email: string;
+  licenseNumber: string;
+  licenseExpiry: string;
+};
+
+export type ManualPaymentInput = {
+  captureNow: boolean;
+  method: "card" | "cash" | "bank_transfer" | "eftpos";
+  amountCents?: number;
+  referenceNote?: string;
+};
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_24H_RE = /^\d{2}:\d{2}$/;
+
+function parseValidNzDateTime(dateIso: string, timeStr: string): Date | null {
+  if (!ISO_DATE_RE.test(dateIso) || !TIME_24H_RE.test(timeStr)) return null;
+  const dt = nzDateTimeToUtc(dateIso, timeStr);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
 
 function makeReference(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -24,6 +49,8 @@ export async function previewManualBookingPricing(input: {
   pickupTime: string;
   returnDateIso: string;
   returnTime: string;
+  insuranceTierId?: string | null;
+  hasSecondDriver?: boolean;
   extras?: PricingExtras;
 }): Promise<
   | {
@@ -32,6 +59,7 @@ export async function previewManualBookingPricing(input: {
       dailyRate: number;
       baseAmount: number;
       lengthDiscount: number;
+      insuranceAmount: number;
       extrasAmount: number;
       oneWayFee: number;
       outOfHoursFee: number;
@@ -53,12 +81,11 @@ export async function previewManualBookingPricing(input: {
     return { ok: false, error: "Invalid vehicle or location." };
   }
 
-  if (!input.pickupDateIso || !input.returnDateIso) {
-    return { ok: false, error: "Select pickup and return dates." };
+  const pickupAt = parseValidNzDateTime(input.pickupDateIso, input.pickupTime || "09:00");
+  const returnAt = parseValidNzDateTime(input.returnDateIso, input.returnTime || "09:00");
+  if (!pickupAt || !returnAt) {
+    return { ok: false, error: "Select valid pickup and return dates and times." };
   }
-
-  const pickupAt = nzDateTimeToUtc(input.pickupDateIso, input.pickupTime || "09:00");
-  const returnAt = nzDateTimeToUtc(input.returnDateIso, input.returnTime || "09:00");
   if (returnAt <= pickupAt) {
     return { ok: false, error: "Return date/time must be after pickup." };
   }
@@ -75,11 +102,11 @@ export async function previewManualBookingPricing(input: {
     returnLocationId: returnLoc.id,
     pickupLocationName: pickupLoc.name,
     returnLocationName: returnLoc.name,
-    insuranceTierId: null,
+    insuranceTierId: input.insuranceTierId || null,
     extras: (input.extras ?? []).filter((e) => e.quantity > 0),
     promoCode: null,
     customerId: null,
-    hasSecondDriver: false,
+    hasSecondDriver: Boolean(input.hasSecondDriver),
     now: new Date(),
   });
 
@@ -89,6 +116,7 @@ export async function previewManualBookingPricing(input: {
     dailyRate: vehicle.dailyRate,
     baseAmount: pricing.baseAmount,
     lengthDiscount: pricing.lengthDiscount,
+    insuranceAmount: pricing.insuranceAmount,
     extrasAmount: pricing.extrasAmount,
     oneWayFee: pricing.oneWayFee,
     outOfHoursFee: pricing.outOfHoursFee,
@@ -109,14 +137,23 @@ export async function createManualBooking(input: {
   pickupTime: string;
   returnDateIso: string;
   returnTime: string;
+  insuranceTierId?: string | null;
+  driver?: DriverDetailsInput;
+  hasSecondDriver?: boolean;
+  secondDriver?: DriverDetailsInput;
+  payment?: ManualPaymentInput;
   extras?: PricingExtras;
   notesInternal?: string;
 }): Promise<{ ok: true; id: string; reference: string } | { ok: false; error: string }> {
   const auth = await requireWrite();
   if (!auth.ok) return { ok: false, error: "Unauthorized." };
 
-  if (!input.customerName.trim()) return { ok: false, error: "Customer name is required." };
-  if (!input.customerPhone.trim()) return { ok: false, error: "Customer phone is required." };
+  const primaryName = (input.driver?.fullName || input.customerName || "").trim();
+  const primaryPhone = (input.driver?.phone || input.customerPhone || "").trim();
+  const primaryEmail = (input.driver?.email || input.customerEmail || "").trim();
+
+  if (!primaryName) return { ok: false, error: "Driver / customer name is required." };
+  if (!primaryPhone) return { ok: false, error: "Driver / customer phone is required." };
 
   const vehicle = await prisma.vehicle.findUnique({
     where: { id: input.vehicleId },
@@ -125,35 +162,36 @@ export async function createManualBooking(input: {
   if (!vehicle) return { ok: false, error: "Vehicle not found." };
   if (vehicle.archived) return { ok: false, error: "Vehicle is archived." };
 
-  const pickupAt = nzDateTimeToUtc(input.pickupDateIso, input.pickupTime);
-  const returnAt = nzDateTimeToUtc(input.returnDateIso, input.returnTime);
+  const pickupAt = parseValidNzDateTime(input.pickupDateIso, input.pickupTime);
+  const returnAt = parseValidNzDateTime(input.returnDateIso, input.returnTime);
+  if (!pickupAt || !returnAt) {
+    return { ok: false, error: "Pickup and return dates and times are required." };
+  }
   if (returnAt <= pickupAt) return { ok: false, error: "Return must be after pickup." };
 
-  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
-  const expandedPickup = new Date(pickupAt.getTime() - bufferMs);
-  const expandedReturn = new Date(returnAt.getTime() + bufferMs);
-
-  const conflict = await prisma.booking.findFirst({
-    where: {
-      vehicleId: input.vehicleId,
-      status: { notIn: ["Cancelled"] },
-      AND: [
-        { pickupDate: { lt: expandedReturn } },
-        { returnDate: { gt: expandedPickup } },
-      ],
-    },
-    select: { reference: true },
+  const bufferMinutes = await getBookingBufferMinutes();
+  const conflict = await findBookingConflict({
+    vehicleId: input.vehicleId,
+    pickupAt,
+    returnAt,
   });
-  if (conflict) {
-    return { ok: false, error: `Vehicle already booked (${conflict.reference}, includes ${bufferMs / 60_000}min buffer).` };
+  if (conflict && !conflict.isExpiredDraft) {
+    return {
+      ok: false,
+      error: `Vehicle already booked (${conflict.reference}, includes ${bufferMinutes}min buffer).`,
+    };
   }
 
-  const [pickupLoc, returnLoc] = await Promise.all([
+  const [pickupLoc, returnLoc, tier] = await Promise.all([
     prisma.location.findUnique({ where: { id: input.pickupLocationId } }),
     prisma.location.findUnique({ where: { id: input.returnLocationId } }),
+    input.insuranceTierId
+      ? prisma.insuranceTier.findUnique({ where: { id: input.insuranceTierId } })
+      : Promise.resolve(null),
   ]);
   if (!pickupLoc || !returnLoc) return { ok: false, error: "Location not found." };
 
+  const hasSecond = Boolean(input.hasSecondDriver);
   const selectedExtras = (input.extras ?? []).filter((e) => e.quantity > 0);
 
   const pricing = await computePricing({
@@ -168,11 +206,11 @@ export async function createManualBooking(input: {
     returnLocationId: returnLoc.id,
     pickupLocationName: pickupLoc.name,
     returnLocationName: returnLoc.name,
-    insuranceTierId: null,
+    insuranceTierId: tier ? tier.id : null,
     extras: selectedExtras,
     promoCode: null,
     customerId: null,
-    hasSecondDriver: false,
+    hasSecondDriver: hasSecond,
     now: new Date(),
   });
 
@@ -182,6 +220,48 @@ export async function createManualBooking(input: {
           where: { id: { in: selectedExtras.map((e) => e.extraId) }, active: true },
         })
       : [];
+
+  const shouldCapture = Boolean(input.payment?.captureNow);
+  const rawCaptureAmount =
+    typeof input.payment?.amountCents === "number" && Number.isFinite(input.payment.amountCents)
+      ? Math.max(0, Math.round(input.payment.amountCents))
+      : pricing.total;
+  const capturedAmount = shouldCapture ? Math.min(pricing.total, rawCaptureAmount) : 0;
+
+  if (shouldCapture && capturedAmount <= 0) {
+    return { ok: false, error: "Enter a payment amount greater than $0.00 to capture payment." };
+  }
+
+  const paymentStatus =
+    capturedAmount <= 0
+      ? "unpaid"
+      : capturedAmount >= pricing.total
+        ? "paid_full"
+        : "deposit_paid";
+
+  const driverJson = {
+    fullName: primaryName,
+    phone: primaryPhone,
+    email: primaryEmail || null,
+    licenseNumber: input.driver?.licenseNumber?.trim() || null,
+    licenseExpiry: input.driver?.licenseExpiry?.trim() || null,
+  };
+
+  const driver2Json =
+    hasSecond && input.secondDriver
+      ? {
+          fullName: input.secondDriver.fullName?.trim() || null,
+          phone: input.secondDriver.phone?.trim() || null,
+          email: input.secondDriver.email?.trim() || null,
+          licenseNumber: input.secondDriver.licenseNumber?.trim() || null,
+          licenseExpiry: input.secondDriver.licenseExpiry?.trim() || null,
+        }
+      : undefined;
+
+  const extraNote = input.payment?.referenceNote?.trim();
+  const mergedNotes = [input.notesInternal?.trim(), extraNote ? `Payment ref: ${extraNote}` : ""]
+    .filter(Boolean)
+    .join(" - ") || null;
 
   const accessToken = randomBytes(24).toString("base64url");
   const reference = makeReference();
@@ -200,22 +280,29 @@ export async function createManualBooking(input: {
         returnTime: input.returnTime,
         status: "Confirmed",
         source: "Manual",
-        guestName: input.customerName.trim(),
-        guestEmail: input.customerEmail.trim() || null,
-        guestPhone: input.customerPhone.trim(),
+        insuranceTierId: tier ? tier.id : null,
+        guestName: primaryName,
+        guestEmail: primaryEmail || null,
+        guestPhone: primaryPhone,
+        hasSecondDriver: hasSecond,
+        driverJson,
+        driver2Json,
         baseAmount: pricing.baseAmount,
         lengthDiscount: pricing.lengthDiscount,
         promoDiscount: 0,
         extrasAmount: pricing.extrasAmount,
-        insuranceAmount: 0,
+        insuranceAmount: pricing.insuranceAmount,
         oneWayFee: pricing.oneWayFee,
         outOfHoursFee: pricing.outOfHoursFee,
         gstAmount: pricing.gstAmount,
         totalAmount: pricing.total,
+        paidAmount: capturedAmount,
+        depositPaidAmount: paymentStatus === "deposit_paid" ? capturedAmount : 0,
+        paymentStatus,
         appliedDiscountKind: pricing.appliedDiscountKind,
         appliedDiscountLabel: pricing.appliedDiscountLabel,
         appliedDiscountAmount: pricing.appliedDiscountAmount,
-        notesInternal: input.notesInternal?.trim() || null,
+        notesInternal: mergedNotes,
         createdBy: auth.user.email,
         accessToken,
         accessTokenExpiresAt: new Date(Date.now() + 24 * 3_600_000),
@@ -240,6 +327,21 @@ export async function createManualBooking(input: {
       });
     }
 
+    if (shouldCapture && capturedAmount > 0 && input.payment) {
+      const method = input.payment.method || "card";
+      const extId = `manual_${method}_${Date.now()}_${randomBytes(3).toString("hex")}`;
+      await tx.payment.create({
+        data: {
+          bookingId: created.id,
+          stripeIntentId: extId,
+          amount: capturedAmount,
+          currency: "nzd",
+          status: "succeeded",
+          method,
+        },
+      });
+    }
+
     return created;
   });
 
@@ -248,7 +350,14 @@ export async function createManualBooking(input: {
     action: "booking.create_manual",
     entity: "Booking",
     entityId: booking.id,
-    after: { reference, vehicleId: vehicle.id, totalAmount: pricing.total },
+    after: {
+      reference,
+      vehicleId: vehicle.id,
+      insuranceTierId: tier?.id ?? null,
+      totalAmount: pricing.total,
+      paidAmount: capturedAmount,
+      paymentStatus,
+    },
   });
 
   revalidatePath("/admin/bookings");
