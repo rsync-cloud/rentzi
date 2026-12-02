@@ -25,57 +25,80 @@ export default async function StaffPage() {
     orderBy: { createdAt: "asc" },
   });
 
+  const activeCount = staffProfiles.filter((s) => s.active).length;
+
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
         <div>
-          <p className="eyebrow">TEAM</p>
-          <h1 className="mt-2 text-3xl text-ink">Staff</h1>
-          <p className="mt-2 text-sm text-stone">
-            {staffProfiles.length} staff ·{" "}
-            {staffProfiles.filter((s) => s.active).length} active
+          <p className="eyebrow text-rust">TEAM &amp; ROLES</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
+            Staff
+          </h1>
+          <p className="mt-1 text-sm text-stone">
+            {staffProfiles.length} total accounts &middot; {activeCount} active
           </p>
         </div>
         {auth.role === "super_admin" && (
-          <Link href="/admin/staff/invite" className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark">
+          <Link
+            href="/admin/staff/invite"
+            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-rust-dark"
+          >
             + Invite staff
           </Link>
         )}
       </header>
 
-      <div className="overflow-hidden rounded-sm border border-fog bg-white">
+      <div className="overflow-x-auto rounded-3xl border border-fog bg-white shadow-xs">
         <table className="w-full text-left text-sm">
-          <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
+          <thead className="border-b border-fog bg-bone/80 text-[11px] font-semibold uppercase tracking-wider text-stone">
             <tr>
-              <th className="p-3">Name</th>
-              <th className="p-3">Email</th>
-              <th className="p-3">Role</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Since</th>
-              <th className="p-3"></th>
+              <th className="px-4 py-3">Name</th>
+              <th className="px-4 py-3">Email</th>
+              <th className="px-4 py-3">Role</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Since</th>
+              <th className="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-fog/70">
             {staffProfiles.length === 0 && (
-              <tr><td colSpan={6} className="p-6 text-center text-sm text-stone">No staff yet.</td></tr>
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-sm text-stone">
+                  No staff members yet.
+                </td>
+              </tr>
             )}
             {staffProfiles.map((s) => (
-              <tr key={s.id} className="border-t border-fog">
-                <td className="p-3 text-ink">{s.firstName} {s.lastName}</td>
-                <td className="p-3 font-mono text-xs text-stone">{s.user.email}</td>
-                <td className="p-3">
-                  <Badge variant={s.user.role === "super_admin" ? "error" : s.user.role === "manager" ? "warning" : "default"}>
+              <tr key={s.id} className="transition-colors hover:bg-bone/40">
+                <td className="px-4 py-3.5 font-medium text-ink">
+                  {s.firstName} {s.lastName}
+                </td>
+                <td className="px-4 py-3.5 font-mono text-xs text-stone">{s.user.email}</td>
+                <td className="px-4 py-3.5">
+                  <Badge
+                    variant={
+                      s.user.role === "super_admin"
+                        ? "error"
+                        : s.user.role === "manager"
+                          ? "warning"
+                          : "default"
+                    }
+                  >
                     {ROLE_LABEL[s.user.role] ?? s.user.role}
                   </Badge>
                 </td>
-                <td className="p-3">
+                <td className="px-4 py-3.5">
                   <Badge variant={s.active ? "success" : "default"}>
                     {s.active ? "Active" : "Inactive"}
                   </Badge>
                 </td>
-                <td className="p-3 text-xs text-stone">{formatDate(s.createdAt)}</td>
-                <td className="p-3 text-right">
-                  <Link href={`/admin/staff/${s.id}`} className="text-xs font-medium text-rust hover:underline">
+                <td className="px-4 py-3.5 text-xs text-stone">{formatDate(s.createdAt)}</td>
+                <td className="px-4 py-3.5 text-right">
+                  <Link
+                    href={`/admin/staff/${s.id}`}
+                    className="inline-flex rounded-full border border-fog bg-bone px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust"
+                  >
                     Manage
                   </Link>
                 </td>
@@ -85,93 +108,93 @@ export default async function StaffPage() {
         </table>
       </div>
 
-      <section className="space-y-3 rounded-sm border border-fog bg-white p-5">
+      <section className="space-y-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
         <div>
-          <p className="eyebrow">ACCESS GUIDE</p>
+          <p className="eyebrow text-bush">ACCESS GUIDE</p>
           <h2 className="mt-1 font-display text-xl font-semibold text-ink">
             Role Permissions &amp; Feature Matrix
           </h2>
           <p className="mt-1 text-xs text-stone">
-            Use this reference when assigning roles. Write actions require MFA verification (AAL2) when enrolled on the account.
+            Write actions require MFA verification (AAL2) when enrolled on the staff account.
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-sm border border-fog">
+        <div className="overflow-x-auto rounded-2xl border border-fog">
           <table className="w-full text-left text-xs">
-            <thead className="bg-bone uppercase tracking-wider text-stone">
+            <thead className="border-b border-fog bg-bone/80 uppercase tracking-wider text-stone">
               <tr>
-                <th className="p-3">Portal Tab / Feature</th>
-                <th className="p-3">Capability Scope</th>
-                <th className="p-3">Super Admin</th>
-                <th className="p-3">Manager</th>
-                <th className="p-3">Staff</th>
-                <th className="p-3">Read-only</th>
+                <th className="px-3.5 py-3">Portal Tab / Feature</th>
+                <th className="px-3.5 py-3">Capability Scope</th>
+                <th className="px-3.5 py-3">Super Admin</th>
+                <th className="px-3.5 py-3">Manager</th>
+                <th className="px-3.5 py-3">Staff</th>
+                <th className="px-3.5 py-3">Read-only</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-fog text-ink">
+            <tbody className="divide-y divide-fog/70 text-ink">
               <tr>
-                <td className="p-3 font-medium">Dashboard &amp; Calendar</td>
-                <td className="p-3 text-stone">View ops queue, KPIs, calendar &amp; reschedule drag/modal</td>
-                <td className="p-3 text-success font-medium">Full + Reschedule</td>
-                <td className="p-3 text-success font-medium">Full + Reschedule</td>
-                <td className="p-3 text-info font-medium">View + Reschedule</td>
-                <td className="p-3 text-stone">View only</td>
+                <td className="px-3.5 py-3 font-medium">Dashboard &amp; Calendar</td>
+                <td className="px-3.5 py-3 text-stone">View ops queue, KPIs, calendar &amp; reschedule</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full + Reschedule</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full + Reschedule</td>
+                <td className="px-3.5 py-3 font-medium text-sky-700">View + Reschedule</td>
+                <td className="px-3.5 py-3 text-stone">View only</td>
               </tr>
               <tr>
-                <td className="p-3 font-medium">Bookings &amp; Reservations Tab</td>
-                <td className="p-3 text-stone">View holds/bookings, check-in/out, close, notes &amp; PDFs</td>
-                <td className="p-3 text-success font-medium">Full + Edit/Close</td>
-                <td className="p-3 text-success font-medium">Full + Edit/Close</td>
-                <td className="p-3 text-info font-medium">Check-in/out, Close, Notes</td>
-                <td className="p-3 text-stone">View + PDF download</td>
+                <td className="px-3.5 py-3 font-medium">Bookings &amp; Reservations</td>
+                <td className="px-3.5 py-3 text-stone">Holds/bookings, check-in/out, close &amp; notes</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full + Edit/Close</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full + Edit/Close</td>
+                <td className="px-3.5 py-3 font-medium text-sky-700">Check-in/out &amp; Close</td>
+                <td className="px-3.5 py-3 text-stone">View + PDF download</td>
               </tr>
               <tr>
-                <td className="p-3 font-medium">Booking Emails &amp; PDFs</td>
-                <td className="p-3 text-stone">Send Invoice, Receipt, Agreement &amp; Bond PDFs + resend email</td>
-                <td className="p-3 text-success font-medium">Send &amp; Download</td>
-                <td className="p-3 text-success font-medium">Send &amp; Download</td>
-                <td className="p-3 text-success font-medium">Send &amp; Download</td>
-                <td className="p-3 text-stone">Download only (no send)</td>
+                <td className="px-3.5 py-3 font-medium">Booking Emails &amp; PDFs</td>
+                <td className="px-3.5 py-3 text-stone">Send Invoice, Receipt, Agreement &amp; Bond PDFs</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Send &amp; Download</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Send &amp; Download</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Send &amp; Download</td>
+                <td className="px-3.5 py-3 text-stone">Download only</td>
               </tr>
               <tr>
-                <td className="p-3 font-medium">Payments, Refunds &amp; Cancels</td>
-                <td className="p-3 text-stone">Collect deposit balance, issue refunds, extend or cancel</td>
-                <td className="p-3 text-success font-medium">Full financial control</td>
-                <td className="p-3 text-success font-medium">Full financial control</td>
-                <td className="p-3 text-stone">View only (no refund/cancel)</td>
-                <td className="p-3 text-stone">View only</td>
+                <td className="px-3.5 py-3 font-medium">Payments, Refunds &amp; Cancels</td>
+                <td className="px-3.5 py-3 text-stone">Collect balance, refunds, extend or cancel</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full financial</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full financial</td>
+                <td className="px-3.5 py-3 text-stone">View only</td>
+                <td className="px-3.5 py-3 text-stone">View only</td>
               </tr>
               <tr>
-                <td className="p-3 font-medium">Fleet &amp; Vehicle Archive</td>
-                <td className="p-3 text-stone">Add/edit vehicles, maintenance blocks, archive/unarchive</td>
-                <td className="p-3 text-success font-medium">Add, Edit &amp; Archive</td>
-                <td className="p-3 text-success font-medium">Add, Edit &amp; Archive</td>
-                <td className="p-3 text-info font-medium">View &amp; Inspection updates</td>
-                <td className="p-3 text-stone">View only</td>
+                <td className="px-3.5 py-3 font-medium">Fleet &amp; Vehicle Archive</td>
+                <td className="px-3.5 py-3 text-stone">Add/edit vehicles, maintenance blocks &amp; archive</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Add, Edit &amp; Archive</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Add, Edit &amp; Archive</td>
+                <td className="px-3.5 py-3 font-medium text-sky-700">View &amp; Inspections</td>
+                <td className="px-3.5 py-3 text-stone">View only</td>
               </tr>
               <tr>
-                <td className="p-3 font-medium">Quotes, Customers &amp; Reports</td>
-                <td className="p-3 text-stone">View quotes/CRM, edit customer notes, inspect analytics</td>
-                <td className="p-3 text-success font-medium">Full access</td>
-                <td className="p-3 text-success font-medium">Full access</td>
-                <td className="p-3 text-info font-medium">View + Customer notes</td>
-                <td className="p-3 text-stone">View only</td>
+                <td className="px-3.5 py-3 font-medium">Quotes, Customers &amp; Reports</td>
+                <td className="px-3.5 py-3 text-stone">Quotes, CRM notes &amp; analytics</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full access</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full access</td>
+                <td className="px-3.5 py-3 font-medium text-sky-700">View + CRM notes</td>
+                <td className="px-3.5 py-3 text-stone">View only</td>
               </tr>
               <tr>
-                <td className="p-3 font-medium">Audit Log</td>
-                <td className="p-3 text-stone">Filter history (including document emails), inspect JSON, export CSV</td>
-                <td className="p-3 text-success font-medium">Full + CSV export</td>
-                <td className="p-3 text-success font-medium">Full + CSV export</td>
-                <td className="p-3 text-info font-medium">View + Filter + CSV</td>
-                <td className="p-3 text-info font-medium">View + Filter + CSV</td>
+                <td className="px-3.5 py-3 font-medium">Audit Log</td>
+                <td className="px-3.5 py-3 text-stone">Filter mutations, inspect JSON &amp; export CSV</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full + CSV</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full + CSV</td>
+                <td className="px-3.5 py-3 font-medium text-sky-700">View + CSV</td>
+                <td className="px-3.5 py-3 font-medium text-sky-700">View + CSV</td>
               </tr>
               <tr>
-                <td className="p-3 font-medium">Staff &amp; System Settings</td>
-                <td className="p-3 text-stone">Invite/manage staff roles, business &amp; operational settings</td>
-                <td className="p-3 text-success font-medium">Full access</td>
-                <td className="p-3 text-stone">Settings only (no staff admin)</td>
-                <td className="p-3 text-stone">No access</td>
-                <td className="p-3 text-stone">No access</td>
+                <td className="px-3.5 py-3 font-medium">Staff &amp; System Settings</td>
+                <td className="px-3.5 py-3 text-stone">Invite/manage staff roles &amp; settings</td>
+                <td className="px-3.5 py-3 font-medium text-emerald-700">Full access</td>
+                <td className="px-3.5 py-3 text-stone">Settings only</td>
+                <td className="px-3.5 py-3 text-stone">No access</td>
+                <td className="px-3.5 py-3 text-stone">No access</td>
               </tr>
             </tbody>
           </table>

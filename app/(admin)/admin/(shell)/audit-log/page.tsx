@@ -4,6 +4,8 @@ import { requireRead } from "@/lib/auth/guard";
 import { Pagination } from "@/components/ui/pagination";
 import { AuditLogExportButton } from "@/components/admin/audit-log-export-button";
 import { AuditLogRow } from "@/components/admin/audit-log-row";
+import { AuditLogFilters } from "@/components/admin/audit-log-filters";
+import type { DropdownOption } from "@/components/customer/custom-dropdown";
 
 export const metadata = { title: "Audit log · Admin" };
 
@@ -41,10 +43,6 @@ async function resolveUserFilter(raw: string | undefined): Promise<UserFilter> {
 }
 
 function nzDateStartUtc(iso: string): Date {
-  // Convert NZ midnight to UTC (fixed +13 offset for Nov-Apr DST; +12 outside).
-  // Using Date.UTC on the ISO parts + NZ offset would be more correct, but
-  // for audit-log filtering, day-level precision on a temporary export view
-  // is fine with the date-only interpretation the user entered.
   return new Date(`${iso}T00:00:00+13:00`);
 }
 
@@ -74,13 +72,11 @@ export default async function AuditLogPage({
   const userNotFound = userFilter.kind === "notFound";
   const userIdForWhere = userFilter.kind === "id" ? userFilter.id : undefined;
 
-  // Date range (inclusive)
   const fromIso = sp.from && DATE_RE.test(sp.from) ? sp.from : undefined;
   const toIso = sp.to && DATE_RE.test(sp.to) ? sp.to : undefined;
   const fromDate = fromIso ? nzDateStartUtc(fromIso) : undefined;
   const toDate = toIso ? nzDateEndUtc(toIso) : undefined;
 
-  // Client input constraints: no future dates, From <= To.
   const todayIso = nzToday();
   const fromMax = toIso && toIso < todayIso ? toIso : todayIso;
 
@@ -125,14 +121,26 @@ export default async function AuditLogPage({
 
   const hasFilters = !!(sp.entity || sp.action || userIdForWhere || fromIso || toIso);
 
+  const entityOptions: DropdownOption[] = [
+    { value: "", label: "All entities" },
+    ...entities.map((e) => ({ value: e.entity, label: e.entity })),
+  ];
+
+  const userOptions: DropdownOption[] = [
+    { value: "", label: "All users" },
+    ...staffList.map((s) => ({ value: s.id, label: s.email })),
+  ];
+
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
         <div>
-          <p className="eyebrow">SECURITY</p>
-          <h1 className="mt-2 text-3xl text-ink">Audit log</h1>
-          <p className="mt-2 text-sm text-stone">
-            Every admin mutation is recorded. Immutable, 7-year retention.
+          <p className="eyebrow text-rust">SECURITY &amp; COMPLIANCE</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
+            Audit log
+          </h1>
+          <p className="mt-1 text-sm text-stone">
+            Every admin mutation is recorded. Immutable, 7-year retention ({total.toLocaleString()} entries).
           </p>
         </div>
         <AuditLogExportButton
@@ -146,108 +154,48 @@ export default async function AuditLogPage({
         />
       </header>
 
-      <form className="space-y-3 rounded-sm border border-fog bg-white p-4">
-        <div className="grid gap-2 sm:grid-cols-3">
-          <select
-            name="entity"
-            defaultValue={sp.entity ?? ""}
-            className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-          >
-            <option value="">All entities</option>
-            {entities.map((e) => (
-              <option key={e.entity} value={e.entity}>
-                {e.entity}
-              </option>
-            ))}
-          </select>
-
-          <input
-            name="action"
-            defaultValue={sp.action}
-            placeholder="Action contains… (e.g. vehicle)"
-            className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-          />
-
-          <select
-            name="userId"
-            defaultValue={userIdForWhere ?? ""}
-            className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-          >
-            <option value="">All users</option>
-            {staffList.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.email}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
-          <label className="text-xs">
-            <span className="mb-1 block text-stone">From (NZ)</span>
-            <input
-              type="date"
-              name="from"
-              defaultValue={fromIso}
-              max={fromMax}
-              className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="text-xs">
-            <span className="mb-1 block text-stone">To (NZ)</span>
-            <input
-              type="date"
-              name="to"
-              defaultValue={toIso}
-              min={fromIso}
-              max={todayIso}
-              className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-            />
-          </label>
-          <div className="flex items-end">
-            <button
-              type="submit"
-              className="rounded-sm bg-bush px-3 py-2 text-sm font-medium text-bone"
-            >
-              Filter
-            </button>
-          </div>
-          <div className="flex items-end">
-            <a
-              href="/admin/audit-log"
-              className="rounded-sm border border-ink px-3 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone"
-            >
-              Reset
-            </a>
-          </div>
-        </div>
-      </form>
+      <AuditLogFilters
+        entityOptions={entityOptions}
+        userOptions={userOptions}
+        initialEntity={sp.entity ?? ""}
+        initialAction={sp.action ?? ""}
+        initialUserId={userIdForWhere ?? ""}
+        initialFrom={fromIso ?? ""}
+        initialTo={toIso ?? ""}
+        fromMax={fromMax}
+        todayIso={todayIso}
+      />
 
       {userNotFound && (
-        <div className="rounded-sm border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950"
+        >
           No user matches{" "}
-          <span className="price-mono">{userFilter.kind === "notFound" ? userFilter.input : ""}</span>
-          . Pick a user from the dropdown above.
+          <span className="font-mono font-semibold">
+            {userFilter.kind === "notFound" ? userFilter.input : ""}
+          </span>
+          . Pick a user from the staff filter dropdown above.
         </div>
       )}
 
-      <div className="overflow-hidden rounded-sm border border-fog bg-white">
+      <div className="overflow-x-auto rounded-3xl border border-fog bg-white shadow-xs">
         <table className="w-full text-left text-xs">
-          <thead className="bg-bone uppercase tracking-wider text-stone">
+          <thead className="border-b border-fog bg-bone/80 text-[11px] font-semibold uppercase tracking-wider text-stone">
             <tr>
-              <th className="p-3">When</th>
-              <th className="p-3">User</th>
-              <th className="p-3">Action</th>
-              <th className="p-3">Entity</th>
-              <th className="p-3">Entity ID</th>
-              <th className="p-3">IP</th>
-              <th className="p-3 w-8"></th>
+              <th className="px-3.5 py-3">When</th>
+              <th className="px-3.5 py-3">User</th>
+              <th className="px-3.5 py-3">Action</th>
+              <th className="px-3.5 py-3">Entity</th>
+              <th className="px-3.5 py-3">Entity ID</th>
+              <th className="px-3.5 py-3">IP</th>
+              <th className="px-3.5 py-3 text-right">Payload</th>
             </tr>
           </thead>
           <tbody>
             {logs.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-6 text-center text-stone">
+                <td colSpan={7} className="p-8 text-center text-sm text-stone">
                   {userNotFound
                     ? "No log entries - filter references an unknown user."
                     : hasFilters

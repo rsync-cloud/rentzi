@@ -47,24 +47,24 @@ export function MfaEnrolForm() {
         type="button"
         onClick={start}
         disabled={pending}
-        className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
+        className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:opacity-60"
       >
-        {pending ? "Starting…" : "Start enrolment"}
+        {pending ? "Starting..." : "Start enrolment"}
       </button>
     );
   }
 
   if (phase === "scan") {
     return (
-      <div className="space-y-6 rounded-sm border border-fog bg-white p-6">
+      <div className="space-y-6">
         <div>
           <p className="eyebrow">STEP 1</p>
-          <h2 className="mt-2 text-lg text-ink">Scan this code</h2>
+          <h2 className="mt-2 font-display text-lg font-semibold text-ink">Scan this code</h2>
           <p className="mt-1 text-sm text-stone">
             Open your authenticator app and scan the QR below.
           </p>
         </div>
-        <div className="flex justify-center bg-bone p-6">
+        <div className="flex justify-center rounded-2xl border border-fog bg-bone p-6">
           <img
             src={qr.startsWith("data:") ? qr : `data:image/svg+xml;base64,${qr}`}
             alt="QR code for authenticator enrolment"
@@ -72,16 +72,16 @@ export function MfaEnrolForm() {
           />
         </div>
         <details className="text-xs text-stone">
-          <summary className="cursor-pointer hover:text-ink">
+          <summary className="cursor-pointer font-medium hover:text-ink">
             Can&rsquo;t scan? Enter this secret manually
           </summary>
-          <p className="price-mono mt-2 break-all rounded-sm bg-bone p-3 text-ink">
+          <p className="price-mono mt-2 break-all rounded-xl border border-fog bg-bone p-3 text-ink">
             {secret}
           </p>
         </details>
         <div>
           <p className="eyebrow">STEP 2</p>
-          <h2 className="mt-2 text-lg text-ink">Enter the 6-digit code</h2>
+          <h2 className="mt-2 font-display text-lg font-semibold text-ink">Enter the 6-digit code</h2>
         </div>
         <form onSubmit={confirm} className="space-y-4">
           <input
@@ -92,21 +92,21 @@ export function MfaEnrolForm() {
             pattern="[0-9]{6}"
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            className="price-mono w-full rounded-sm border border-fog bg-bone px-3 py-3 text-center text-2xl tracking-widest text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+            className="price-mono w-full rounded-xl border border-fog bg-bone px-3 py-3 text-center text-2xl tracking-widest text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
             required
             autoFocus
           />
           {error && (
-            <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
+            <p className="rounded-xl border border-rose-400 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-950">
               {error}
             </p>
           )}
           <button
             type="submit"
             disabled={pending || code.length !== 6}
-            className="w-full rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
+            className="w-full rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:opacity-60"
           >
-            {pending ? "Confirming…" : "Confirm enrolment"}
+            {pending ? "Confirming..." : "Confirm enrolment"}
           </button>
         </form>
       </div>

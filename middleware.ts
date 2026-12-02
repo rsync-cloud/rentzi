@@ -42,6 +42,42 @@ function isMfaExempt(pathname: string): boolean {
   );
 }
 
+function getRequestCountry(request: NextRequest): string | null {
+  const raw =
+    request.headers.get("x-vercel-ip-country") ??
+    request.headers.get("cf-ipcountry") ??
+    null;
+  if (!raw) return null;
+  const code = raw.trim().toUpperCase();
+  if (!code || code === "XX" || code === "T1") return null;
+  return code;
+}
+
+function isCountryAllowedForAdmin(request: NextRequest): boolean {
+  const country = getRequestCountry(request);
+  if (!country) return true;
+
+  const blockedRaw = process.env.ADMIN_BLOCKED_COUNTRIES ?? "";
+  const blocked = new Set(
+    blockedRaw
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean),
+  );
+  if (blocked.has(country)) return false;
+
+  const allowedRaw = process.env.ADMIN_ALLOWED_COUNTRIES ?? "";
+  const allowed = new Set(
+    allowedRaw
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean),
+  );
+  if (allowed.size > 0 && !allowed.has(country)) return false;
+
+  return true;
+}
+
 export async function middleware(request: NextRequest) {
   const url = request.nextUrl;
   const host = request.headers.get("host");
@@ -50,6 +86,11 @@ export async function middleware(request: NextRequest) {
   // subdomain needed). Used for staging on .vercel.app URLs. Must be
   // unset or "false" in production.
   const isStaging = process.env.STAGING_MODE === "true";
+
+  // 0. Optional country allowlist / blocklist for /admin routes
+  if (isAdminPath(url.pathname) && !isCountryAllowedForAdmin(request)) {
+    return new NextResponse("Access restricted by region.", { status: 403 });
+  }
 
   // 1. Rewrite admin subdomain paths to /admin/* (except app-root paths
   //    like /auth/callback, /reset-password, /api/*)

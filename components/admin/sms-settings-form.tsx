@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveSmsSettingsAction } from "@/app/(admin)/admin/(shell)/settings/actions";
 
@@ -30,7 +30,7 @@ const VARS = [
 
 export function SmsSettingsForm({ initial }: { initial: Initial }) {
   const router = useRouter();
-  const [snapshot] = useState(initial);
+  const [snapshot] = useState<Initial>(() => structuredClone(initial));
   const [pickupEnabled, setPickupEnabled] = useState(initial.pickupEnabled);
   const [pickupHoursBefore, setPickupHoursBefore] = useState(initial.pickupHoursBefore);
   const [pickupTemplate, setPickupTemplate] = useState(initial.pickupTemplate);
@@ -42,16 +42,66 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
   const [pending, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const isDirty =
-    pickupEnabled !== snapshot.pickupEnabled ||
-    pickupHoursBefore !== snapshot.pickupHoursBefore ||
-    pickupTemplate !== snapshot.pickupTemplate ||
-    returnEnabled !== snapshot.returnEnabled ||
-    returnHoursBefore !== snapshot.returnHoursBefore ||
-    returnTemplate !== snapshot.returnTemplate;
+  const changes = useMemo(() => {
+    const out: Array<{ label: string; before: string; after: string }> = [];
+    if (snapshot.pickupEnabled !== pickupEnabled) {
+      out.push({
+        label: "Pickup reminder",
+        before: snapshot.pickupEnabled ? "Enabled" : "Disabled",
+        after: pickupEnabled ? "Enabled" : "Disabled",
+      });
+    }
+    if (snapshot.pickupHoursBefore !== pickupHoursBefore) {
+      out.push({
+        label: "Pickup lead time",
+        before: `${snapshot.pickupHoursBefore}h`,
+        after: `${pickupHoursBefore}h`,
+      });
+    }
+    if (snapshot.pickupTemplate !== pickupTemplate) {
+      out.push({
+        label: "Pickup template",
+        before: "Previous template",
+        after: "Updated template",
+      });
+    }
+    if (snapshot.returnEnabled !== returnEnabled) {
+      out.push({
+        label: "Return reminder",
+        before: snapshot.returnEnabled ? "Enabled" : "Disabled",
+        after: returnEnabled ? "Enabled" : "Disabled",
+      });
+    }
+    if (snapshot.returnHoursBefore !== returnHoursBefore) {
+      out.push({
+        label: "Return lead time",
+        before: `${snapshot.returnHoursBefore}h`,
+        after: `${returnHoursBefore}h`,
+      });
+    }
+    if (snapshot.returnTemplate !== returnTemplate) {
+      out.push({
+        label: "Return template",
+        before: "Previous template",
+        after: "Updated template",
+      });
+    }
+    return out;
+  }, [
+    snapshot,
+    pickupEnabled,
+    pickupHoursBefore,
+    pickupTemplate,
+    returnEnabled,
+    returnHoursBefore,
+    returnTemplate,
+  ]);
+
+  const isDirty = changes.length > 0;
 
   function openConfirm(e: React.FormEvent) {
     e.preventDefault();
+    if (!isDirty) return;
     setError(null);
     dialogRef.current?.showModal();
   }
@@ -61,17 +111,24 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
     setError(null);
     setSuccess(false);
     startTransition(async () => {
-      const res = await saveSmsSettingsAction({
-        pickupEnabled,
-        pickupHoursBefore,
-        pickupTemplate,
-        returnEnabled,
-        returnHoursBefore,
-        returnTemplate,
-      });
-      if (!res.ok) { setError(res.error); return; }
-      setSuccess(true);
-      router.refresh();
+      try {
+        const res = await saveSmsSettingsAction({
+          pickupEnabled,
+          pickupHoursBefore,
+          pickupTemplate,
+          returnEnabled,
+          returnHoursBefore,
+          returnTemplate,
+        });
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setSuccess(true);
+        router.refresh();
+      } catch {
+        setError("Failed to save SMS settings. Please reload and try again.");
+      }
     });
   }
 
@@ -82,19 +139,17 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
     <>
       <form onSubmit={openConfirm} className="space-y-6">
         {!initial.isConfigured && (
-          <p className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
             Twilio is not configured. SMS will be logged to the server console instead of sent.
-            Add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER to enable real sending.
           </p>
         )}
         {initial.isConfigured && initial.testMode && (
-          <p className="rounded-sm border border-info/40 bg-info/10 px-3 py-2 text-sm text-info">
-            Twilio is configured but TWILIO_TEST_MODE=true. Messages are logged, not sent.
-            Set TWILIO_TEST_MODE=false (or remove it) to send for real.
+          <p className="rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-950">
+            Twilio is configured with TWILIO_TEST_MODE=true. Messages are logged, not sent.
           </p>
         )}
 
-        <section className="rounded-sm border border-fog bg-white p-6 space-y-4">
+        <section className="rounded-2xl border border-fog bg-bone/40 p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="eyebrow">PICKUP REMINDER</p>
@@ -102,19 +157,22 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
                 SMS the customer before they collect the vehicle.
               </p>
             </div>
-            <label className="flex items-center gap-2 text-sm text-ink">
+            <label className="flex items-center gap-2 rounded-xl border border-fog bg-white px-3 py-1.5 text-xs font-semibold text-ink">
               <input
                 type="checkbox"
                 checked={pickupEnabled}
-                onChange={(e) => setPickupEnabled(e.target.checked)}
-                className="h-4 w-4"
+                onChange={(e) => {
+                  setSuccess(false);
+                  setPickupEnabled(e.target.checked);
+                }}
+                className="h-4 w-4 rounded-sm border border-fog"
               />
               <span>Enabled</span>
             </label>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">
+            <label className="mb-1.5 block text-xs font-semibold text-stone">
               Send this many hours before pickup
             </label>
             <input
@@ -122,28 +180,38 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
               min={1}
               max={72}
               value={pickupHoursBefore}
-              onChange={(e) => setPickupHoursBefore(Math.max(1, parseInt(e.target.value, 10) || 24))}
-              className="w-32 rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+              onChange={(e) => {
+                setSuccess(false);
+                setPickupHoursBefore(Math.max(1, parseInt(e.target.value, 10) || 24));
+              }}
+              className="w-36 rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink price-mono"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">Template</label>
+            <label className="mb-1.5 block text-xs font-semibold text-stone">Template</label>
             <textarea
               value={pickupTemplate}
-              onChange={(e) => setPickupTemplate(e.target.value)}
+              onChange={(e) => {
+                setSuccess(false);
+                setPickupTemplate(e.target.value);
+              }}
               rows={3}
               maxLength={320}
-              className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm font-mono"
+              className="w-full rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink font-mono"
             />
-            <div className="mt-1 flex justify-between text-[11px] text-stone">
-              <span>{smsCharCount(pickupTemplate)} chars ({smsSegments(pickupTemplate)} SMS)</span>
-              <span>Variables: {"{name} {reference} {vehicle} {pickupDate} {pickupTime} {pickupLocation} {phone}"}</span>
+            <div className="mt-1 flex flex-wrap justify-between gap-2 text-[11px] text-stone">
+              <span>
+                {smsCharCount(pickupTemplate)} chars ({smsSegments(pickupTemplate)} SMS)
+              </span>
+              <span>
+                Variables: {"{name} {reference} {vehicle} {pickupDate} {pickupTime} {pickupLocation} {phone}"}
+              </span>
             </div>
           </div>
         </section>
 
-        <section className="rounded-sm border border-fog bg-white p-6 space-y-4">
+        <section className="rounded-2xl border border-fog bg-bone/40 p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="eyebrow">RETURN REMINDER</p>
@@ -151,19 +219,22 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
                 SMS the customer before their return is due.
               </p>
             </div>
-            <label className="flex items-center gap-2 text-sm text-ink">
+            <label className="flex items-center gap-2 rounded-xl border border-fog bg-white px-3 py-1.5 text-xs font-semibold text-ink">
               <input
                 type="checkbox"
                 checked={returnEnabled}
-                onChange={(e) => setReturnEnabled(e.target.checked)}
-                className="h-4 w-4"
+                onChange={(e) => {
+                  setSuccess(false);
+                  setReturnEnabled(e.target.checked);
+                }}
+                className="h-4 w-4 rounded-sm border border-fog"
               />
               <span>Enabled</span>
             </label>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">
+            <label className="mb-1.5 block text-xs font-semibold text-stone">
               Send this many hours before return
             </label>
             <input
@@ -171,64 +242,97 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
               min={1}
               max={72}
               value={returnHoursBefore}
-              onChange={(e) => setReturnHoursBefore(Math.max(1, parseInt(e.target.value, 10) || 4))}
-              className="w-32 rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+              onChange={(e) => {
+                setSuccess(false);
+                setReturnHoursBefore(Math.max(1, parseInt(e.target.value, 10) || 4));
+              }}
+              className="w-36 rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink price-mono"
             />
-            <p className="mt-1 text-[11px] text-stone">
-              Tip: for multi-day rentals, 24 works well (heads-up the day before). For same-day rentals, use 1-2.
-            </p>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">Template</label>
+            <label className="mb-1.5 block text-xs font-semibold text-stone">Template</label>
             <textarea
               value={returnTemplate}
-              onChange={(e) => setReturnTemplate(e.target.value)}
+              onChange={(e) => {
+                setSuccess(false);
+                setReturnTemplate(e.target.value);
+              }}
               rows={3}
               maxLength={320}
-              className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm font-mono"
+              className="w-full rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink font-mono"
             />
-            <div className="mt-1 flex justify-between text-[11px] text-stone">
-              <span>{smsCharCount(returnTemplate)} chars ({smsSegments(returnTemplate)} SMS)</span>
-              <span>Variables: {"{name} {reference} {vehicle} {returnDate} {returnTime} {returnLocation} {phone}"}</span>
+            <div className="mt-1 flex flex-wrap justify-between gap-2 text-[11px] text-stone">
+              <span>
+                {smsCharCount(returnTemplate)} chars ({smsSegments(returnTemplate)} SMS)
+              </span>
+              <span>
+                Variables: {"{name} {reference} {vehicle} {returnDate} {returnTime} {returnLocation} {phone}"}
+              </span>
             </div>
           </div>
         </section>
 
-        <p className="rounded-sm border border-fog bg-bone px-3 py-2 text-xs text-stone">
-          SMS only goes to registered customers who have opted in (smsOptIn=true on their profile).
-          Guest bookings receive emails only.
-        </p>
+        {error && (
+          <p className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950">
+            {error}
+          </p>
+        )}
+        {success && (
+          <p className="rounded-xl border border-emerald-400 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-950">
+            Saved. Changes are live.
+          </p>
+        )}
 
-        {error && <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{error}</p>}
-        {success && <p className="rounded-sm border border-success/40 bg-success/10 px-3 py-2 text-xs text-success">Saved.</p>}
-
-        <p className="text-xs text-stone">{!isDirty ? "No changes to save" : "Unsaved changes"}</p>
-
-        <button
-          type="submit"
-          disabled={pending || !isDirty}
-          className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Saving…" : "Save"}
-        </button>
+        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+          <p className="text-xs text-stone">
+            {isDirty
+              ? `${changes.length} change${changes.length === 1 ? "" : "s"} pending`
+              : "No changes to save"}
+          </p>
+          <button
+            type="submit"
+            disabled={pending || !isDirty}
+            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {pending ? "Saving..." : "Save changes"}
+          </button>
+        </div>
       </form>
 
-      <dialog ref={dialogRef} className="m-auto w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50">
-        <h2 className="text-lg text-ink">Confirm SMS settings</h2>
-        <ul className="mt-2 space-y-1 text-xs text-stone">
-          <li>- Pickup: <span className="price-mono text-ink">{pickupEnabled ? `${pickupHoursBefore}h before` : "off"}</span></li>
-          <li>- Return: <span className="price-mono text-ink">{returnEnabled ? `${returnHoursBefore}h before` : "off"}</span></li>
+      <dialog
+        ref={dialogRef}
+        className="m-auto w-full max-w-lg rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+      >
+        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <h2 className="mt-1 font-display text-lg font-semibold text-ink">
+          Save SMS settings ({changes.length})?
+        </h2>
+        <ul className="mt-3 divide-y divide-fog/70 rounded-xl border border-fog bg-bone/50 px-3 text-xs">
+          {changes.map((c) => (
+            <li key={c.label} className="flex items-center justify-between gap-2 py-2">
+              <span className="font-medium text-ink">{c.label}</span>
+              <span className="price-mono text-stone">
+                {c.before} &rarr; <strong className="text-ink">{c.after}</strong>
+              </span>
+            </li>
+          ))}
         </ul>
-        <p className="mt-3 text-xs text-stone">
-          Applies to all future bookings. Existing bookings with a pending reminder will use the new settings on the next cron run.
-        </p>
         <div className="mt-6 flex justify-end gap-3">
-          <button onClick={() => dialogRef.current?.close()} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone">
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+          >
             Cancel
           </button>
-          <button onClick={commit} disabled={pending} className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
-            {pending ? "Saving…" : "Yes, save"}
+          <button
+            type="button"
+            onClick={commit}
+            disabled={pending}
+            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+          >
+            {pending ? "Saving..." : "Yes, apply changes"}
           </button>
         </div>
       </dialog>
@@ -236,5 +340,4 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
   );
 }
 
-// Export VARS for other files if needed
 export const SMS_FORM_VARS = VARS;

@@ -2,7 +2,39 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const STORAGE_KEY = "__ferndrive_last_activity";
+const ACTIVITY_KEY = "__ferndrive_last_activity";
+const SIGNOUT_KEY = "__ferndrive_idle_signout_at";
+const CHANNEL_NAME = "__ferndrive_idle_channel";
+
+function readLastActivity(): number {
+  try {
+    const raw = localStorage.getItem(ACTIVITY_KEY);
+    const parsed = raw ? parseInt(raw, 10) : NaN;
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  } catch {}
+  return Date.now();
+}
+
+function writeLastActivity(ts: number) {
+  try {
+    localStorage.setItem(ACTIVITY_KEY, String(ts));
+  } catch {}
+}
+
+export function broadcastIdleSignOut() {
+  const now = Date.now();
+  try {
+    localStorage.removeItem(ACTIVITY_KEY);
+    localStorage.setItem(SIGNOUT_KEY, String(now));
+  } catch {}
+  try {
+    if (typeof BroadcastChannel !== "undefined") {
+      const ch = new BroadcastChannel(CHANNEL_NAME);
+      ch.postMessage({ type: "signout", ts: now });
+      ch.close();
+    }
+  } catch {}
+}
 
 export function useIdleTimeout({
   timeoutMs,
@@ -14,43 +46,70 @@ export function useIdleTimeout({
   onIdle: () => void;
 }) {
   const [showWarning, setShowWarning] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const warningRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const warningRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleRef = useRef(onIdle);
   idleRef.current = onIdle;
 
   const clearTimers = useCallback(() => {
-    if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
-    if (warningRef.current) { clearTimeout(warningRef.current); warningRef.current = null; }
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    if (warningRef.current) {
+      clearTimeout(warningRef.current);
+      warningRef.current = null;
+    }
   }, []);
 
-  const schedule = useCallback((remainingMs: number) => {
+  const syncWithStoredActivity = useCallback(() => {
     clearTimers();
-    setShowWarning(false);
-    if (remainingMs <= 0) { idleRef.current(); return; }
+    const last = readLastActivity();
+    const remainingMs = timeoutMs - (Date.now() - last);
+    if (remainingMs <= 0) {
+      setShowWarning(false);
+      idleRef.current();
+      return;
+    }
     const warningDelay = Math.max(0, remainingMs - warningMs);
-    warningRef.current = setTimeout(() => setShowWarning(true), warningDelay);
+    setShowWarning(remainingMs <= warningMs);
+    if (remainingMs > warningMs) {
+      warningRef.current = setTimeout(() => setShowWarning(true), warningDelay);
+    }
     timeoutRef.current = setTimeout(() => idleRef.current(), remainingMs);
-  }, [clearTimers, warningMs]);
+  }, [clearTimers, timeoutMs, warningMs]);
 
-  const recordActivity = useCallback(() => {
-    try { sessionStorage.setItem(STORAGE_KEY, String(Date.now())); } catch {}
-    schedule(timeoutMs);
-  }, [schedule, timeoutMs]);
+  const recordActivity = useCallback(
+    (emitBroadcast = true) => {
+      const now = Date.now();
+      writeLastActivity(now);
+      if (emitBroadcast) {
+        try {
+          if (typeof BroadcastChannel !== "undefined") {
+            const ch = new BroadcastChannel(CHANNEL_NAME);
+            ch.postMessage({ type: "activity", ts: now });
+            ch.close();
+          }
+        } catch {}
+      }
+      syncWithStoredActivity();
+    },
+    [syncWithStoredActivity],
+  );
 
-  // On mount: restore last-activity and schedule from remaining time
+  // Initialize shared timestamp on mount & schedule timer
   useEffect(() => {
-    let last = Date.now();
     try {
-      const stored = sessionStorage.getItem(STORAGE_KEY);
-      if (stored) last = parseInt(stored, 10) || Date.now();
+      const existing = localStorage.getItem(ACTIVITY_KEY);
+      if (!existing) {
+        writeLastActivity(Date.now());
+      }
     } catch {}
-    const remaining = timeoutMs - (Date.now() - last);
-    schedule(remaining);
+    syncWithStoredActivity();
     return clearTimers;
-  }, [schedule, clearTimers, timeoutMs]);
+  }, [syncWithStoredActivity, clearTimers]);
 
-  // Activity listeners (mousemove throttled to once per 5s)
+  // Listen to user events in the current tab
   useEffect(() => {
     const events = ["mousedown", "keydown", "scroll", "touchstart", "mousemove"];
     let lastMove = 0;
@@ -60,29 +119,56 @@ export function useIdleTimeout({
         if (now - lastMove < 5000) return;
         lastMove = now;
       }
-      recordActivity();
+      recordActivity(true);
     };
     events.forEach((ev) => window.addEventListener(ev, handler, { passive: true }));
     return () => events.forEach((ev) => window.removeEventListener(ev, handler));
   }, [recordActivity]);
 
-  // If a tab is hidden for longer than the timeout, sign out the moment it
-  // becomes visible again (timers are throttled in background tabs)
+  // Cross-tab sync via storage event & BroadcastChannel
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      if (e.key === ACTIVITY_KEY) {
+        syncWithStoredActivity();
+      } else if (e.key === SIGNOUT_KEY && e.newValue) {
+        clearTimers();
+        setShowWarning(false);
+        idleRef.current();
+      }
+    }
+    window.addEventListener("storage", onStorage);
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel(CHANNEL_NAME);
+        channel.onmessage = (msg) => {
+          if (msg?.data?.type === "activity") {
+            syncWithStoredActivity();
+          } else if (msg?.data?.type === "signout") {
+            clearTimers();
+            setShowWarning(false);
+            idleRef.current();
+          }
+        };
+      }
+    } catch {}
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      channel?.close();
+    };
+  }, [syncWithStoredActivity, clearTimers]);
+
+  // Recalculate when switching back to a previously hidden tab
   useEffect(() => {
     function handleVisibility() {
       if (document.visibilityState !== "visible") return;
-      let last = Date.now();
-      try {
-        const stored = sessionStorage.getItem(STORAGE_KEY);
-        if (stored) last = parseInt(stored, 10) || Date.now();
-      } catch {}
-      const remaining = timeoutMs - (Date.now() - last);
-      if (remaining <= 0) idleRef.current();
-      else schedule(remaining);
+      syncWithStoredActivity();
     }
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [schedule, timeoutMs]);
+  }, [syncWithStoredActivity]);
 
-  return { showWarning, stayActive: recordActivity };
+  return { showWarning, stayActive: () => recordActivity(true) };
 }

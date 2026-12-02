@@ -10,7 +10,6 @@ export default async function MfaEnrolPage() {
   if (!user) redirect("/admin/login");
   const auth = await requireWrite();
   if (!auth.ok && auth.reason === "mfa_required") {
-    // Already enrolled, needs verification - redirect to verify page
     redirect("/admin/mfa");
   }
   if (!auth.ok) redirect("/");
@@ -19,33 +18,33 @@ export default async function MfaEnrolPage() {
   const enrolled = factors.length > 0;
 
   return (
-    <div className="mx-auto max-w-2xl py-12">
-      <Link href="/admin/profile" className="text-xs text-stone hover:text-ink">← Profile</Link>
-      <p className="eyebrow mt-4">SECURITY</p>
-      <h1 className="mt-2 text-3xl text-ink">Two-factor authentication</h1>
+    <div className="mx-auto max-w-2xl space-y-6 py-4">
+      <Link href="/admin/profile" className="inline-flex items-center gap-1 text-xs font-medium text-stone hover:text-ink">
+        &larr; Profile
+      </Link>
+
+      <header className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">
+        <p className="eyebrow">SECURITY</p>
+        <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">Two-factor authentication</h1>
+        <p className="mt-2 text-sm leading-relaxed text-stone">
+          Protect your admin account with an authenticator app (Google Authenticator, 1Password, Authy, or similar). Once enrolled, every sign-in will require a code.
+        </p>
+      </header>
 
       {enrolled ? (
-        <div className="mt-6 rounded-sm border border-success/40 bg-success/5 p-6">
-          <p className="text-sm font-medium text-success">Enrolled</p>
-          <p className="mt-2 text-sm text-stone">
-            MFA is active on your account. You&rsquo;ll be asked for a code every
-            time you sign in.
+        <div className="rounded-2xl border border-emerald-400 bg-emerald-50 p-6 shadow-2xs">
+          <p className="text-sm font-semibold text-emerald-950">Enrolled</p>
+          <p className="mt-2 text-sm text-emerald-900">
+            MFA is active on your account. You will be asked for a code every time you sign in.
           </p>
-          <p className="mt-4 text-xs text-stone">
+          <p className="mt-4 text-xs text-emerald-900/80">
             Enrolled factor: {factors[0].friendly_name ?? factors[0].factor_type}
           </p>
         </div>
       ) : (
-        <>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-stone">
-            Protect your admin account with an authenticator app (Google
-            Authenticator, 1Password, Authy, or similar). Once enrolled,
-            every sign-in will require a code.
-          </p>
-          <div className="mt-8">
-            <MfaEnrolForm />
-          </div>
-        </>
+        <div className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
+          <MfaEnrolForm />
+        </div>
       )}
     </div>
   );

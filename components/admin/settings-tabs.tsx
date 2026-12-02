@@ -55,14 +55,14 @@ export function SettingsTabs({
               role="tab"
               aria-selected={isActive}
               onClick={() => setTab(t.id)}
-              className={`rounded-sm border p-4 text-left transition-colors ${
+              className={`rounded-2xl border p-4 text-left shadow-2xs transition-colors ${
                 isActive
-                  ? "border-rust bg-bone"
-                  : "border-fog bg-white hover:border-stone"
+                  ? "border-rust bg-rust/5 ring-1 ring-rust/30"
+                  : "border-fog bg-white hover:border-stone hover:bg-bone/40"
               }`}
             >
               <p
-                className={`text-sm font-medium ${isActive ? "text-rust" : "text-ink"}`}
+                className={`text-sm font-semibold ${isActive ? "text-rust" : "text-ink"}`}
               >
                 {t.label}
               </p>
@@ -72,7 +72,7 @@ export function SettingsTabs({
         })}
       </div>
 
-      <div className="mt-8" role="tabpanel">
+      <div className="mt-6 rounded-2xl border border-fog bg-white p-5 shadow-2xs" role="tabpanel">
         {tab === "discounts" && <div className="space-y-6">{discounts}</div>}
         {tab === "hours" && <div className="space-y-6">{businessHours}</div>}
         {tab === "operational" && <div>{operational}</div>}

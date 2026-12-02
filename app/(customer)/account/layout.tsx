@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireCustomer } from "@/lib/auth/customer";
 import { AccountNav } from "@/components/customer/account-nav";
-import { CustomerIdleGuard } from "@/components/customer/customer-idle-guard";
 
 export default async function AccountLayout({
   children,
@@ -16,7 +15,6 @@ export default async function AccountLayout({
 
   return (
     <>
-      <CustomerIdleGuard />
       <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
         <div className="grid gap-8 md:grid-cols-[240px_1fr] md:items-start">
           <aside className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">

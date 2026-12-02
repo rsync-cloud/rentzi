@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { getCurrentUser, getCurrentProfile } from "@/lib/auth/customer";
@@ -16,14 +17,17 @@ export default async function AdminLoginPage() {
     if (profile && ADMIN_ROLES.includes(profile.role)) {
       redirect("/admin");
     }
-    // Signed in as customer - leave on page so form can reject + sign out
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bone px-4">
-      <div className="w-full max-w-md">
-        <p className="eyebrow mb-3 text-center">FERNDRIVE</p>
-        <AdminLoginForm />
+    <main className="flex min-h-dvh items-center justify-center bg-bone px-4 py-10">
+      <div className="w-full max-w-md space-y-4">
+        <div className="text-center">
+          <p className="eyebrow text-bush">FERNDRIVE</p>
+        </div>
+        <Suspense fallback={<div className="h-96 rounded-3xl border border-fog bg-white" />}>
+          <AdminLoginForm />
+        </Suspense>
       </div>
     </main>
   );

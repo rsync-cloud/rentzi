@@ -126,11 +126,16 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
-      <header>
-        <p className="eyebrow">ADMIN SETTINGS</p>
-        <h1 className="mt-2 text-3xl text-ink">Business settings</h1>
-        <p className="mt-2 text-sm text-stone">
-          Super Admin only. All changes are logged and apply immediately to new bookings.
+      <header className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="eyebrow">ADMIN SETTINGS</p>
+          <span className="rounded-full border border-bush/30 bg-bush/10 px-3 py-0.5 text-[11px] font-semibold text-bush">
+            Super Admin
+          </span>
+        </div>
+        <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">Business settings</h1>
+        <p className="mt-1.5 text-sm text-stone">
+          All changes are audit-logged and apply immediately to new bookings.
         </p>
       </header>
 
@@ -190,7 +195,7 @@ export default async function SettingsPage() {
         businessHours={
           <>
             {!hasBusinessHours && (
-              <p className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+              <p className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">
                 Business hours are not configured. Defaults are pre-populated below - review and save to activate.
               </p>
             )}
@@ -264,7 +269,7 @@ export default async function SettingsPage() {
         businessInfo={
           <>
             {!businessInfo.name && (
-              <p className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+              <p className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">
                 Business details are not configured. Receipts, invoices, and staff notifications will use placeholder text until you fill this in.
               </p>
             )}

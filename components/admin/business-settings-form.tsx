@@ -1,16 +1,22 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveBusinessHoursAction } from "@/app/(admin)/admin/(shell)/settings/actions";
+import { TimePicker } from "@/components/customer/time-picker";
 
-const DAYS = ["mon","tue","wed","thu","fri","sat","sun"] as const;
-const DAY_LABEL: Record<typeof DAYS[number], string> = {
-  mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday",
-  fri: "Friday", sat: "Saturday", sun: "Sunday",
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const DAY_LABEL: Record<(typeof DAYS)[number], string> = {
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+  sun: "Sunday",
 };
 
-type Hours = Record<string, Record<typeof DAYS[number], [string, string]>>;
+type Hours = Record<string, Record<(typeof DAYS)[number], [string, string]>>;
 
 export function BusinessHoursForm({
   initialHours,
@@ -18,15 +24,36 @@ export function BusinessHoursForm({
   initialHours: Record<string, unknown>;
 }) {
   const router = useRouter();
-  const [hours, setHours] = useState<Hours>(initialHours as unknown as Hours);
+  const [snapshot] = useState<Hours>(() => structuredClone(initialHours as unknown as Hours));
+  const [hours, setHours] = useState<Hours>(() => structuredClone(initialHours as unknown as Hours));
   const [error, setError] = useState<string | null>(null);
-  const [isDirty, setIsDirty] = useState(false);
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  function updateDay(loc: string, day: typeof DAYS[number], idx: 0 | 1, val: string) {
-    setIsDirty(true);
+  const changes = useMemo(() => {
+    const list: Array<{ label: string; before: string; after: string }> = [];
+    const locs = Array.from(new Set([...Object.keys(snapshot), ...Object.keys(hours)]));
+    for (const loc of locs) {
+      for (const day of DAYS) {
+        const prev = snapshot[loc]?.[day] ?? ["07:00", "21:00"];
+        const curr = hours[loc]?.[day] ?? ["07:00", "21:00"];
+        if (prev[0] !== curr[0] || prev[1] !== curr[1]) {
+          list.push({
+            label: `${loc} · ${DAY_LABEL[day]}`,
+            before: `${prev[0]} – ${prev[1]}`,
+            after: `${curr[0]} – ${curr[1]}`,
+          });
+        }
+      }
+    }
+    return list;
+  }, [snapshot, hours]);
+
+  const isDirty = changes.length > 0;
+
+  function updateDay(loc: string, day: (typeof DAYS)[number], idx: 0 | 1, val: string) {
+    setSuccess(false);
     setHours((h) => ({
       ...h,
       [loc]: {
@@ -41,6 +68,7 @@ export function BusinessHoursForm({
 
   function openConfirm(e: React.FormEvent) {
     e.preventDefault();
+    if (!isDirty) return;
     setError(null);
     dialogRef.current?.showModal();
   }
@@ -50,13 +78,19 @@ export function BusinessHoursForm({
     setError(null);
     setSuccess(false);
     startTransition(async () => {
-      const res = await saveBusinessHoursAction({
-        businessHours: hours as unknown as Record<string, unknown>,
-      });
-      if (!res.ok) { setError(res.error); return; }
-      setSuccess(true);
-      setIsDirty(false);
-      router.refresh();
+      try {
+        const res = await saveBusinessHoursAction({
+          businessHours: hours as unknown as Record<string, unknown>,
+        });
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setSuccess(true);
+        router.refresh();
+      } catch {
+        setError("Failed to save business hours. Please reload and try again.");
+      }
     });
   }
 
@@ -64,44 +98,91 @@ export function BusinessHoursForm({
     <>
       <form onSubmit={openConfirm} className="space-y-6">
         {Object.entries(hours).map(([loc]) => (
-          <section key={loc} className="rounded-sm border border-fog bg-white p-6">
+          <section key={loc} className="rounded-2xl border border-fog bg-bone/40 p-5">
             <p className="eyebrow">{loc.toUpperCase()}</p>
-            <div className="mt-3 grid gap-2">
+            <div className="mt-3 space-y-2.5">
               {DAYS.map((day) => (
-                <div key={day} className="grid grid-cols-[100px_1fr_1fr] items-center gap-2">
-                  <span className="text-xs text-stone">{DAY_LABEL[day]}</span>
-                  <input type="time" value={hours[loc]?.[day]?.[0] ?? "07:00"} onChange={(e) => updateDay(loc, day, 0, e.target.value)} className="rounded-sm border border-fog bg-bone px-2 py-1 text-sm" />
-                  <input type="time" value={hours[loc]?.[day]?.[1] ?? "21:00"} onChange={(e) => updateDay(loc, day, 1, e.target.value)} className="rounded-sm border border-fog bg-bone px-2 py-1 text-sm" />
+                <div
+                  key={day}
+                  className="grid grid-cols-1 items-center gap-2 rounded-xl border border-fog bg-white p-2.5 sm:grid-cols-[120px_1fr_1fr]"
+                >
+                  <span className="text-xs font-semibold text-ink">{DAY_LABEL[day]}</span>
+                  <TimePicker
+                    id={`${loc}-${day}-open`}
+                    ariaLabel={`${loc} ${DAY_LABEL[day]} opening time`}
+                    value={hours[loc]?.[day]?.[0] ?? "07:00"}
+                    onChange={(v) => updateDay(loc, day, 0, v)}
+                  />
+                  <TimePicker
+                    id={`${loc}-${day}-close`}
+                    ariaLabel={`${loc} ${DAY_LABEL[day]} closing time`}
+                    value={hours[loc]?.[day]?.[1] ?? "21:00"}
+                    onChange={(v) => updateDay(loc, day, 1, v)}
+                  />
                 </div>
               ))}
             </div>
           </section>
         ))}
 
-        {error && <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{error}</p>}
-        {success && <p className="rounded-sm border border-success/40 bg-success/10 px-3 py-2 text-xs text-success">Saved. Changes are live.</p>}
+        {error && (
+          <p className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950">
+            {error}
+          </p>
+        )}
+        {success && (
+          <p className="rounded-xl border border-emerald-400 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-950">
+            Saved. Changes are live.
+          </p>
+        )}
 
-        <button
-          type="submit"
-          disabled={pending || !isDirty}
-          title={!isDirty ? "No changes to save" : undefined}
-          className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Saving…" : "Save"}
-        </button>
+        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+          <p className="text-xs text-stone">
+            {isDirty ? `${changes.length} time slot change${changes.length === 1 ? "" : "s"} pending` : "No changes to save"}
+          </p>
+          <button
+            type="submit"
+            disabled={pending || !isDirty}
+            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {pending ? "Saving..." : "Save changes"}
+          </button>
+        </div>
       </form>
 
-      <dialog ref={dialogRef} className="m-auto w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50">
-        <h2 className="text-lg text-ink">Confirm change</h2>
-        <p className="mt-2 text-sm text-stone">
-          Business hours will apply to all new bookings. Changes are logged and effective immediately.
-        </p>
+      <dialog
+        ref={dialogRef}
+        className="m-auto w-full max-w-lg rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+      >
+        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <h2 className="mt-1 font-display text-lg font-semibold text-ink">
+          Save business hours ({changes.length})?
+        </h2>
+        <ul className="mt-3 max-h-60 divide-y divide-fog/70 overflow-y-auto rounded-xl border border-fog bg-bone/50 px-3 text-xs">
+          {changes.map((c) => (
+            <li key={c.label} className="flex items-center justify-between gap-2 py-2">
+              <span className="font-medium text-ink">{c.label}</span>
+              <span className="price-mono text-stone">
+                {c.before} &rarr; <strong className="text-ink">{c.after}</strong>
+              </span>
+            </li>
+          ))}
+        </ul>
         <div className="mt-6 flex justify-end gap-3">
-          <button onClick={() => dialogRef.current?.close()} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone">
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+          >
             Cancel
           </button>
-          <button onClick={commit} disabled={pending} className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
-            {pending ? "Saving…" : "Yes, save"}
+          <button
+            type="button"
+            onClick={commit}
+            disabled={pending}
+            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+          >
+            {pending ? "Saving..." : "Yes, apply changes"}
           </button>
         </div>
       </dialog>

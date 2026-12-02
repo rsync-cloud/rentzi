@@ -3,16 +3,18 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { inviteStaffAction } from "@/app/(admin)/admin/(shell)/staff/actions";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
 
-const ROLES = [
-  { value: "staff", label: "Staff - can view and create bookings, cannot manage vehicles or staff" },
-  { value: "manager", label: "Manager - can manage vehicles, bookings, refunds. Cannot change staff roles" },
-  { value: "super_admin", label: "Super Admin - full access including staff management and business settings" },
-  { value: "read_only", label: "Read-only - view reports and dashboard only, no mutations" },
+const ROLE_OPTIONS: readonly DropdownOption[] = [
+  { value: "staff", label: "Staff — Bookings & check-in/out" },
+  { value: "manager", label: "Manager — Fleet, bookings & refunds" },
+  { value: "super_admin", label: "Super Admin — Full access & staff admin" },
+  { value: "read_only", label: "Read-only — View & export only" },
 ];
 
 export function StaffInviteForm() {
   const router = useRouter();
+  const [role, setRole] = useState("staff");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -26,65 +28,119 @@ export function StaffInviteForm() {
       email: String(fd.get("email") ?? ""),
       firstName: String(fd.get("firstName") ?? ""),
       lastName: String(fd.get("lastName") ?? ""),
-      role: String(fd.get("role") ?? "staff"),
+      role: String(fd.get("role") ?? role),
     };
     startTransition(async () => {
-      const res = await inviteStaffAction(payload);
-      if (!res.ok) { setError(res.error); return; }
-      setSuccess(`Invited ${payload.email} as ${payload.role}.`);
-      (e.target as HTMLFormElement).reset();
-      router.refresh();
+      try {
+        const res = await inviteStaffAction(payload);
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setSuccess(`Invited ${payload.email} as ${payload.role}.`);
+        (e.target as HTMLFormElement).reset();
+        setRole("staff");
+        router.refresh();
+      } catch {
+        setError("Failed to send invitation. Please try again.");
+      }
     });
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-sm border border-fog bg-white p-6">
-      <div>
-        <label className="mb-1 block text-xs font-medium text-stone">
-          First name <span className="text-rust">*</span>
-        </label>
-        <input name="firstName" required maxLength={50} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+    <form
+      onSubmit={onSubmit}
+      className="space-y-4 rounded-3xl border border-fog bg-white p-6 shadow-xs sm:p-8"
+    >
+      <div className="border-b border-fog pb-4">
+        <p className="eyebrow text-rust">STAFF INVITATION</p>
+        <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+          Account &amp; Role Details
+        </h2>
       </div>
-      <div>
-        <label className="mb-1 block text-xs font-medium text-stone">
-          Last name <span className="text-rust">*</span>
-        </label>
-        <input name="lastName" required maxLength={50} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="firstName" className="mb-1.5 block text-xs font-semibold text-stone">
+            First name <span className="text-rust">*</span>
+          </label>
+          <input
+            id="firstName"
+            name="firstName"
+            required
+            maxLength={50}
+            className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+          />
+        </div>
+        <div>
+          <label htmlFor="lastName" className="mb-1.5 block text-xs font-semibold text-stone">
+            Last name <span className="text-rust">*</span>
+          </label>
+          <input
+            id="lastName"
+            name="lastName"
+            required
+            maxLength={50}
+            className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+          />
+        </div>
       </div>
+
       <div>
-        <label className="mb-1 block text-xs font-medium text-stone">
-          Email <span className="text-rust">*</span>
+        <label htmlFor="email" className="mb-1.5 block text-xs font-semibold text-stone">
+          Work email <span className="text-rust">*</span>
         </label>
-        <input name="email" type="email" required className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm" />
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          placeholder="colleague@ferndrive.co.nz"
+          className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+        />
       </div>
+
       <div>
-        <label className="mb-1 block text-xs font-medium text-stone">
+        <label className="mb-1.5 block text-xs font-semibold text-stone">
           Role <span className="text-rust">*</span>
         </label>
-        <select name="role" required defaultValue="staff" className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm">
-          {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-        </select>
+        <CustomDropdown
+          name="role"
+          ariaLabel="Staff role"
+          value={role}
+          onChange={setRole}
+          options={ROLE_OPTIONS}
+          required
+        />
       </div>
 
       {error && (
-        <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-sm text-error">{error}</p>
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950"
+        >
+          {error}
+        </p>
       )}
       {success && (
-        <p className="rounded-sm border border-success/40 bg-success/10 px-3 py-2 text-sm text-success">{success}</p>
+        <p
+          role="status"
+          className="rounded-xl border border-emerald-400 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-950"
+        >
+          {success}
+        </p>
       )}
 
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
+        className="w-full rounded-full bg-rust px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rust-dark disabled:opacity-60"
       >
-        {pending ? "Inviting…" : "Send invitation"}
+        {pending ? "Sending invitation..." : "Send invitation"}
       </button>
 
       <p className="text-xs text-stone">
-        They&rsquo;ll receive a magic-link email from Supabase to sign in. If
-        the email doesn&apos;t arrive within a few minutes, ask them to check
-        spam, or resend from the staff detail page.
+        They&rsquo;ll receive an email link to set their password and access the admin portal.
       </p>
     </form>
   );

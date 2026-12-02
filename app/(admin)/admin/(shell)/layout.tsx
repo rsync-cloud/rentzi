@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
 import { Sidebar } from "@/components/admin/sidebar";
 import { Topbar } from "@/components/admin/topbar";
+import { AdminIdleGuard } from "@/components/admin/admin-idle-guard";
 
 export default async function AdminShellLayout({
   children,
@@ -15,6 +16,7 @@ export default async function AdminShellLayout({
 
   return (
     <div className="flex min-h-dvh bg-bone">
+      <AdminIdleGuard />
       <Sidebar role={auth.role} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />

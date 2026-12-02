@@ -20,9 +20,11 @@ export default async function AdminForgotPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bone px-4">
-      <div className="w-full max-w-md">
-        <p className="eyebrow mb-3 text-center">FERNDRIVE</p>
+    <main className="flex min-h-dvh items-center justify-center bg-bone px-4 py-10">
+      <div className="w-full max-w-md space-y-4">
+        <div className="text-center">
+          <p className="eyebrow text-bush">FERNDRIVE</p>
+        </div>
         <AdminForgotPasswordForm />
       </div>
     </main>
