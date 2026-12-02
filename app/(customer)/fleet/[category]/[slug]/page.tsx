@@ -251,7 +251,7 @@ export default async function VehiclePage({
               <div>
                 <h2 className="text-xl font-semibold text-ink">Insurance cover</h2>
                 <p className="mt-1.5 max-w-lg text-sm text-stone">
-                  Choose one tier at checkout. Limited is included by default; Simply Better reduces bond to $0.
+                  Choose one tier at checkout. Limited is included by default; Full Cover reduces bond to $0.
                 </p>
               </div>
               <Link

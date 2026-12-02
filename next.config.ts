@@ -74,7 +74,7 @@ const nextConfig: NextConfig = {
   // Serverless tracing drops non-JS files, so we mark pdfkit as external
   // and explicitly trace the font metrics. See:
   // https://nextjs.org/docs/app/api-reference/config/next-config-js/serverExternalPackages
-  serverExternalPackages: ["pdfkit", "@react-pdf/renderer"],
+  serverExternalPackages: ["pdfkit", "@react-pdf/renderer", "pg", "@prisma/adapter-pg", "@prisma/client"],
   outputFileTracingIncludes: {
     "/api/quotes/**": [
       // AFM data files (metric data for standard fonts)

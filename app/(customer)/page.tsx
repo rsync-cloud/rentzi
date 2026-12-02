@@ -21,7 +21,7 @@ const faqs = [
   { q: "How old do I need to be to hire a car?", a: "You must be at least 20 years old and hold a full, current driver licence from New Zealand or an accepted overseas country." },
   { q: "Can I pick up in Auckland and return in Hamilton?", a: "Yes. One-way rentals between Auckland and Hamilton carry a flat $75 fee." },
   { q: "What is your cancellation policy?", a: "Free cancellation is available up to a set window before pickup, with partial refunds for later cancellations. See /cancellation-policy for the current terms." },
-  { q: "Do you require a bond?", a: "A bond is required at pickup. The amount depends on your insurance tier - zero bond if you choose Simply Better." },
+  { q: "Do you require a bond?", a: "A bond is required at pickup. The amount depends on your insurance tier - zero bond if you choose Full Cover." },
   { q: "Can I add an additional driver?", a: "Yes, for $10 per day. The second driver must be present at pickup with their licence." },
 ];
 

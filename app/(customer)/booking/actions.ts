@@ -100,7 +100,7 @@ export async function createDraftBooking(input: {
     };
   }
 
-  // Default new drafts to the popular ("Simply Better") tier so the price
+  // Default new drafts to the popular ("Full Cover") tier so the price
   // shown on Step 1 matches the auto-selected cover card. Client's ask.
   const popularTier = await prisma.insuranceTier.findFirst({
     where: { popular: true, active: true },
@@ -931,6 +931,136 @@ export async function finalizeBooking(
   return { ok: true };
 }
 
+
+export async function updateBookingRentalDetails(
+  bookingId: string,
+  input: {
+    pickupLocationName: string;
+    returnLocationName: string;
+    pickupDate: string;
+    pickupTime: string;
+    returnDate: string;
+    returnTime: string;
+  },
+): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  const schema = z.object({
+    pickupLocationName: z.enum(["Auckland", "Hamilton"]),
+    returnLocationName: z.enum(["Auckland", "Hamilton"]),
+    pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid pickup date."),
+    pickupTime: z.string().regex(/^\d{2}:\d{2}$/, "Invalid pickup time."),
+    returnDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid return date."),
+    returnTime: z.string().regex(/^\d{2}:\d{2}$/, "Invalid return time."),
+  });
+
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid rental details." };
+  }
+  const d = parsed.data;
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { vehicle: true },
+  });
+  if (!booking || !booking.vehicle || !booking.vehicleId) {
+    return { ok: false, error: "Booking not found." };
+  }
+
+  const pickupAt = nzDateTimeToUtc(d.pickupDate, d.pickupTime);
+  const returnAt = nzDateTimeToUtc(d.returnDate, d.returnTime);
+  const now = new Date();
+
+  if (pickupAt < new Date(now.getTime() + 15 * 60_000)) {
+    return { ok: false, error: "Pickup must be at least 15 minutes in the future." };
+  }
+  if (returnAt <= pickupAt) {
+    return { ok: false, error: "Return must be after pickup." };
+  }
+
+  const maxWindowDays = await getMaxBookingWindowDays();
+  const maxPickup = new Date(now.getTime() + maxWindowDays * 86_400_000);
+  if (pickupAt > maxPickup) {
+    return {
+      ok: false,
+      error: `Bookings can only be made up to ${maxWindowDays} days ahead.`,
+    };
+  }
+
+  const [pickupLocation, returnLocation] = await Promise.all([
+    prisma.location.findFirst({ where: { name: d.pickupLocationName, active: true } }),
+    prisma.location.findFirst({ where: { name: d.returnLocationName, active: true } }),
+  ]);
+  if (!pickupLocation || !returnLocation) {
+    return { ok: false, error: "Selected location is unavailable." };
+  }
+
+  // Check conflicts for this vehicle excluding the current booking draft
+  const { findBookingConflict } = await import("@/lib/booking-conflicts");
+  const conflict = await findBookingConflict({
+    vehicleId: booking.vehicleId,
+    pickupAt,
+    returnAt,
+    excludeBookingId: bookingId,
+  });
+  if (conflict && !conflict.isExpiredDraft) {
+    return {
+      ok: false,
+      error: `${booking.vehicle.make} ${booking.vehicle.model} is already booked during those dates/times. Please choose different dates or times.`,
+    };
+  }
+
+  const prevState = {
+    pickupLocationId: booking.pickupLocationId,
+    returnLocationId: booking.returnLocationId,
+    pickupDate: booking.pickupDate,
+    returnDate: booking.returnDate,
+    pickupTime: booking.pickupTime,
+    returnTime: booking.returnTime,
+  };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      pickupLocationId: pickupLocation.id,
+      returnLocationId: returnLocation.id,
+      pickupDate: pickupAt,
+      returnDate: returnAt,
+      pickupTime: d.pickupTime,
+      returnTime: d.returnTime,
+    },
+  });
+
+  const r = await reloadWithPricing(bookingId);
+  if (!r) {
+    await prisma.booking.update({ where: { id: bookingId }, data: prevState });
+    return { ok: false, error: "Could not recalculate pricing for the selected dates." };
+  }
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      baseAmount: r.pricing.baseAmount,
+      appliedDiscountLabel: r.pricing.appliedDiscountLabel,
+      appliedDiscountAmount: r.pricing.appliedDiscountAmount,
+      insuranceAmount: r.pricing.insuranceAmount,
+      extrasAmount: r.pricing.extrasAmount,
+      gstAmount: r.pricing.gstAmount,
+      outOfHoursFee: r.pricing.outOfHoursFee,
+      oneWayFee: r.pricing.oneWayFee,
+      totalAmount: r.pricing.total,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
+    },
+  });
+
+  revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/details`);
+  revalidatePath(`/booking/${bookingId}/payment`);
+  return { ok: true, total: r.pricing.total };
+}
 
 export async function updateReturnLocation(
   bookingId: string,

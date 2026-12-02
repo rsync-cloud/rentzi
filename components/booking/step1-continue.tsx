@@ -21,7 +21,7 @@ export function Step1Continue({ bookingId }: { bookingId: string }) {
       type="button"
       onClick={handleClick}
       disabled={navigating}
-      className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
+      className="rounded-full bg-rust px-7 py-2.5 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-60"
     >
       {navigating ? "Saving..." : "Continue"}
     </button>

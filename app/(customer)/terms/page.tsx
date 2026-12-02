@@ -3,8 +3,8 @@ export const metadata = { title: "Terms" };
 const sections = [
   {
     num: "01",
-    title: "Booking and payment",
-    body: "A booking is confirmed when full payment is received and a booking reference has been issued by email. The vehicle category is guaranteed; the specific vehicle may be substituted with one of equal or higher spec.",
+    title: "Booking, extensions, and early returns",
+    body: "A booking is confirmed when full payment is received and a booking reference has been issued by email. The vehicle category is guaranteed; the specific vehicle may be substituted with one of equal or higher spec. We do not offer refunds for early vehicle returns. Extensions to your hire are subject to vehicle availability and the extension will be at the daily rate at the time of the extension.",
   },
   {
     num: "02",

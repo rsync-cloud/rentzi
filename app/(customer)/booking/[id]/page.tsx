@@ -170,7 +170,7 @@ export default async function BookingStep1({
               href={`/fleet/${booking.vehicle.category.slug}/${booking.vehicle.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-xl border border-ink bg-white px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
+              className="rounded-full border border-ink bg-white px-6 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
             >
               View car details
             </Link>
@@ -184,6 +184,7 @@ export default async function BookingStep1({
           returnLocation={booking.returnLocation}
           insuranceTier={tier}
           breakdown={_pricing?.breakdown}
+          allowModify
         />
       </div>
     </div>

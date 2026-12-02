@@ -20,7 +20,7 @@ function isConnectionError(e: unknown): boolean {
   );
 }
 
-async function withRetry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
+async function withRetry<T>(fn: () => Promise<T>, attempts = 2): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
@@ -38,10 +38,11 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
 function createPrismaClient(): PrismaClient {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    connectionTimeoutMillis: 5_000,    // fail fast, retry fast (retry handles transient pool exhaustion)
-    idleTimeoutMillis: 10_000,         // release idle connections faster
-    max: 5,                            // back to 5; 10 made contention worse
-    allowExitOnIdle: true,             // release the pool when process is idle
+    connectionTimeoutMillis: 15_000,   // allow cold remote TLS handshake without premature timeout
+    idleTimeoutMillis: 20_000,
+    max: 10,                           // handle parallel homepage/booking RSC queries cleanly
+    keepAlive: true,
+    allowExitOnIdle: true,
   });
 
   const adapter = new PrismaPg(pool);

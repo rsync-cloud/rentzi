@@ -1,7 +1,19 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { Booking, Vehicle, VehicleCategory, Location, InsuranceTier } from "@prisma/client";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
-import { computeDays } from "@/lib/pricing";
+function computeRentalDays(pickupDate: Date, returnDate: Date): number {
+  const diffMs = new Date(returnDate).getTime() - new Date(pickupDate).getTime();
+  if (diffMs <= 0) return 1;
+  return Math.max(1, Math.ceil(diffMs / 86_400_000));
+}
+import { DatePicker } from "@/components/customer/date-picker";
+import { TimePicker } from "@/components/customer/time-picker";
+import { CustomDropdown } from "@/components/customer/custom-dropdown";
+import { updateBookingRentalDetails } from "@/app/(customer)/booking/actions";
 
 type Props = {
   booking: Booking;
@@ -10,7 +22,21 @@ type Props = {
   returnLocation: Location;
   insuranceTier: InsuranceTier | null;
   breakdown?: { label: string; amount: number }[];
+  allowModify?: boolean;
 };
+
+function toNzIsoDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Pacific/Auckland",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function todayNz(): string {
+  return toNzIsoDate(new Date());
+}
 
 export function SummarySidebar({
   booking,
@@ -19,8 +45,21 @@ export function SummarySidebar({
   returnLocation,
   insuranceTier,
   breakdown,
+  allowModify = false,
 }: Props) {
-  const days = computeDays(booking.pickupDate, booking.returnDate);
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [editPickupLoc, setEditPickupLoc] = useState(pickupLocation.name);
+  const [editReturnLoc, setEditReturnLoc] = useState(returnLocation.name);
+  const [editPickupDate, setEditPickupDate] = useState(() => toNzIsoDate(booking.pickupDate));
+  const [editPickupTime, setEditPickupTime] = useState(() => booking.pickupTime || fmtNZTime(booking.pickupDate));
+  const [editReturnDate, setEditReturnDate] = useState(() => toNzIsoDate(booking.returnDate));
+  const [editReturnTime, setEditReturnTime] = useState(() => booking.returnTime || fmtNZTime(booking.returnDate));
+
+  const days = computeRentalDays(booking.pickupDate, booking.returnDate);
   const hasItemBreakdown = !!breakdown && breakdown.length > 0;
 
   const breakdownSum = hasItemBreakdown
@@ -29,11 +68,49 @@ export function SummarySidebar({
   const reconcileGap = hasItemBreakdown ? booking.totalAmount - breakdownSum : 0;
   const showReconcile = hasItemBreakdown && reconcileGap !== 0;
 
+  function openEditor() {
+    setEditError(null);
+    setEditPickupLoc(pickupLocation.name);
+    setEditReturnLoc(returnLocation.name);
+    setEditPickupDate(toNzIsoDate(booking.pickupDate));
+    setEditPickupTime(booking.pickupTime || fmtNZTime(booking.pickupDate));
+    setEditReturnDate(toNzIsoDate(booking.returnDate));
+    setEditReturnTime(booking.returnTime || fmtNZTime(booking.returnDate));
+    setEditing(true);
+  }
+
+  function handleSaveChanges(e: React.FormEvent) {
+    e.preventDefault();
+    setEditError(null);
+
+    if (!editPickupDate || !editReturnDate) {
+      setEditError("Please select both pickup and return dates.");
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await updateBookingRentalDetails(booking.id, {
+        pickupLocationName: editPickupLoc,
+        returnLocationName: editReturnLoc,
+        pickupDate: editPickupDate,
+        pickupTime: editPickupTime,
+        returnDate: editReturnDate,
+        returnTime: editReturnTime,
+      });
+      if (!res.ok) {
+        setEditError(res.error);
+        return;
+      }
+      setEditing(false);
+      router.refresh();
+    });
+  }
+
   return (
     <aside className="h-fit space-y-4 rounded-2xl border border-fog bg-white p-6 shadow-md lg:sticky lg:top-24">
       <div className="border-b border-fog pb-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="eyebrow">BOOKING SUMMARY</p>
+          <p className="eyebrow">YOUR RENTAL</p>
           <span className="price-mono rounded-full bg-bone px-2.5 py-0.5 text-[11px] font-medium text-stone">
             {booking.reference}
           </span>
@@ -47,24 +124,170 @@ export function SummarySidebar({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 rounded-xl border border-fog/80 bg-bone/60 p-3.5 text-xs">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
-            Pickup
-          </p>
-          <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.pickupDate)}</p>
-          <p className="price-mono text-stone">{fmtNZTime(booking.pickupDate)}</p>
-          <p className="mt-0.5 font-medium text-bush">📍 {pickupLocation.name}</p>
+      {!editing ? (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-3 rounded-xl border border-fog/80 bg-bone/60 p-3.5 text-xs">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Pickup
+              </p>
+              <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.pickupDate)}</p>
+              <p className="price-mono text-stone">{fmtNZTime(booking.pickupDate)}</p>
+              <p className="mt-0.5 font-medium text-bush">📍 {pickupLocation.name}</p>
+            </div>
+            <div className="border-l border-fog pl-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Return
+              </p>
+              <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.returnDate)}</p>
+              <p className="price-mono text-stone">{fmtNZTime(booking.returnDate)}</p>
+              <p className="mt-0.5 font-medium text-bush">📍 {returnLocation.name}</p>
+            </div>
+          </div>
+
+          {allowModify && (
+            <button
+              type="button"
+              onClick={openEditor}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-fog bg-bone/70 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-bush hover:bg-white hover:text-bush"
+            >
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-3.5 w-3.5" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+              </svg>
+              <span>Modify dates, time or location</span>
+            </button>
+          )}
         </div>
-        <div className="border-l border-fog pl-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
-            Return
-          </p>
-          <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.returnDate)}</p>
-          <p className="price-mono text-stone">{fmtNZTime(booking.returnDate)}</p>
-          <p className="mt-0.5 font-medium text-bush">📍 {returnLocation.name}</p>
-        </div>
-      </div>
+      ) : (
+        <form onSubmit={handleSaveChanges} className="space-y-3 rounded-xl border border-bush/30 bg-bone/70 p-3.5 text-xs">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-bush">
+              Modify rental details
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(false);
+                setEditError(null);
+              }}
+              className="text-[11px] font-medium text-stone hover:text-ink"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Pickup location
+              </span>
+              <CustomDropdown
+                ariaLabel="Pickup location"
+                value={editPickupLoc}
+                onChange={setEditPickupLoc}
+                showLocationPin
+                options={[
+                  { value: "Auckland", label: "Auckland" },
+                  { value: "Hamilton", label: "Hamilton" },
+                ]}
+              />
+            </div>
+            <div>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Drop-off location
+              </span>
+              <CustomDropdown
+                ariaLabel="Drop-off location"
+                value={editReturnLoc}
+                onChange={setEditReturnLoc}
+                showLocationPin
+                options={[
+                  { value: "Auckland", label: "Auckland" },
+                  { value: "Hamilton", label: "Hamilton" },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-[1.25fr_1fr] gap-2">
+            <div>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Pickup date
+              </span>
+              <DatePicker
+                value={editPickupDate}
+                onChange={(v) => {
+                  setEditPickupDate(v);
+                  if (editReturnDate && v > editReturnDate) setEditReturnDate("");
+                }}
+                min={todayNz()}
+                ariaLabel="Pickup date"
+                mode="pickup"
+              />
+            </div>
+            <div>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Pickup time
+              </span>
+              <TimePicker
+                value={editPickupTime}
+                onChange={setEditPickupTime}
+                min="00:00"
+                max="23:45"
+                ariaLabel="Pickup time"
+                align="right"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-[1.25fr_1fr] gap-2">
+            <div>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Return date
+              </span>
+              <DatePicker
+                value={editReturnDate}
+                onChange={setEditReturnDate}
+                min={editPickupDate || todayNz()}
+                fallbackViewIso={editPickupDate || todayNz()}
+                rangeStartIso={editPickupDate || undefined}
+                ariaLabel="Return date"
+                mode="return"
+              />
+            </div>
+            <div>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
+                Return time
+              </span>
+              <TimePicker
+                value={editReturnTime}
+                onChange={setEditReturnTime}
+                min="00:00"
+                max="23:45"
+                ariaLabel="Return time"
+                align="right"
+              />
+            </div>
+          </div>
+
+          {editError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-[11px] font-medium text-error"
+            >
+              {editError}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={isPending}
+            className="w-full rounded-lg bg-rust px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-50"
+          >
+            {isPending ? "Checking availability..." : "Update rental & pricing"}
+          </button>
+        </form>
+      )}
 
       <div className="flex items-center justify-between text-xs">
         <span className="text-stone">Rental duration</span>
