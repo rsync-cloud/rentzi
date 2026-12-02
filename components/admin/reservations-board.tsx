@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatNZD } from "@/lib/format";
 import { updateReservationScheduleAndVehicle } from "@/app/(admin)/admin/(shell)/reservations/actions";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
+import { DatePicker } from "@/components/customer/date-picker";
+import { TimePicker } from "@/components/customer/time-picker";
 import type {
   ReservationVehicle,
   ReservationItem,
@@ -17,7 +20,7 @@ type Props = {
   categories: { id: string; name: string; slug: string }[];
   reservations: ReservationItem[];
   blocks: ReservationBlock[];
-  range: { startIso: string; days: number };
+  range: { startIso: string; endIso: string; days: number };
   todayIso: string;
   canWrite: boolean;
 };
@@ -39,24 +42,32 @@ type PendingDragConfirm = {
 };
 
 const STATUS_BADGE: Record<string, string> = {
-  Reserved: "border-warning/40 bg-warning/10 text-warning",
-  Confirmed: "border-info/40 bg-info/10 text-info",
-  Hired: "border-success/40 bg-success/10 text-success",
-  Overdue: "border-error/40 bg-error/10 text-error",
-  Returned: "border-fog bg-fog/80 text-stone",
-  Closed: "border-fog bg-fog/80 text-stone",
-  Cancelled: "border-error/30 bg-error/5 text-error",
+  Reserved: "border-amber-500 bg-amber-100 text-amber-950 font-semibold",
+  Confirmed: "border-sky-600 bg-sky-100 text-sky-950 font-semibold",
+  Hired: "border-emerald-600 bg-emerald-100 text-emerald-950 font-semibold",
+  Overdue: "border-rose-600 bg-rose-100 text-rose-950 font-semibold",
+  Returned: "border-slate-500 bg-slate-200 text-slate-900 font-semibold",
+  Closed: "border-slate-500 bg-slate-200 text-slate-900 font-semibold",
+  Cancelled: "border-rose-400 bg-rose-50 text-rose-800 line-through",
 };
 
 const BAR_STYLE: Record<string, string> = {
-  Reserved: "border-warning/60 bg-warning/15 text-ink hover:bg-warning/25",
-  Confirmed: "border-info/60 bg-info/15 text-ink hover:bg-info/25",
-  Hired: "border-success/60 bg-success/20 text-ink hover:bg-success/30",
-  Overdue: "border-error/70 bg-error/20 text-error hover:bg-error/30",
-  Returned: "border-stone/40 bg-fog text-stone hover:bg-fog/80",
-  Closed: "border-stone/40 bg-fog text-stone hover:bg-fog/80",
-  Cancelled: "border-error/30 bg-error/10 text-error/70 line-through",
+  Reserved: "border-amber-500 bg-amber-200/90 text-amber-950 hover:bg-amber-300/90",
+  Confirmed: "border-sky-600 bg-sky-200/90 text-sky-950 hover:bg-sky-300/90",
+  Hired: "border-emerald-600 bg-emerald-200/95 text-emerald-950 hover:bg-emerald-300/95",
+  Overdue: "border-rose-600 bg-rose-200/95 text-rose-950 hover:bg-rose-300/95",
+  Returned: "border-slate-500 bg-slate-200 text-slate-900 hover:bg-slate-300",
+  Closed: "border-slate-500 bg-slate-200 text-slate-900 hover:bg-slate-300",
+  Cancelled: "border-rose-400 bg-rose-100 text-rose-800 line-through",
 };
+
+const LEGEND_ITEMS = [
+  { key: "Reserved", label: "Reserved", swatch: "border-amber-600 bg-amber-300" },
+  { key: "Confirmed", label: "Confirmed", swatch: "border-sky-700 bg-sky-300" },
+  { key: "Hired", label: "Hired", swatch: "border-emerald-700 bg-emerald-300" },
+  { key: "Overdue", label: "Overdue", swatch: "border-rose-700 bg-rose-300" },
+  { key: "Returned", label: "Past / Returned", swatch: "border-slate-600 bg-slate-300" },
+] as const;
 
 function addDaysIso(iso: string, delta: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -70,6 +81,11 @@ function diffDaysIso(a: string, b: string): number {
   const msA = Date.UTC(ay, am - 1, ad);
   const msB = Date.UTC(by, bm - 1, bd);
   return Math.round((msB - msA) / 86_400_000);
+}
+
+function clampSpanDays(startIso: string, endIso: string): number {
+  const span = diffDaysIso(startIso, endIso) + 1;
+  return Math.max(1, Math.min(90, span));
 }
 
 function formatShortDay(iso: string): { dow: string; day: string; month: string; isWeekend: boolean } {
@@ -103,6 +119,7 @@ export function ReservationsBoard({
   const [lifecycleFilter, setLifecycleFilter] = useState<
     "all" | "upcoming" | "active" | "overdue" | "past"
   >("all");
+  const [highlightedStatus, setHighlightedStatus] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -127,15 +144,58 @@ export function ReservationsBoard({
   const [recalcPricing, setRecalcPricing] = useState(true);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const dayColumns = useMemo(() => {
-    return Array.from({ length: range.days }, (_, idx) => addDaysIso(range.startIso, idx));
-  }, [range.startIso, range.days]);
+  const sortedVehicles = useMemo(
+    () =>
+      [...vehicles].sort((a, b) => {
+        const byMake = a.make.localeCompare(b.make, undefined, { sensitivity: "base" });
+        if (byMake !== 0) return byMake;
+        const byModel = a.model.localeCompare(b.model, undefined, { sensitivity: "base" });
+        if (byModel !== 0) return byModel;
+        return a.rego.localeCompare(b.rego, undefined, { sensitivity: "base" });
+      }),
+    [vehicles],
+  );
 
-  const rangeEndIso = dayColumns[dayColumns.length - 1] ?? range.startIso;
+  const locationOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: "", label: "All locations" },
+      ...locations.map((l) => ({ value: l.name, label: l.name })),
+    ],
+    [locations],
+  );
+
+  const categoryOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: "", label: "All categories" },
+      ...categories.map((c) => ({ value: c.slug, label: c.name })),
+    ],
+    [categories],
+  );
+
+  const inspectorVehicleOptions: DropdownOption[] = useMemo(
+    () =>
+      sortedVehicles.map((v) => ({
+        value: v.id,
+        label: `${v.make} ${v.model} (${v.rego}) - ${formatNZD(v.dailyRate)}/d`,
+      })),
+    [sortedVehicles],
+  );
+
+  const inspectorLocationOptions: DropdownOption[] = useMemo(
+    () => locations.map((l) => ({ value: l.id, label: l.name })),
+    [locations],
+  );
+
+  const dayColumns = useMemo(() => {
+    const count = clampSpanDays(range.startIso, range.endIso);
+    return Array.from({ length: count }, (_, idx) => addDaysIso(range.startIso, idx));
+  }, [range.startIso, range.endIso]);
+
+  const rangeEndIso = dayColumns[dayColumns.length - 1] ?? range.endIso;
 
   const filteredVehicles = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return vehicles.filter((v) => {
+    return sortedVehicles.filter((v) => {
       if (locationFilter && v.locationName !== locationFilter) return false;
       if (categoryFilter && v.categorySlug !== categoryFilter) return false;
       if (!q) return true;
@@ -153,12 +213,13 @@ export function ReservationsBoard({
       );
       return vehicleMatch || hasMatchingRes;
     });
-  }, [vehicles, locationFilter, categoryFilter, search, reservations]);
+  }, [sortedVehicles, locationFilter, categoryFilter, search, reservations]);
 
   const filteredReservations = useMemo(() => {
     const q = search.trim().toLowerCase();
     return reservations.filter((r) => {
       if (lifecycleFilter !== "all" && r.lifecycle !== lifecycleFilter) return false;
+      if (highlightedStatus && r.status !== highlightedStatus) return false;
       if (
         locationFilter &&
         r.pickupLocationName !== locationFilter &&
@@ -167,7 +228,7 @@ export function ReservationsBoard({
         return false;
       }
       if (categoryFilter) {
-        const veh = vehicles.find((v) => v.id === r.vehicleId);
+        const veh = sortedVehicles.find((v) => v.id === r.vehicleId);
         if (veh && veh.categorySlug !== categoryFilter) return false;
       }
       if (!q) return true;
@@ -180,7 +241,7 @@ export function ReservationsBoard({
         r.vehicleName.toLowerCase().includes(q)
       );
     });
-  }, [reservations, lifecycleFilter, locationFilter, categoryFilter, search, vehicles]);
+  }, [reservations, lifecycleFilter, highlightedStatus, locationFilter, categoryFilter, search, sortedVehicles]);
 
   const counts = useMemo(() => {
     return {
@@ -213,7 +274,7 @@ export function ReservationsBoard({
 
   function openInspector(r: ReservationItem) {
     setSelectedBooking(r);
-    setEditVehicleId(r.vehicleId ?? vehicles[0]?.id ?? "");
+    setEditVehicleId(r.vehicleId ?? sortedVehicles[0]?.id ?? "");
     setEditPickupDate(r.pickupDateIso);
     setEditPickupTime(r.pickupTime);
     setEditReturnDate(r.returnDateIso);
@@ -228,6 +289,10 @@ export function ReservationsBoard({
   function handleSaveInspector(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedBooking) return;
+    if (`${editReturnDate}T${editReturnTime}` <= `${editPickupDate}T${editPickupTime}`) {
+      setFeedback({ type: "err", text: "Return date and time must be after pickup." });
+      return;
+    }
     setFeedback(null);
     startTransition(async () => {
       const res = await updateReservationScheduleAndVehicle({
@@ -257,11 +322,11 @@ export function ReservationsBoard({
     setDragState(null);
     setHoverTarget(null);
 
-    const oldVehicle = vehicles.find((v) => v.id === booking.vehicleId);
+    const oldVehicle = sortedVehicles.find((v) => v.id === booking.vehicleId);
     const newVehicle =
       mode === "extend"
         ? oldVehicle
-        : vehicles.find((v) => v.id === targetVehicleId) ?? oldVehicle;
+        : sortedVehicles.find((v) => v.id === targetVehicleId) ?? oldVehicle;
 
     if (mode === "extend") {
       if (targetDateIso < booking.pickupDateIso) {
@@ -359,11 +424,22 @@ export function ReservationsBoard({
     });
   }
 
-  function navigateRange(newStart: string, newDays = range.days) {
+  function applyDateRange(newStart: string, newEnd: string) {
+    const safeStart = /^\d{4}-\d{2}-\d{2}$/.test(newStart) ? newStart : range.startIso;
+    let safeEnd = /^\d{4}-\d{2}-\d{2}$/.test(newEnd) ? newEnd : safeStart;
+    if (safeEnd < safeStart) safeEnd = safeStart;
+    const span = clampSpanDays(safeStart, safeEnd);
     const params = new URLSearchParams();
-    params.set("start", newStart);
-    params.set("days", String(newDays));
+    params.set("start", safeStart);
+    params.set("end", safeEnd);
+    params.set("days", String(span));
     router.push(`/admin/reservations?${params.toString()}`);
+  }
+
+  function applyPresetDays(presetDays: number) {
+    const start = range.startIso;
+    const end = addDaysIso(start, presetDays - 1);
+    applyDateRange(start, end);
   }
 
   return (
@@ -379,39 +455,39 @@ export function ReservationsBoard({
           label="Upcoming (Reserved / Confirmed)"
           count={counts.upcoming}
           active={lifecycleFilter === "upcoming"}
-          accent="text-info"
+          accent="text-sky-800"
           onClick={() => setLifecycleFilter("upcoming")}
         />
         <StatFilterCard
           label="Currently On Hire"
           count={counts.active}
           active={lifecycleFilter === "active"}
-          accent="text-success"
+          accent="text-emerald-800"
           onClick={() => setLifecycleFilter("active")}
         />
         <StatFilterCard
           label="Overdue Returns"
           count={counts.overdue}
           active={lifecycleFilter === "overdue"}
-          accent="text-error"
+          accent="text-rose-800"
           onClick={() => setLifecycleFilter("overdue")}
         />
         <StatFilterCard
           label="Past (Returned / Closed)"
           count={counts.past}
           active={lifecycleFilter === "past"}
-          accent="text-stone"
+          accent="text-slate-700"
           onClick={() => setLifecycleFilter("past")}
         />
       </div>
 
-      <div className="space-y-3 rounded-sm border border-fog bg-white p-4 shadow-2xs">
+      <div className="space-y-3.5 rounded-2xl border border-fog bg-white p-4 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-sm border border-fog bg-bone p-0.5 text-xs">
+          <div className="inline-flex rounded-xl border border-fog bg-bone p-1 text-xs">
             <button
               type="button"
               onClick={() => setViewMode("timeline")}
-              className={`rounded-xs px-3 py-1.5 font-medium transition-colors ${
+              className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
                 viewMode === "timeline" ? "bg-bush text-bone" : "text-stone hover:text-ink"
               }`}
             >
@@ -420,7 +496,7 @@ export function ReservationsBoard({
             <button
               type="button"
               onClick={() => setViewMode("date_check")}
-              className={`rounded-xs px-3 py-1.5 font-medium transition-colors ${
+              className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
                 viewMode === "date_check" ? "bg-bush text-bone" : "text-stone hover:text-ink"
               }`}
             >
@@ -429,7 +505,7 @@ export function ReservationsBoard({
             <button
               type="button"
               onClick={() => setViewMode("schedule")}
-              className={`rounded-xs px-3 py-1.5 font-medium transition-colors ${
+              className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
                 viewMode === "schedule" ? "bg-bush text-bone" : "text-stone hover:text-ink"
               }`}
             >
@@ -439,13 +515,13 @@ export function ReservationsBoard({
 
           {viewMode === "timeline" && (
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-sm border border-fog bg-bone p-0.5 text-xs">
+              <div className="inline-flex rounded-xl border border-fog bg-bone p-1 text-xs">
                 {[7, 14, 30].map((d) => (
                   <button
                     key={d}
                     type="button"
-                    onClick={() => navigateRange(range.startIso, d)}
-                    className={`rounded-xs px-2.5 py-1 font-medium ${
+                    onClick={() => applyPresetDays(d)}
+                    className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                       range.days === d ? "bg-rust text-white" : "text-stone hover:text-ink"
                     }`}
                   >
@@ -453,31 +529,55 @@ export function ReservationsBoard({
                   </button>
                 ))}
               </div>
-              <input
-                type="date"
-                value={range.startIso}
-                onChange={(e) => e.target.value && navigateRange(e.target.value, range.days)}
-                aria-label="Jump timeline start date"
-                className="rounded-sm border border-fog bg-bone px-2.5 py-1 text-xs text-ink"
-              />
+              <div className="w-40">
+                <DatePicker
+                  value={range.startIso}
+                  onChange={(v) => v && applyDateRange(v, addDaysIso(v, range.days - 1))}
+                  mode="pickup"
+                  ariaLabel="Range start date"
+                  placeholder="Start date"
+                />
+              </div>
+              <span className="text-xs font-medium text-stone">to</span>
+              <div className="w-40">
+                <DatePicker
+                  value={rangeEndIso}
+                  onChange={(v) => v && applyDateRange(range.startIso, v)}
+                  mode="return"
+                  rangeStartIso={range.startIso}
+                  fallbackViewIso={range.startIso}
+                  ariaLabel="Range end date"
+                  placeholder="End date"
+                />
+              </div>
               <button
                 type="button"
-                onClick={() => navigateRange(addDaysIso(range.startIso, -range.days))}
-                className="rounded-sm border border-fog px-2.5 py-1 text-xs text-ink hover:border-stone"
+                onClick={() =>
+                  applyDateRange(
+                    addDaysIso(range.startIso, -range.days),
+                    addDaysIso(rangeEndIso, -range.days),
+                  )
+                }
+                className="rounded-xl border border-fog px-3 py-1.5 text-xs font-medium text-ink hover:border-stone"
               >
                 &larr; Prev
               </button>
               <button
                 type="button"
-                onClick={() => navigateRange(todayIso)}
-                className="rounded-sm border border-ink px-2.5 py-1 text-xs font-medium text-ink hover:bg-ink hover:text-bone"
+                onClick={() => applyDateRange(todayIso, addDaysIso(todayIso, range.days - 1))}
+                className="rounded-xl border border-ink px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ink hover:text-bone"
               >
                 Today
               </button>
               <button
                 type="button"
-                onClick={() => navigateRange(addDaysIso(range.startIso, range.days))}
-                className="rounded-sm border border-fog px-2.5 py-1 text-xs text-ink hover:border-stone"
+                onClick={() =>
+                  applyDateRange(
+                    addDaysIso(range.startIso, range.days),
+                    addDaysIso(rangeEndIso, range.days),
+                  )
+                }
+                className="rounded-xl border border-fog px-3 py-1.5 text-xs font-medium text-ink hover:border-stone"
               >
                 Next &rarr;
               </button>
@@ -485,38 +585,29 @@ export function ReservationsBoard({
           )}
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_auto_auto]">
+        <div className="grid gap-2.5 sm:grid-cols-[1fr_220px_220px_auto]">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search customer, reference (FD...), email, phone, or rego..."
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-fog bg-bone px-3.5 py-2 text-sm"
           />
-          <select
+          <CustomDropdown
             value={locationFilter}
-            onChange={(e) => setLocationFilter(e.target.value)}
-            className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-          >
-            <option value="">All locations</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.name}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={setLocationFilter}
+            options={locationOptions}
+            ariaLabel="Filter by location"
+            placeholder="All locations"
+            showLocationPin
+          />
+          <CustomDropdown
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-          >
-            <option value="">All categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.slug}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            onChange={setCategoryFilter}
+            options={categoryOptions}
+            ariaLabel="Filter by category"
+            placeholder="All categories"
+          />
           <button
             type="button"
             onClick={() => {
@@ -524,8 +615,9 @@ export function ReservationsBoard({
               setLocationFilter("");
               setCategoryFilter("");
               setLifecycleFilter("all");
+              setHighlightedStatus(null);
             }}
-            className="rounded-sm border border-fog px-3 py-2 text-xs text-stone hover:border-stone hover:text-ink"
+            className="rounded-xl border border-fog px-3.5 py-2 text-xs font-medium text-stone hover:border-stone hover:text-ink"
           >
             Reset
           </button>
@@ -533,10 +625,10 @@ export function ReservationsBoard({
 
         {feedback && (
           <div
-            className={`flex items-center justify-between rounded-sm border px-3 py-2 text-xs ${
+            className={`flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-medium ${
               feedback.type === "ok"
-                ? "border-success/40 bg-success/10 text-success"
-                : "border-error/40 bg-error/10 text-error"
+                ? "border-emerald-500 bg-emerald-100 text-emerald-950"
+                : "border-rose-500 bg-rose-100 text-rose-950"
             }`}
           >
             <span>{feedback.text}</span>
@@ -549,41 +641,47 @@ export function ReservationsBoard({
 
       {viewMode === "timeline" && (
         <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone">
-            <p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-xs">
+            <p className="text-stone">
               {canWrite
-                ? "Drag a bar to move dates/vehicle or drag its right edge to extend return date—a confirmation summary appears before saving."
+                ? "Drag a bar to move dates/vehicle or drag its right edge to extend return date."
                 : "Read-only view: Click any reservation bar to inspect booking and customer details."}
             </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs border border-warning/60 bg-warning/20" /> Reserved
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs border border-info/60 bg-info/20" /> Confirmed
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs border border-success/60 bg-success/25" /> Hired
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs border border-error/70 bg-error/25" /> Overdue
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs border border-stone/40 bg-fog" /> Past
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {LEGEND_ITEMS.map((item) => {
+                const isSelected = highlightedStatus === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() =>
+                      setHighlightedStatus((prev) => (prev === item.key ? null : item.key))
+                    }
+                    title={`Click to ${isSelected ? "clear filter for" : "filter by"} ${item.label}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                      isSelected
+                        ? "border-ink bg-ink text-white shadow-2xs"
+                        : "border-fog bg-white text-ink hover:border-stone"
+                    }`}
+                  >
+                    <span className={`h-3 w-3 rounded-xs border ${item.swatch}`} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-sm border border-fog bg-white shadow-2xs">
+          <div className="overflow-x-auto rounded-2xl border border-fog bg-white shadow-2xs">
             <div className="min-w-[920px]">
               <div
                 className="grid border-b border-fog bg-bone/80"
                 style={{
-                  gridTemplateColumns: `230px repeat(${dayColumns.length}, minmax(46px, 1fr))`,
+                  gridTemplateColumns: `240px repeat(${dayColumns.length}, minmax(48px, 1fr))`,
                 }}
               >
-                <div className="sticky left-0 z-10 border-r border-fog bg-bone px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-stone">
-                  Vehicle ({filteredVehicles.length})
+                <div className="sticky left-0 z-10 border-r border-fog bg-bone px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-stone">
+                  Vehicle A-Z ({filteredVehicles.length})
                 </div>
                 {dayColumns.map((iso) => {
                   const d = formatShortDay(iso);
@@ -599,9 +697,9 @@ export function ReservationsBoard({
                       title={`Inspect all bookings on ${iso}`}
                       className={`border-r border-fog/60 px-1 py-1.5 text-center transition-colors hover:bg-white ${
                         isToday
-                          ? "bg-rust/10 font-semibold text-rust"
+                          ? "bg-rust/15 font-bold text-rust"
                           : d.isWeekend
-                          ? "bg-fog/30 text-stone"
+                          ? "bg-fog/40 text-stone"
                           : "text-ink"
                       }`}
                     >
@@ -614,7 +712,9 @@ export function ReservationsBoard({
               </div>
 
               {filteredVehicles.length === 0 ? (
-                <p className="p-6 text-center text-sm text-stone">No vehicles match your filters.</p>
+                <p className="p-8 text-center text-sm text-stone">
+                  No vehicles match your current search or location/category filters.
+                </p>
               ) : (
                 <div className="divide-y divide-fog">
                   {filteredVehicles.map((v) => {
@@ -635,28 +735,25 @@ export function ReservationsBoard({
                     return (
                       <div
                         key={v.id}
-                        className="relative grid min-h-[60px] hover:bg-bone/20"
+                        className="relative grid min-h-[62px] hover:bg-bone/20"
                         style={{
-                          gridTemplateColumns: `230px repeat(${dayColumns.length}, minmax(46px, 1fr))`,
+                          gridTemplateColumns: `240px repeat(${dayColumns.length}, minmax(48px, 1fr))`,
                         }}
                       >
                         <div className="sticky left-0 z-10 flex flex-col justify-center border-r border-fog bg-white px-3 py-2">
                           <div className="flex items-center justify-between gap-1">
                             <Link
                               href={`/admin/vehicles/${v.id}`}
-                              className="price-mono text-xs font-semibold text-ink hover:text-rust"
+                              className="truncate text-xs font-semibold text-ink hover:text-rust"
                             >
-                              {v.rego}
+                              {v.make} {v.model}
                             </Link>
-                            <span className="price-mono text-[11px] text-stone">
+                            <span className="price-mono shrink-0 text-[11px] font-medium text-ink">
                               {formatNZD(v.dailyRate)}/d
                             </span>
                           </div>
-                          <p className="truncate text-xs text-ink">
-                            {v.make} {v.model}
-                          </p>
                           <p className="truncate text-[11px] text-stone">
-                            {v.categoryName} · {v.locationName}
+                            <span className="price-mono font-medium text-ink">{v.rego}</span> - {v.categoryName} - {v.locationName}
                           </p>
                         </div>
 
@@ -713,11 +810,11 @@ export function ReservationsBoard({
                             <div
                               key={blk.id}
                               style={{
-                                left: `calc(230px + (100% - 230px) * ${leftPct / 100})`,
-                                width: `calc((100% - 230px) * ${widthPct / 100})`,
+                                left: `calc(240px + (100% - 240px) * ${leftPct / 100})`,
+                                width: `calc((100% - 240px) * ${widthPct / 100})`,
                               }}
                               title={`Maintenance Block: ${blk.reason} (${blk.startDateIso} to ${blk.endDateIso})`}
-                              className="pointer-events-none absolute top-1 bottom-1 flex items-center overflow-hidden rounded-xs border border-dashed border-stone/50 bg-stone/15 px-2 text-[10px] font-medium text-stone"
+                              className="pointer-events-none absolute top-1 bottom-1 flex items-center overflow-hidden rounded-lg border border-dashed border-zinc-600 bg-zinc-200/85 px-2 text-[10px] font-semibold text-zinc-900"
                             >
                               <span className="truncate">Blocked: {blk.reason}</span>
                             </div>
@@ -760,23 +857,36 @@ export function ReservationsBoard({
                               }}
                               onClick={() => openInspector(r)}
                               style={{
-                                left: `calc(230px + (100% - 230px) * ${leftPct / 100} + 2px)`,
-                                width: `calc((100% - 230px) * ${widthPct / 100} - 4px)`,
+                                left: `calc(240px + (100% - 240px) * ${leftPct / 100} + 2px)`,
+                                width: `calc((100% - 240px) * ${widthPct / 100} - 4px)`,
                               }}
-                              title={`${r.reference} · ${r.customerName} (${r.status})\nPickup: ${r.pickupDateLabel} ${r.pickupTime}\nReturn: ${r.returnDateLabel} ${r.returnTime}\nClick to inspect or modify`}
-                              className={`group absolute top-1.5 bottom-1.5 z-10 flex cursor-pointer items-center justify-between overflow-hidden rounded-xs border px-2 text-left text-xs shadow-2xs transition-all ${
+                              title={[
+                                `${r.reference} - ${r.customerName} (${r.status})`,
+                                `Pickup: ${r.pickupDateLabel} ${r.pickupTime}`,
+                                `Return: ${r.returnDateLabel} ${r.returnTime}`,
+                                `Total: ${formatNZD(r.totalAmount)}`,
+                                r.paidAmount > 0 ? `Paid: ${formatNZD(r.paidAmount)}` : null,
+                                r.paymentStatus === "deposit_paid" && r.totalAmount > r.paidAmount
+                                  ? `Balance due: ${formatNZD(r.totalAmount - r.paidAmount)}`
+                                  : null,
+                                r.refundedAmount > 0 ? `Refunded: ${formatNZD(r.refundedAmount)}` : null,
+                                "Click to inspect or modify",
+                              ]
+                                .filter(Boolean)
+                                .join("\n")}
+                              className={`group absolute top-1.5 bottom-1.5 z-10 flex cursor-pointer items-center justify-between overflow-hidden rounded-lg border px-2 text-left text-xs shadow-2xs transition-all ${
                                 BAR_STYLE[r.status] ?? BAR_STYLE.Confirmed
                               }`}
                             >
                               <div className="min-w-0 pr-2">
-                                <p className="truncate font-medium leading-tight">
+                                <p className="truncate font-semibold leading-tight">
                                   {r.customerName}
-                                  <span className="ml-1.5 price-mono text-[10px] opacity-75">
+                                  <span className="ml-1.5 price-mono text-[10px] opacity-80">
                                     {r.reference}
                                   </span>
                                 </p>
-                                <p className="truncate text-[10px] opacity-80">
-                                  {r.status} · {r.pickupTime}&rarr;{r.returnTime} ({r.days}d)
+                                <p className="truncate text-[10px] font-medium opacity-85">
+                                  {r.status} - {r.pickupTime}&rarr;{r.returnTime} ({r.days}d)
                                 </p>
                               </div>
 
@@ -793,7 +903,7 @@ export function ReservationsBoard({
                                   }}
                                   onClick={(e) => e.stopPropagation()}
                                   title="Drag right edge to extend return date"
-                                  className="h-full w-2 shrink-0 cursor-ew-resize border-l border-current/25 opacity-60 hover:bg-current/20 hover:opacity-100"
+                                  className="h-full w-2 shrink-0 cursor-ew-resize border-l border-current/30 opacity-65 hover:bg-current/20 hover:opacity-100"
                                 />
                               )}
                             </div>
@@ -811,35 +921,36 @@ export function ReservationsBoard({
 
       {viewMode === "date_check" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-fog bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-fog bg-white p-4">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm font-medium text-ink">
-                <span>Inspect Date:</span>
-                <input
-                  type="date"
+              <span className="text-sm font-medium text-ink">Inspect Date:</span>
+              <div className="w-44">
+                <DatePicker
                   value={inspectDate}
-                  onChange={(e) => e.target.value && setInspectDate(e.target.value)}
-                  className="rounded-sm border border-fog bg-bone px-3 py-1.5 text-sm text-ink"
+                  onChange={(v) => v && setInspectDate(v)}
+                  mode="pickup"
+                  ariaLabel="Inspect date"
+                  placeholder="Select date"
                 />
-              </label>
+              </div>
               <button
                 type="button"
                 onClick={() => setInspectDate(addDaysIso(inspectDate, -1))}
-                className="rounded-sm border border-fog px-2.5 py-1.5 text-xs text-ink hover:border-stone"
+                className="rounded-xl border border-fog px-3 py-1.5 text-xs font-medium text-ink hover:border-stone"
               >
                 &larr; Prev day
               </button>
               <button
                 type="button"
                 onClick={() => setInspectDate(todayIso)}
-                className="rounded-sm border border-ink px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-ink hover:text-bone"
+                className="rounded-xl border border-ink px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ink hover:text-bone"
               >
                 Today
               </button>
               <button
                 type="button"
                 onClick={() => setInspectDate(addDaysIso(inspectDate, 1))}
-                className="rounded-sm border border-fog px-2.5 py-1.5 text-xs text-ink hover:border-stone"
+                className="rounded-xl border border-fog px-3 py-1.5 text-xs font-medium text-ink hover:border-stone"
               >
                 Next day &rarr;
               </button>
@@ -848,14 +959,14 @@ export function ReservationsBoard({
               <span className="text-ink">
                 <strong>{dateCheckSummary.activeOnDate.length}</strong> booked / on hire
               </span>
-              <span className="text-success">
+              <span className="font-semibold text-emerald-800">
                 <strong>{dateCheckSummary.freeVehicles.length}</strong> available vehicles
               </span>
             </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-sm border border-fog bg-white">
+            <section className="rounded-2xl border border-fog bg-white">
               <div className="border-b border-fog px-4 py-3">
                 <p className="eyebrow">BOOKED &amp; ON HIRE ON {inspectDate}</p>
               </div>
@@ -875,14 +986,14 @@ export function ReservationsBoard({
                           <span className="price-mono text-xs text-stone">({r.reference})</span>
                         </p>
                         <p className="text-xs text-stone">
-                          {r.vehicleRego ?? "Unallocated"} · {r.vehicleName}
+                          {r.vehicleName} ({r.vehicleRego ?? "Unallocated"})
                         </p>
                         <p className="text-xs text-stone">
                           {r.pickupDateLabel} ({r.pickupTime}) &rarr; {r.returnDateLabel} ({r.returnTime})
                         </p>
                       </div>
                       <span
-                        className={`rounded-sm border px-2 py-0.5 text-xs font-medium ${
+                        className={`rounded-full border px-2.5 py-0.5 text-xs ${
                           STATUS_BADGE[r.status] ?? STATUS_BADGE.Confirmed
                         }`}
                       >
@@ -894,10 +1005,10 @@ export function ReservationsBoard({
               )}
             </section>
 
-            <section className="rounded-sm border border-fog bg-white">
+            <section className="rounded-2xl border border-fog bg-white">
               <div className="flex items-center justify-between border-b border-fog px-4 py-3">
                 <p className="eyebrow">AVAILABLE FLEET ON {inspectDate}</p>
-                <Link href="/admin/bookings/new" className="text-xs text-rust hover:underline">
+                <Link href="/admin/bookings/new" className="text-xs font-semibold text-rust hover:underline">
                   + Book vehicle
                 </Link>
               </div>
@@ -911,13 +1022,13 @@ export function ReservationsBoard({
                     <li key={v.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
                       <div>
                         <p className="font-medium text-ink">
-                          <span className="price-mono">{v.rego}</span> — {v.make} {v.model}
+                          {v.make} {v.model} <span className="price-mono text-xs text-stone">({v.rego})</span>
                         </p>
                         <p className="text-xs text-stone">
-                          {v.categoryName} · {v.locationName}
+                          {v.categoryName} - {v.locationName}
                         </p>
                       </div>
-                      <span className="price-mono text-xs font-medium text-ink">
+                      <span className="price-mono text-xs font-semibold text-ink">
                         {formatNZD(v.dailyRate)}/day
                       </span>
                     </li>
@@ -930,7 +1041,7 @@ export function ReservationsBoard({
       )}
 
       {viewMode === "schedule" && (
-        <div className="overflow-x-auto rounded-sm border border-fog bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-fog bg-white">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-fog bg-bone/60 text-xs uppercase tracking-wider text-stone">
               <tr>
@@ -959,40 +1070,38 @@ export function ReservationsBoard({
                     onClick={() => openInspector(r)}
                     className="cursor-pointer hover:bg-bone/50"
                   >
-                    <td className="px-4 py-3 price-mono font-medium text-rust">{r.reference}</td>
+                    <td className="px-4 py-3 price-mono font-semibold text-rust">{r.reference}</td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-ink">{r.customerName}</p>
                       <p className="text-xs text-stone">{r.customerPhone || r.customerEmail || "-"}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="price-mono text-xs font-semibold text-ink">
-                        {r.vehicleRego ?? "Unallocated"}
-                      </p>
-                      <p className="text-xs text-stone">{r.vehicleName}</p>
+                      <p className="text-xs font-semibold text-ink">{r.vehicleName}</p>
+                      <p className="price-mono text-xs text-stone">{r.vehicleRego ?? "Unallocated"}</p>
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <p className="text-ink">{r.pickupDateLabel}</p>
                       <p className="text-stone">
-                        {r.pickupTime} · {r.pickupLocationName}
+                        {r.pickupTime} - {r.pickupLocationName}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <p className="text-ink">{r.returnDateLabel}</p>
                       <p className="text-stone">
-                        {r.returnTime} · {r.returnLocationName}
+                        {r.returnTime} - {r.returnLocationName}
                       </p>
                     </td>
                     <td className="px-4 py-3 price-mono text-xs">{r.days}d</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-block rounded-sm border px-2 py-0.5 text-xs font-medium ${
+                        className={`inline-block rounded-full border px-2.5 py-0.5 text-xs ${
                           STATUS_BADGE[r.status] ?? STATUS_BADGE.Confirmed
                         }`}
                       >
                         {r.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right price-mono font-medium text-ink">
+                    <td className="px-4 py-3 text-right price-mono font-semibold text-ink">
                       {formatNZD(r.totalAmount)}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -1002,7 +1111,7 @@ export function ReservationsBoard({
                           e.stopPropagation();
                           openInspector(r);
                         }}
-                        className="text-xs font-medium text-rust hover:underline"
+                        className="text-xs font-semibold text-rust hover:underline"
                       >
                         Manage
                       </button>
@@ -1017,22 +1126,22 @@ export function ReservationsBoard({
 
       {pendingConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
-          <div className="w-full max-w-md rounded-sm border border-fog bg-white p-5 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-fog bg-white p-5 shadow-xl">
             <p className="eyebrow">
               {pendingConfirm.mode === "extend" ? "CONFIRM RETURN EXTENSION" : "CONFIRM SCHEDULE CHANGE"}
             </p>
             <h3 className="mt-1 font-display text-lg font-semibold text-ink">
-              {pendingConfirm.booking.reference} — {pendingConfirm.booking.customerName}
+              {pendingConfirm.booking.reference} - {pendingConfirm.booking.customerName}
             </h3>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-sm border border-fog bg-bone/50 p-3 text-xs">
+              <div className="rounded-xl border border-fog bg-bone/50 p-3 text-xs">
                 <p className="font-semibold uppercase tracking-wider text-stone">Previous</p>
                 <p className="mt-1.5 text-ink">
                   Vehicle:{" "}
-                  <span className="price-mono font-medium">
+                  <span className="font-medium">
                     {pendingConfirm.oldVehicle
-                      ? `${pendingConfirm.oldVehicle.rego} (${pendingConfirm.oldVehicle.make} ${pendingConfirm.oldVehicle.model})`
+                      ? `${pendingConfirm.oldVehicle.make} ${pendingConfirm.oldVehicle.model} (${pendingConfirm.oldVehicle.rego})`
                       : pendingConfirm.booking.vehicleName}
                   </span>
                 </p>
@@ -1050,13 +1159,13 @@ export function ReservationsBoard({
                 </p>
               </div>
 
-              <div className="rounded-sm border border-rust/40 bg-rust/5 p-3 text-xs">
+              <div className="rounded-xl border border-rust/40 bg-rust/5 p-3 text-xs">
                 <p className="font-semibold uppercase tracking-wider text-rust">New</p>
                 <p className="mt-1.5 text-ink">
                   Vehicle:{" "}
-                  <span className="price-mono font-medium">
+                  <span className="font-medium">
                     {pendingConfirm.newVehicle
-                      ? `${pendingConfirm.newVehicle.rego} (${pendingConfirm.newVehicle.make} ${pendingConfirm.newVehicle.model})`
+                      ? `${pendingConfirm.newVehicle.make} ${pendingConfirm.newVehicle.model} (${pendingConfirm.newVehicle.rego})`
                       : pendingConfirm.booking.vehicleName}
                   </span>
                 </p>
@@ -1083,7 +1192,7 @@ export function ReservationsBoard({
                 type="button"
                 onClick={() => setPendingConfirm(null)}
                 disabled={isPending}
-                className="rounded-sm border border-fog px-4 py-2 text-xs font-medium text-stone hover:border-stone hover:text-ink"
+                className="rounded-xl border border-fog px-4 py-2 text-xs font-medium text-stone hover:border-stone hover:text-ink"
               >
                 Cancel
               </button>
@@ -1091,7 +1200,7 @@ export function ReservationsBoard({
                 type="button"
                 onClick={confirmDraggedUpdate}
                 disabled={isPending}
-                className="rounded-sm bg-rust px-4 py-2 text-xs font-medium text-white hover:bg-rust-dark disabled:opacity-60"
+                className="rounded-full bg-rust px-4 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
               >
                 {isPending ? "Updating..." : "Confirm Update"}
               </button>
@@ -1111,7 +1220,7 @@ export function ReservationsBoard({
                     {selectedBooking.reference}
                   </h2>
                   <span
-                    className={`rounded-sm border px-2 py-0.5 text-xs font-medium ${
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${
                       STATUS_BADGE[selectedBooking.status] ?? STATUS_BADGE.Confirmed
                     }`}
                   >
@@ -1122,14 +1231,14 @@ export function ReservationsBoard({
               <button
                 type="button"
                 onClick={() => setSelectedBooking(null)}
-                className="rounded-sm border border-fog px-2.5 py-1 text-xs text-stone hover:text-ink"
+                className="rounded-xl border border-fog px-3 py-1 text-xs font-medium text-stone hover:text-ink"
               >
                 Close
               </button>
             </div>
 
             <div className="mt-4 space-y-5 text-sm">
-              <div className="grid gap-3 rounded-sm border border-fog bg-bone/50 p-3.5 sm:grid-cols-2">
+              <div className="grid gap-3 rounded-xl border border-fog bg-bone/50 p-3.5 sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-stone">Customer</p>
                   <p className="mt-0.5 font-medium text-ink">{selectedBooking.customerName}</p>
@@ -1148,138 +1257,91 @@ export function ReservationsBoard({
                   <p className="text-xs text-stone">
                     Paid: {formatNZD(selectedBooking.paidAmount)} ({selectedBooking.paymentStatus})
                   </p>
+                  {selectedBooking.paymentStatus === "deposit_paid" &&
+                    selectedBooking.totalAmount > selectedBooking.paidAmount && (
+                      <p className="text-xs font-medium text-amber-900">
+                        Balance due: {formatNZD(selectedBooking.totalAmount - selectedBooking.paidAmount)}
+                      </p>
+                    )}
+                  {selectedBooking.refundedAmount > 0 && (
+                    <p className="text-xs text-rose-800">
+                      Refunded: {formatNZD(selectedBooking.refundedAmount)}
+                    </p>
+                  )}
                   <p className="text-xs text-stone">Duration: {selectedBooking.days} day(s)</p>
                 </div>
               </div>
 
-              <form onSubmit={handleSaveInspector} className="space-y-3">
+              <form onSubmit={handleSaveInspector} className="space-y-3.5">
                 <p className="eyebrow">MODIFY DATES, EXTEND OR REASSIGN</p>
 
-                <label className="block">
+                <div>
                   <span className="mb-1 block text-xs font-medium text-stone">Assigned Vehicle</span>
-                  <select
+                  <CustomDropdown
                     value={editVehicleId}
-                    onChange={(e) => setEditVehicleId(e.target.value)}
-                    disabled={
-                      !canWrite ||
-                      selectedBooking.status === "Hired" ||
-                      selectedBooking.status === "Returned" ||
-                      selectedBooking.status === "Closed" ||
-                      selectedBooking.status === "Cancelled"
-                    }
-                    className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
-                  >
-                    {vehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.rego} — {v.make} {v.model} ({v.categoryName}) · {formatNZD(v.dailyRate)}/d
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={setEditVehicleId}
+                    options={inspectorVehicleOptions}
+                    ariaLabel="Assigned Vehicle"
+                  />
+                </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block">
+                  <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Pickup Date</span>
-                    <input
-                      type="date"
+                    <DatePicker
                       value={editPickupDate}
-                      onChange={(e) => setEditPickupDate(e.target.value)}
-                      disabled={
-                        !canWrite ||
-                        selectedBooking.status === "Hired" ||
-                        selectedBooking.status === "Returned" ||
-                        selectedBooking.status === "Closed" ||
-                        selectedBooking.status === "Cancelled"
-                      }
-                      className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
+                      onChange={(v) => v && setEditPickupDate(v)}
+                      mode="pickup"
+                      ariaLabel="Pickup Date"
                     />
-                  </label>
-                  <label className="block">
+                  </div>
+                  <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Pickup Time</span>
-                    <input
-                      type="time"
+                    <TimePicker
                       value={editPickupTime}
-                      onChange={(e) => setEditPickupTime(e.target.value)}
-                      disabled={
-                        !canWrite ||
-                        selectedBooking.status === "Hired" ||
-                        selectedBooking.status === "Returned" ||
-                        selectedBooking.status === "Closed" ||
-                        selectedBooking.status === "Cancelled"
-                      }
-                      className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
+                      onChange={setEditPickupTime}
+                      ariaLabel="Pickup Time"
                     />
-                  </label>
-                  <label className="block">
+                  </div>
+                  <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Return Date</span>
-                    <input
-                      type="date"
+                    <DatePicker
                       value={editReturnDate}
-                      onChange={(e) => setEditReturnDate(e.target.value)}
-                      disabled={
-                        !canWrite ||
-                        selectedBooking.status === "Returned" ||
-                        selectedBooking.status === "Closed" ||
-                        selectedBooking.status === "Cancelled"
-                      }
-                      className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
+                      onChange={(v) => v && setEditReturnDate(v)}
+                      mode="return"
+                      rangeStartIso={editPickupDate || undefined}
+                      fallbackViewIso={editPickupDate || undefined}
+                      ariaLabel="Return Date"
                     />
-                  </label>
-                  <label className="block">
+                  </div>
+                  <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Return Time</span>
-                    <input
-                      type="time"
+                    <TimePicker
                       value={editReturnTime}
-                      onChange={(e) => setEditReturnTime(e.target.value)}
-                      disabled={
-                        !canWrite ||
-                        selectedBooking.status === "Returned" ||
-                        selectedBooking.status === "Closed" ||
-                        selectedBooking.status === "Cancelled"
-                      }
-                      className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
+                      onChange={setEditReturnTime}
+                      ariaLabel="Return Time"
                     />
-                  </label>
-                  <label className="block">
+                  </div>
+                  <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Pickup Location</span>
-                    <select
+                    <CustomDropdown
                       value={editPickupLocId}
-                      onChange={(e) => setEditPickupLocId(e.target.value)}
-                      disabled={
-                        !canWrite ||
-                        selectedBooking.status === "Returned" ||
-                        selectedBooking.status === "Closed" ||
-                        selectedBooking.status === "Cancelled"
-                      }
-                      className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
-                    >
-                      {locations.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block">
+                      onChange={setEditPickupLocId}
+                      options={inspectorLocationOptions}
+                      ariaLabel="Pickup Location"
+                      showLocationPin
+                    />
+                  </div>
+                  <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Return Location</span>
-                    <select
+                    <CustomDropdown
                       value={editReturnLocId}
-                      onChange={(e) => setEditReturnLocId(e.target.value)}
-                      disabled={
-                        !canWrite ||
-                        selectedBooking.status === "Returned" ||
-                        selectedBooking.status === "Closed" ||
-                        selectedBooking.status === "Cancelled"
-                      }
-                      className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
-                    >
-                      {locations.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={setEditReturnLocId}
+                      options={inspectorLocationOptions}
+                      ariaLabel="Return Location"
+                      showLocationPin
+                    />
+                  </div>
                 </div>
 
                 <label className="flex items-center gap-2 text-xs text-stone">
@@ -1298,16 +1360,16 @@ export function ReservationsBoard({
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
                     disabled={!canWrite}
-                    className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
+                    className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
                   />
                 </label>
 
                 {feedback && (
                   <p
-                    className={`rounded-sm border px-3 py-2 text-xs ${
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${
                       feedback.type === "ok"
-                        ? "border-success/40 bg-success/10 text-success"
-                        : "border-error/40 bg-error/10 text-error"
+                        ? "border-emerald-500 bg-emerald-100 text-emerald-950"
+                        : "border-rose-500 bg-rose-100 text-rose-950"
                     }`}
                   >
                     {feedback.text}
@@ -1322,17 +1384,22 @@ export function ReservationsBoard({
                       <button
                         type="submit"
                         disabled={isPending}
-                        className="rounded-sm bg-rust px-4 py-2 text-xs font-medium text-white hover:bg-rust-dark disabled:opacity-60"
+                        className="rounded-full bg-rust px-4 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
                       >
                         {isPending ? "Saving..." : "Save Reservation Changes"}
                       </button>
                     )}
-                  <Link
-                    href={`/admin/bookings/${selectedBooking.id}`}
-                    className="rounded-sm border border-ink px-3.5 py-2 text-xs font-medium text-ink hover:bg-ink hover:text-bone"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetUrl = `/admin/bookings/${selectedBooking.id}`;
+                      setSelectedBooking(null);
+                      router.push(targetUrl);
+                    }}
+                    className="rounded-xl border border-ink px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
                   >
                     Open Full Booking Page &rarr;
-                  </Link>
+                  </button>
                 </div>
               </form>
             </div>
@@ -1360,7 +1427,7 @@ function StatFilterCard({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-sm border p-3 text-left transition-colors ${
+      className={`rounded-2xl border p-3.5 text-left transition-colors ${
         active ? "border-rust bg-rust/5" : "border-fog bg-white hover:border-stone"
       }`}
     >

@@ -93,7 +93,7 @@ export async function getReservationsData(args: {
     prisma.vehicle.findMany({
       where: { archived: false },
       include: { category: true, location: true },
-      orderBy: [{ location: { name: "asc" } }, { rego: "asc" }],
+      orderBy: [{ make: "asc" }, { model: "asc" }, { rego: "asc" }],
     }),
     prisma.location.findMany({
       where: { active: true },
@@ -133,7 +133,15 @@ export async function getReservationsData(args: {
     }),
   ]);
 
-  const mappedVehicles: ReservationVehicle[] = vehicles.map((v) => ({
+  const sortedVehicles = [...vehicles].sort((a, b) => {
+    const byMake = a.make.localeCompare(b.make, undefined, { sensitivity: "base" });
+    if (byMake !== 0) return byMake;
+    const byModel = a.model.localeCompare(b.model, undefined, { sensitivity: "base" });
+    if (byModel !== 0) return byModel;
+    return a.rego.localeCompare(b.rego, undefined, { sensitivity: "base" });
+  });
+
+  const mappedVehicles: ReservationVehicle[] = sortedVehicles.map((v) => ({
     id: v.id,
     rego: v.rego,
     make: v.make,

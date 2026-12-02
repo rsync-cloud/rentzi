@@ -39,19 +39,16 @@ export function NotificationBell() {
     }
   }
 
-  // Initial load + poll every 30s
   useEffect(() => {
     load();
     const id = setInterval(load, 30_000);
     return () => clearInterval(id);
   }, []);
 
-  // Close on route change
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
-  // Reload when opened
   useEffect(() => {
     if (open) load();
   }, [open]);
@@ -75,15 +72,16 @@ export function NotificationBell() {
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative rounded-sm p-2 text-stone transition-colors hover:bg-bone hover:text-ink"
+        className="relative rounded-xl border border-fog bg-bone p-2 text-ink transition-colors hover:border-stone hover:bg-white"
         aria-label="Notifications"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-5 w-5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
           <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
         {unread > 0 && (
-          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rust px-1 text-[9px] font-semibold text-white">
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rust px-1 text-[9px] font-bold text-white shadow-2xs">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -92,14 +90,22 @@ export function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-40 mt-2 w-96 rounded-sm border border-fog bg-white shadow-xl">
+          <div className="absolute right-0 top-full z-40 mt-2 w-96 max-w-[calc(100vw-2rem)] rounded-2xl border border-fog bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-fog px-4 py-3">
-              <p className="text-sm font-medium text-ink">Notifications</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-ink">Notifications</p>
+                {unread > 0 && (
+                  <span className="rounded-full bg-rust/10 px-2 py-0.5 text-[10px] font-semibold text-rust">
+                    {unread} unread
+                  </span>
+                )}
+              </div>
               {unread > 0 && (
                 <button
+                  type="button"
                   onClick={markAllRead}
                   disabled={pending}
-                  className="text-xs text-rust hover:underline disabled:opacity-60"
+                  className="text-xs font-semibold text-rust hover:underline disabled:opacity-60"
                 >
                   Mark all read
                 </button>
@@ -107,28 +113,37 @@ export function NotificationBell() {
             </div>
             <div className="max-h-96 overflow-y-auto">
               {loading && items.length === 0 ? (
-                <p className="p-4 text-sm text-stone">Loading…</p>
+                <p className="p-4 text-sm text-stone">Loading...</p>
               ) : items.length === 0 ? (
                 <p className="p-4 text-sm text-stone">No notifications yet.</p>
               ) : (
-                <ul className="divide-y divide-fog/60">
+                <ul className="divide-y divide-fog/70">
                   {items.slice(0, 10).map((n) => (
-                    <li key={n.id} className={`border-l-2 ${n.read ? "border-transparent" : "border-rust"} px-4 py-3 transition-colors hover:bg-bone/60`}>
+                    <li
+                      key={n.id}
+                      className={`border-l-2 ${n.read ? "border-transparent" : "border-rust bg-rust/5"} px-4 py-3 transition-colors hover:bg-bone/70`}
+                    >
                       {n.link ? (
                         <Link
                           href={n.link}
-                          onClick={() => { if (!n.read) markRead(n.id); }}
+                          onClick={() => {
+                            if (!n.read) markRead(n.id);
+                          }}
                           className="block"
                         >
-                          <p className={`text-sm ${n.read ? "text-stone" : "font-medium text-ink"}`}>{n.title}</p>
+                          <p className={`text-sm ${n.read ? "text-stone" : "font-semibold text-ink"}`}>{n.title}</p>
                           {n.body && <p className="mt-0.5 text-xs text-stone">{n.body}</p>}
-                          <p className="mt-1 text-[10px] text-stone/70">{formatTimeAgo(n.createdAt)}</p>
+                          <p className="mt-1 text-[10px] font-medium text-stone/80">{formatTimeAgo(n.createdAt)}</p>
                         </Link>
                       ) : (
-                        <div onClick={() => { if (!n.read) markRead(n.id); }}>
-                          <p className={`text-sm ${n.read ? "text-stone" : "font-medium text-ink"}`}>{n.title}</p>
+                        <div
+                          onClick={() => {
+                            if (!n.read) markRead(n.id);
+                          }}
+                        >
+                          <p className={`text-sm ${n.read ? "text-stone" : "font-semibold text-ink"}`}>{n.title}</p>
                           {n.body && <p className="mt-0.5 text-xs text-stone">{n.body}</p>}
-                          <p className="mt-1 text-[10px] text-stone/70">{formatTimeAgo(n.createdAt)}</p>
+                          <p className="mt-1 text-[10px] font-medium text-stone/80">{formatTimeAgo(n.createdAt)}</p>
                         </div>
                       )}
                     </li>
@@ -140,7 +155,7 @@ export function NotificationBell() {
               <Link
                 href="/admin/notifications"
                 onClick={() => setOpen(false)}
-                className="block w-full rounded-sm px-3 py-2 text-center text-xs font-medium text-rust hover:bg-bone"
+                className="block w-full rounded-xl px-3 py-2 text-center text-xs font-semibold text-rust transition-colors hover:bg-bone"
               >
                 View all notifications
               </Link>
