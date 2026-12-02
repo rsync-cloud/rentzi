@@ -1,17 +1,16 @@
 import { getBranchMeta } from "@/lib/location-links";
 import Link from "next/link";
-import { Underline } from "@/components/brand/underline";
 import { SearchWidget } from "@/components/customer/search-widget";
 import { TrustBadges } from "@/components/customer/trust-badges";
 import { FeaturedFleetTabs } from "@/components/customer/featured-fleet-tabs";
 import { HeroShowcase } from "@/components/customer/hero-showcase";
 import { RoadDivider } from "@/components/motion/road-divider";
 import { SectionHeading } from "@/components/customer/section-heading";
-import { DiscountBanner } from "@/components/customer/discount-banner";
 import { TowStrapTop } from "@/components/ui/tow-strap-top";
 import { getFeaturedVehicles, getHeroSpotlightVehicles, getLocations, getInsuranceTiers, getApprovedReviews } from "@/lib/data";
 import { getSearchTimeRange, getMaxBookingWindowDays, getFreeCancellationHours } from "@/lib/settings";
 import { getActiveOffers } from "@/lib/discounts";
+import { DiscountBanner } from "@/components/customer/discount-banner";
 import { formatNZD } from "@/lib/format";
 import { JsonLd } from "@/components/seo/json-ld";
 import { buildHomeJsonLd, buildFaqJsonLd } from "@/lib/seo";
@@ -57,76 +56,24 @@ export default async function HomePage() {
       <JsonLd data={homeJsonLd} />
       <JsonLd data={faqJsonLd} />
 
-      {/* Asymmetric Split Hero + Overlapping Glass Search Dock (z-20 so calendar/time popovers float above sections below) */}
+      {/* Asymmetric Split Hero with Left Search Console + Right Fleet Showcase (z-20 so calendar/time popovers float above sections below) */}
       <section className="paper-grain hero-mesh relative z-20 border-b border-fog">
-        <div className="mx-auto max-w-[1200px] px-4 pt-9 pb-8 md:px-6 md:pt-14 md:pb-10">
-          <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Left Editorial Column */}
+        <div className="mx-auto max-w-[1200px] px-4 pt-9 pb-10 md:px-6 md:pt-12 md:pb-12">
+          <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+            {/* Left Search Column (aligned cleanly with right showcase) */}
             <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-bush/25 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-ink shadow-2xs backdrop-blur-xs">
-                <span className="h-2 w-2 rounded-full bg-bush" aria-hidden="true" />
-                <span>New Zealand Car Rental - Auckland &amp; Hamilton</span>
-              </div>
-
-              <h1 className="mt-5 max-w-2xl text-ink">
-                The road is yours.{" "}
-                <span className="relative inline-block">
-                  We handle the car.
-                  <Underline className="absolute -bottom-2 left-0 h-3 w-full text-rust" />
-                </span>
-              </h1>
-
-              {/* Key trust & rating bar */}
-              <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs text-stone">
-                {reviewStats.count > 0 && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-rust" aria-hidden="true">★★★★★</span>
-                    <span>
-                      <strong className="font-semibold text-ink">{reviewStats.avg.toFixed(1)}/5</strong>{" "}
-                      from {reviewStats.count} verified driver{reviewStats.count === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center gap-1.5">
-                  <span className="price-mono font-semibold text-ink">$0</span>
-                  <span>bond on Simply Better</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="price-mono font-semibold text-ink">$75</span>
-                  <span>flat one-way AKL - HLZ</span>
-                </div>
-              </div>
-
-              <div className="mt-7 flex flex-wrap items-center gap-3.5">
-                <Link
-                  href="/fleet"
-                  className="inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-bone shadow-xs transition-all duration-200 hover:opacity-90"
-                >
-                  <span>Browse the fleet</span>
-                  <span aria-hidden="true">&rarr;</span>
-                </Link>
-                <Link
-                  href="/quote"
-                  className="inline-flex items-center gap-2 rounded-xl border border-fog bg-white px-5 py-3 text-sm font-semibold text-ink transition-colors duration-200 hover:border-stone"
-                >
-                  Get an instant quote
-                </Link>
-              </div>
+              <SearchWidget
+                heroMode
+                elevated
+                timeRange={timeRange}
+                maxBookingWindowDays={maxBookingWindowDays}
+              />
             </div>
 
             {/* Right Interactive Fleet Showcase Deck */}
             <div className="lg:col-span-5">
               <HeroShowcase items={spotlightItems} />
             </div>
-          </div>
-
-          {/* Floating Search Dock */}
-          <div className="mt-7 md:mt-8">
-            <SearchWidget
-              elevated
-              timeRange={timeRange}
-              maxBookingWindowDays={maxBookingWindowDays}
-            />
           </div>
         </div>
       </section>
@@ -140,10 +87,11 @@ export default async function HomePage() {
         </section>
       )}
 
-      <TrustBadges freeCancelHours={freeCancelHours} />
+      <TrustBadges freeCancelHours={freeCancelHours} reviewStats={reviewStats} />
 
       {/* Featured fleet with interactive category tabs */}
-      <section className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
+      <section className="border-b border-fog bg-bone">
+        <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
         <FadeIn>
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <SectionHeading
@@ -161,6 +109,7 @@ export default async function HomePage() {
           </div>
           <FeaturedFleetTabs vehicles={vehicles} />
         </FadeIn>
+        </div>
       </section>
 
       <RoadDivider />
@@ -271,7 +220,8 @@ export default async function HomePage() {
       </section>
 
       {/* How it works - Aligned to Current 3-Step Booking Flow */}
-      <section className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
+      <section className="border-b border-fog bg-bone">
+        <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
         <FadeIn>
           <SectionHeading eyebrow="HOW IT WORKS" title="Three steps. That's it." underline />
           <ol className="mt-12 grid gap-6 md:grid-cols-3">
@@ -305,6 +255,7 @@ export default async function HomePage() {
             ))}
           </ol>
         </FadeIn>
+        </div>
       </section>
 
       {/* Locations */}
@@ -372,7 +323,8 @@ export default async function HomePage() {
       </section>
 
       {/* Reviews */}
-      <section className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
+      <section className="border-b border-fog bg-bone">
+        <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
         <FadeIn>
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <SectionHeading eyebrow="REVIEWS" title="From people who drove with us." underline />
@@ -429,6 +381,7 @@ export default async function HomePage() {
             </Link>
           </div>
         </FadeIn>
+        </div>
       </section>
 
       {/* Insurance */}
@@ -520,7 +473,8 @@ export default async function HomePage() {
       </section>
 
       {/* Inquiry CTA */}
-      <section className="mx-auto max-w-[1200px] px-4 pt-6 md:px-6">
+      <section className="border-t border-fog bg-white">
+        <div className="mx-auto max-w-[1200px] px-4 py-16 md:px-6 md:py-20">
         <FadeIn>
           <div className="overflow-hidden rounded-3xl bg-bush px-8 py-14 text-bone shadow-lg md:px-14 md:py-20 dark:bg-white dark:text-ink">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-bone/80 dark:text-ink/70">
@@ -549,6 +503,7 @@ export default async function HomePage() {
             </div>
           </div>
         </FadeIn>
+        </div>
       </section>
 
       {/* Floating Tow-Strap Scroll-to-Top Button */}

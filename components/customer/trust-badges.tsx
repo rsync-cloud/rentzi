@@ -1,10 +1,22 @@
-export function TrustBadges({ freeCancelHours }: { freeCancelHours: number | null }) {
+export function TrustBadges({
+  freeCancelHours,
+  reviewStats,
+}: {
+  freeCancelHours: number | null;
+  reviewStats?: { avg: number; count: number };
+}) {
+  const count = reviewStats?.count ?? 0;
+  const avg = reviewStats?.avg ?? 0;
+  const hasReviews = count > 0;
+
   const badges = [
     {
+      id: "cancel",
       label: "Free cancellation",
-      sub: freeCancelHours !== null
-        ? `Up to ${freeCancelHours}h before pickup`
-        : "Flexible policy terms",
+      sub:
+        freeCancelHours !== null
+          ? `Up to ${freeCancelHours}h before pickup`
+          : "Flexible policy terms",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 text-bush" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -12,6 +24,7 @@ export function TrustBadges({ freeCancelHours }: { freeCancelHours: number | nul
       ),
     },
     {
+      id: "fees",
       label: "No hidden fees",
       sub: "15% GST included upfront",
       icon: (
@@ -21,6 +34,7 @@ export function TrustBadges({ freeCancelHours }: { freeCancelHours: number | nul
       ),
     },
     {
+      id: "nz",
       label: "NZ owned & operated",
       sub: "Auckland & Hamilton branches",
       icon: (
@@ -31,32 +45,48 @@ export function TrustBadges({ freeCancelHours }: { freeCancelHours: number | nul
       ),
     },
     {
-      label: "Local NZ support",
-      sub: "Real people, quick callbacks",
+      id: "reviews",
+      isReview: true,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 text-bush" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
         </svg>
       ),
     },
   ];
 
   return (
-    <section className="border-b border-fog bg-bone">
+    <section className="border-b border-fog bg-white">
       <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-3 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4 md:px-6">
         {badges.map((b) => (
           <div
-            key={b.label}
-            className="flex items-start gap-3.5 rounded-xl border border-fog/80 bg-white/80 p-4 backdrop-blur-xs"
+            key={b.id}
+            className="flex items-start gap-3.5 rounded-xl border border-fog bg-bone/70 p-4"
           >
             <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-bush/20 bg-bush/10">
               {b.icon}
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink">
-                {b.label}
-              </p>
-              <p className="mt-0.5 text-xs text-stone">{b.sub}</p>
+              {b.isReview ? (
+                <>
+                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink">
+                    <span className="text-bush" aria-hidden="true">★★★★★</span>{" "}
+                    <strong className="font-bold text-ink">
+                      {hasReviews ? `${avg.toFixed(1)}/5` : "0.0/5"}
+                    </strong>
+                  </p>
+                  <p className="mt-0.5 text-xs text-stone">
+                    from {count} verified driver{count === 1 ? "" : "s"}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink">
+                    {b.label}
+                  </p>
+                  <p className="mt-0.5 text-xs text-stone">{b.sub}</p>
+                </>
+              )}
             </div>
           </div>
         ))}

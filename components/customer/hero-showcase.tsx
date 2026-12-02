@@ -3,22 +3,20 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import type { HeroSpotlightItem } from "@/lib/data";
 import { formatNZD } from "@/lib/format";
 
 export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    if (items.length <= 1 || paused || reduceMotion) return;
+    if (items.length <= 1 || paused) return;
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % items.length);
-    }, 5000);
+    }, 4500);
     return () => clearInterval(timer);
-  }, [items.length, paused, reduceMotion]);
+  }, [items.length, paused]);
 
   if (items.length === 0) {
     return (
@@ -50,31 +48,21 @@ export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
         className="group relative block overflow-hidden rounded-xl bg-fog/40"
       >
         <div className="relative aspect-[16/11] w-full overflow-hidden">
-          <AnimatePresence initial={false} mode="sync">
-            <motion.div
+          {car.photos[0] ? (
+            <Image
               key={`${current.badge}-${car.id}`}
-              initial={reduceMotion ? false : { opacity: 0, scale: 1.02 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reduceMotion ? undefined : { opacity: 0, scale: 0.99 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute inset-0 h-full w-full"
-            >
-              {car.photos[0] ? (
-                <Image
-                  src={car.photos[0]}
-                  alt={`${car.make} ${car.model}`}
-                  fill
-                  priority
-                  sizes="(min-width: 1024px) 40vw, 100vw"
-                  className="object-cover transition-transform duration-500 ease-[cubic-bezier(.2,.7,.2,1)] motion-safe:group-hover:scale-[1.04]"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-xs text-stone">
-                  Photo coming soon
-                </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
+              src={car.photos[0]}
+              alt={`${car.make} ${car.model}`}
+              fill
+              priority
+              sizes="(min-width: 1024px) 40vw, 100vw"
+              className="object-cover transition-transform duration-500 ease-[cubic-bezier(.2,.7,.2,1)] group-hover:scale-[1.04]"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-xs text-stone">
+              Photo coming soon
+            </div>
+          )}
 
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
 
@@ -117,14 +105,17 @@ export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
 
       {/* Interactive Pills Switcher */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {items.map((item, i) => {
             const active = i === index;
             return (
               <button
                 key={item.badge}
                 type="button"
-                onClick={() => setIndex(i)}
+                onClick={() => {
+                  setIndex(i);
+                  setPaused(false);
+                }}
                 className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all duration-200 ${
                   active
                     ? "bg-ink text-bone"

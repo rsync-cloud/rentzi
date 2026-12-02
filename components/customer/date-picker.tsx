@@ -201,36 +201,13 @@ export function DatePicker({
     });
   }
 
-  // Smart quick picks
-  const quickPicks = useMemo(() => {
-    if (mode === "return") {
-      const base = rangeStartIso || min || todayIso;
-      return [
-        { label: "+1 day", iso: addDaysISO(base, 1) },
-        { label: "+3 days", iso: addDaysISO(base, 3) },
-        { label: "+7 days", iso: addDaysISO(base, 7) },
-      ].filter((q) => !isDisabled(q.iso));
-    }
-
-    // Pickup quick picks: Today, Tomorrow, Next Friday
-    const todayDate = parseISO(todayIso)!;
-    const dow = todayDate.getUTCDay(); // 0=Sun..6=Sat
-    const daysToFri = dow <= 5 ? 5 - dow : 6;
-    const fridayIso = addDaysISO(todayIso, daysToFri === 0 ? 7 : daysToFri);
-
-    return [
-      { label: "Today", iso: todayIso },
-      { label: "Tomorrow", iso: addDaysISO(todayIso, 1) },
-      { label: "Next Fri", iso: fridayIso },
-    ].filter((q) => !isDisabled(q.iso));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, rangeStartIso, min, max, todayIso]);
+  const canPickToday = !isDisabled(todayIso);
 
   const tripDays =
     mode === "return" && rangeStartIso && value ? diffDays(rangeStartIso, value) : null;
 
   return (
-    <div className="relative">
+    <div className="relative w-full min-w-0">
       <button
         ref={triggerRef}
         id={id}
@@ -278,27 +255,23 @@ export function DatePicker({
               align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
             }`}
           >
-            {/* Header & Smart Quick Chips */}
+            {/* Header with Today Button */}
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-fog/80 pb-2.5">
-              <div className="flex flex-wrap items-center gap-1">
-                {quickPicks.map((qp) => {
-                  const isActive = value === qp.iso;
-                  return (
-                    <button
-                      key={qp.label}
-                      type="button"
-                      onClick={() => selectDay(qp.iso)}
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                        isActive
-                          ? "bg-rust text-white"
-                          : "bg-bone text-ink hover:bg-bush hover:text-bone"
-                      }`}
-                    >
-                      {qp.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {canPickToday ? (
+                <button
+                  type="button"
+                  onClick={() => selectDay(todayIso)}
+                  className={`rounded-full px-3 py-0.5 text-[11px] font-semibold transition-colors ${
+                    value === todayIso
+                      ? "bg-rust text-white"
+                      : "bg-bone text-ink hover:bg-bush hover:text-bone"
+                  }`}
+                >
+                  Today
+                </button>
+              ) : (
+                <span className="text-[11px] text-stone">Select date</span>
+              )}
               {tripDays !== null && tripDays > 0 && (
                 <span className="price-mono shrink-0 rounded-full bg-bush/10 px-2 py-0.5 text-[10px] font-semibold text-bush">
                   {tripDays}d
