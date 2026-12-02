@@ -8,6 +8,7 @@ import { formatNZD } from "@/lib/format";
 import { getMaxBookingWindowDays, getSearchTimeRange } from "@/lib/settings";
 import { SearchWidget } from "@/components/customer/search-widget";
 import { DiscountBanner } from "@/components/customer/discount-banner";
+import { getActiveOffers } from "@/lib/discounts";
 import { SearchRevalidator } from "@/components/customer/search-revalidator";
 import { BookingStartLink } from "@/components/customer/booking-start-link";
 import { prisma } from "@/lib/prisma";
@@ -120,7 +121,7 @@ async function ResultsHeading({ sp }: { sp: Required<SP> }) {
         <span className="rounded-full border border-fog bg-white px-3 py-1 font-medium text-ink">
           📍 {sp.pickupLocation}
           {sp.returnLocation && sp.returnLocation !== sp.pickupLocation
-            ? ` &rarr; ${sp.returnLocation}`
+            ? ` → ${sp.returnLocation}`
             : ""}
         </span>
         <span className="price-mono rounded-full border border-fog bg-white px-3 py-1 text-stone">
@@ -139,7 +140,10 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
   const returnAt = nzDateTimeToUtc(sp.returnDate, sp.returnTime);
   const days = computeDays(pickupAt, returnAt);
   const now = new Date();
-  const maxWindowDays = await getMaxBookingWindowDays();
+  const [maxWindowDays, activeOffers] = await Promise.all([
+    getMaxBookingWindowDays(),
+    getActiveOffers(),
+  ]);
   const maxPickup = new Date(now.getTime() + maxWindowDays * 86_400_000);
 
   if (pickupAt < now) {
@@ -209,9 +213,11 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
 
   return (
     <>
-      <div className="mb-6">
-        <DiscountBanner context="search" />
-      </div>
+      {activeOffers.length > 0 && (
+        <div className="mb-6">
+          <DiscountBanner context="search" />
+        </div>
+      )}
 
       {available.length === 0 && unavailable.length === 0 && (
         <div className="rounded-2xl border border-fog bg-white p-8 text-center md:p-12">
@@ -242,6 +248,14 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
               returnDate: sp.returnDate,
               returnTime: sp.returnTime,
             }).toString();
+            const detailQs = new URLSearchParams({
+              pickupLocation: sp.pickupLocation,
+              returnLocation: returnLocationName,
+              pickupDate: sp.pickupDate,
+              pickupTime: sp.pickupTime,
+              returnDate: sp.returnDate,
+              returnTime: sp.returnTime,
+            }).toString();
             const discountAmount = pricing.appliedDiscountAmount;
             const hasDiscount = discountAmount > 0;
             const beforeDiscount = pricing.total + discountAmount;
@@ -249,7 +263,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
               <li key={vehicle.id}>
                 <div className="grid gap-5 rounded-2xl border border-fog bg-white p-5 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-stone/60 hover:shadow-md sm:grid-cols-[200px_1fr_auto] sm:items-center">
                   <Link
-                    href={`/fleet/${vehicle.category.slug}/${vehicle.slug}`}
+                    href={`/fleet/${vehicle.category.slug}/${vehicle.slug}?${detailQs}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="relative block aspect-[16/10] w-full overflow-hidden rounded-xl border border-fog bg-bone"
@@ -274,7 +288,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                       </span>
                     </div>
                     <Link
-                      href={`/fleet/${vehicle.category.slug}/${vehicle.slug}`}
+                      href={`/fleet/${vehicle.category.slug}/${vehicle.slug}?${detailQs}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-1.5 block"
@@ -330,7 +344,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                         Book Now
                       </BookingStartLink>
                       <Link
-                        href={`/fleet/${vehicle.category.slug}/${vehicle.slug}`}
+                        href={`/fleet/${vehicle.category.slug}/${vehicle.slug}?${detailQs}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="block rounded-lg border border-ink px-4 py-2 text-center text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"

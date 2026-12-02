@@ -72,18 +72,118 @@ function todayNz(): string {
 }
 
 function maxBookingDateNz(days: number): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Pacific/Auckland",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const y = parseInt(parts.find((p) => p.type === "year")!.value, 10);
-  const m = parseInt(parts.find((p) => p.type === "month")!.value, 10);
-  const d = parseInt(parts.find((p) => p.type === "day")!.value, 10);
-  const target = new Date(Date.UTC(y, m - 1, d));
-  target.setUTCDate(target.getUTCDate() + days);
-  return target.toISOString().slice(0, 10);
+  return offsetDateNz(days);
+}
+
+function LocationDropdown({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  accentClass = "text-bush",
+}: {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  onChange: (val: string) => void;
+  accentClass?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="relative w-full min-w-0">
+      <span className={`mb-1.5 block text-[11px] font-semibold uppercase tracking-wider ${accentClass}`}>
+        {label} <span className="text-rust">*</span>
+      </span>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-rust/30 ${
+          open
+            ? "border-bush bg-white shadow-xs"
+            : "border-fog bg-bone hover:border-bush/50"
+        }`}
+      >
+        <span className="inline-flex items-center gap-2 font-medium text-ink">
+          <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0 text-bush" aria-hidden="true">
+            <path
+              fillRule="evenodd"
+              d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z"
+              clipRule="evenodd"
+            />
+          </svg>
+          <span>{value}</span>
+        </span>
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className={`h-4 w-4 shrink-0 text-stone transition-transform ${
+            open ? "rotate-180 text-bush" : ""
+          }`}
+          aria-hidden="true"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 8l4 4 4-4" />
+        </svg>
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute top-full left-0 z-50 mt-1.5 w-full overflow-hidden rounded-xl border border-fog bg-white p-1.5 shadow-xl"
+        >
+          {locations.map((loc) => {
+            const selected = value === loc;
+            return (
+              <li key={loc}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onChange(loc);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    selected
+                      ? "bg-bush font-semibold text-bone"
+                      : "text-ink hover:bg-bone"
+                  }`}
+                >
+                  <span>{loc}</span>
+                  {selected && <span aria-hidden="true">&#10003;</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 export function SearchWidget({
@@ -108,13 +208,21 @@ export function SearchWidget({
 }) {
   const router = useRouter();
   const [pickupLocation, setPickupLocation] = useState(initialValues?.pickupLocation ?? "Auckland");
+  const [returnLocation, setReturnLocation] = useState(
+    initialValues?.returnLocation ?? initialValues?.pickupLocation ?? "Auckland",
+  );
+
   useEffect(() => {
     if (initialValues?.pickupLocation) {
       setPickupLocation(initialValues.pickupLocation);
     }
   }, [initialValues?.pickupLocation]);
-  const [branchOpen, setBranchOpen] = useState(false);
-  const branchWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (initialValues?.returnLocation) {
+      setReturnLocation(initialValues.returnLocation);
+    }
+  }, [initialValues?.returnLocation]);
 
   const [pickupDate, setPickupDate] = useState(() => initialValues?.pickupDate ?? offsetDateNz(1));
   const [pickupTime, setPickupTime] = useState(initialValues?.pickupTime ?? "09:00");
@@ -128,17 +236,6 @@ export function SearchWidget({
 
   const effectiveMinTime = "00:00";
   const effectiveMaxTime = "23:45";
-
-  useEffect(() => {
-    if (!branchOpen) return;
-    function onDown(e: MouseEvent) {
-      if (branchWrapRef.current && !branchWrapRef.current.contains(e.target as Node)) {
-        setBranchOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [branchOpen]);
 
   useEffect(() => {
     setMinPickupDate(todayNz());
@@ -166,6 +263,7 @@ export function SearchWidget({
   const minReturnDate = pickupDate || minPickupDate;
   const cityWeather = weather[pickupLocation];
   const wInfo = cityWeather ? weatherLabel(cityWeather.code) : null;
+  const isOneWay = pickupLocation !== returnLocation;
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -213,6 +311,7 @@ export function SearchWidget({
 
     const params = new URLSearchParams({
       pickupLocation,
+      returnLocation,
       pickupDate,
       pickupTime,
       returnDate,
@@ -226,149 +325,67 @@ export function SearchWidget({
       onSubmit={onSubmit}
       className={
         heroMode
-          ? "relative z-30 overflow-visible rounded-2xl border-2 border-bush/25 bg-white shadow-[0_20px_50px_-15px_rgba(24,58,44,0.18)]"
+          ? "relative z-30 flex h-full flex-col justify-between overflow-visible rounded-2xl border-2 border-bush/25 bg-white shadow-[0_20px_50px_-15px_rgba(24,58,44,0.16)]"
           : elevated
-            ? "glass-dock relative z-30 rounded-2xl border border-bush/25 bg-white/95 p-5 shadow-lg md:p-6"
-            : "relative z-30 rounded-xl border border-fog bg-white p-4 shadow-sm md:p-5"
+            ? "relative z-30 overflow-visible rounded-2xl border-2 border-bush/25 bg-white shadow-[0_20px_50px_-15px_rgba(24,58,44,0.16)]"
+          : "relative z-30 overflow-visible rounded-2xl border border-bush/20 bg-white shadow-md"
       }
     >
-      {/* Top Status Bar: Date/Time on left, Weather aligned on right */}
-      <div
-        className={
-          heroMode
-            ? "flex items-center justify-between gap-2 rounded-t-[14px] bg-bush px-5 py-3 text-xs text-bone"
-            : "mb-4 flex items-center justify-between gap-2 border-b border-fog/70 pb-3 text-xs text-stone"
-        }
-      >
+      {/* Rich Bush-Green Top Status Bar: Date/Time on left, Weather aligned on right */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[14px] bg-bush px-5 py-3 text-xs text-bone">
         <div className="flex items-center gap-2">
-          <span
-            className={`inline-block h-2 w-2 rounded-full ${
-              heroMode ? "bg-rust" : "bg-bush"
-            }`}
-            aria-hidden="true"
-          />
+          <span className="inline-block h-2 w-2 rounded-full bg-rust" aria-hidden="true" />
           {clockText && (
-            <span
-              className={`price-mono font-medium ${
-                heroMode ? "text-bone" : "text-ink"
-              }`}
-            >
-              {clockText}
+            <span className="price-mono font-medium text-bone">{clockText}</span>
+          )}
+          {isOneWay && (
+            <span className="rounded-full bg-bone/15 px-2.5 py-0.5 text-[11px] font-medium text-bone">
+              One-way ({pickupLocation} &rarr; {returnLocation})
             </span>
           )}
         </div>
 
         {cityWeather && wInfo && (
-          <span
-            className={
-              heroMode
-                ? "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-bone/25 bg-bone/10 px-2.5 py-0.5 text-[11px] font-medium text-bone"
-                : "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-fog bg-bone px-2.5 py-0.5 text-[11px] font-medium text-ink"
-            }
-          >
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-bone/25 bg-bone/10 px-2.5 py-0.5 text-[11px] font-medium text-bone">
             <span aria-hidden="true">{wInfo.icon}</span>
             <span>{pickupLocation}</span>
-            <span className="price-mono font-semibold">
-              {cityWeather.temp}&deg;C
-            </span>
-            <span className={heroMode ? "text-bone/85" : "text-stone"}>
-              · {wInfo.text}
-            </span>
+            <span className="price-mono font-semibold">{cityWeather.temp}&deg;C</span>
+            <span className="text-bone/85">&middot; {wInfo.text}</span>
           </span>
         )}
       </div>
 
-      <div className={heroMode ? "space-y-4 p-5 md:p-6" : ""}>
+      <div className={heroMode ? "flex flex-1 flex-col justify-center space-y-4 p-5 md:p-6" : "space-y-4 p-5 md:p-6"}>
         <div
           className={
             heroMode
               ? "grid gap-4 sm:grid-cols-2"
-              : "grid gap-3.5 md:flex md:items-end md:gap-3"
+              : "grid gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end"
           }
         >
-          {/* Interactive Pickup Branch Dropdown */}
-          <div
-            ref={branchWrapRef}
-            className={
-              heroMode
-                ? "relative sm:col-span-2"
-                : "relative w-full md:w-[215px] md:shrink-0"
-            }
-          >
-            <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-bush">
-              Pickup branch <span className="text-rust">*</span>
-            </span>
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={branchOpen}
-              aria-label="Pickup branch"
-              onClick={() => setBranchOpen((o) => !o)}
-              className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-rust/30 ${
-                branchOpen
-                  ? "border-bush bg-white shadow-xs"
-                  : "border-fog bg-bone hover:border-bush/50"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2 font-medium text-ink">
-                <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0 text-bush" aria-hidden="true">
-                  <path
-                    fillRule="evenodd"
-                    d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>{pickupLocation}</span>
-              </span>
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className={`h-4 w-4 text-stone transition-transform ${
-                  branchOpen ? "rotate-180 text-bush" : ""
-                }`}
-                aria-hidden="true"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 8l4 4 4-4" />
-              </svg>
-            </button>
-
-            {branchOpen && (
-              <ul
-                role="listbox"
-                aria-label="Pickup branch options"
-                className="absolute top-full left-0 z-50 mt-1.5 w-full overflow-hidden rounded-xl border border-fog bg-white p-1.5 shadow-xl"
-              >
-                {locations.map((loc) => {
-                  const selected = pickupLocation === loc;
-                  return (
-                    <li key={loc}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => {
-                          setPickupLocation(loc);
-                          setBranchOpen(false);
-                        }}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
-                          selected
-                            ? "bg-bush font-semibold text-bone"
-                            : "text-ink hover:bg-bone"
-                        }`}
-                      >
-                        <span>{loc} Branch</span>
-                        {selected && <span aria-hidden="true">&#10003;</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+          {/* Pickup location dropdown */}
+          <div className="w-full min-w-0">
+            <LocationDropdown
+              label="Pickup location"
+              ariaLabel="Pickup location"
+              value={pickupLocation}
+              onChange={setPickupLocation}
+              accentClass="text-bush"
+            />
           </div>
 
-          <label className={heroMode ? "block w-full min-w-0" : "w-full min-w-0 md:min-w-[165px] md:flex-1"}>
+          {/* Drop-off location dropdown */}
+          <div className="w-full min-w-0">
+            <LocationDropdown
+              label="Drop-off location"
+              ariaLabel="Drop-off location"
+              value={returnLocation}
+              onChange={setReturnLocation}
+              accentClass="text-bush"
+            />
+          </div>
+
+          <label className="block w-full min-w-0">
             <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
               Pickup date <span className="text-rust">*</span>
             </span>
@@ -385,7 +402,7 @@ export function SearchWidget({
             />
           </label>
 
-          <label className={heroMode ? "block w-full min-w-0" : "w-full min-w-0 md:min-w-[130px] md:flex-1"}>
+          <label className="block w-full min-w-0">
             <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
               Pickup time <span className="text-rust">*</span>
             </span>
@@ -398,7 +415,7 @@ export function SearchWidget({
             />
           </label>
 
-          <label className={heroMode ? "block w-full min-w-0" : "w-full min-w-0 md:min-w-[165px] md:flex-1"}>
+          <label className="block w-full min-w-0">
             <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
               Return date <span className="text-rust">*</span>
             </span>
@@ -415,7 +432,7 @@ export function SearchWidget({
             />
           </label>
 
-          <label className={heroMode ? "block w-full min-w-0" : "w-full min-w-0 md:min-w-[130px] md:flex-1"}>
+          <label className="block w-full min-w-0">
             <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
               Return time <span className="text-rust">*</span>
             </span>
@@ -434,10 +451,10 @@ export function SearchWidget({
             className={
               heroMode
                 ? "sm:col-span-2 mt-1 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-rust px-6 py-3 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:bg-rust-dark hover:shadow-lg"
-                : "inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-rust px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-rust-dark hover:shadow md:min-w-[125px] md:shrink-0"
+                : "sm:col-span-2 lg:col-span-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-rust px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-rust-dark hover:shadow"
             }
           >
-            <span>{heroMode ? "Search available cars" : "Search"}</span>
+            <span>Search available cars</span>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 13.5L17 17m-2.5-8a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z" />
             </svg>

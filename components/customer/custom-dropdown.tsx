@@ -1,0 +1,144 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+export type DropdownOption = {
+  value: string;
+  label: string;
+};
+
+export function CustomDropdown({
+  name,
+  value,
+  onChange,
+  options,
+  placeholder = "Select...",
+  ariaLabel,
+  hasError = false,
+  showLocationPin = false,
+  required = false,
+}: {
+  name?: string;
+  value: string;
+  onChange: (val: string) => void;
+  options: readonly DropdownOption[];
+  placeholder?: string;
+  ariaLabel: string;
+  hasError?: boolean;
+  showLocationPin?: boolean;
+  required?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  // Enforce strict option allowlist on selection
+  const selectedOption = options.find((opt) => opt.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function handleSelect(val: string) {
+    if (!options.some((o) => o.value === val)) return;
+    onChange(val);
+    setOpen(false);
+  }
+
+  return (
+    <div ref={wrapRef} className="relative w-full min-w-0">
+      {name && (
+        <input
+          type="hidden"
+          name={name}
+          value={selectedOption ? selectedOption.value : ""}
+          required={required}
+        />
+      )}
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all focus:outline-none focus:ring-2 ${
+          hasError
+            ? "border-error bg-bone/70 focus:border-error focus:ring-error/25"
+            : open
+              ? "border-bush bg-white shadow-xs focus:ring-rust/25"
+              : "border-fog bg-bone/70 hover:border-bush/50 focus:ring-rust/25"
+        }`}
+      >
+        <span className="inline-flex min-w-0 items-center gap-2 truncate">
+          {showLocationPin && (
+            <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0 text-bush" aria-hidden="true">
+              <path
+                fillRule="evenodd"
+                d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z"
+                clipRule="evenodd"
+              />
+            </svg>
+          )}
+          <span className={selectedOption ? "font-medium text-ink" : "text-stone"}>
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
+        </span>
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className={`h-4 w-4 shrink-0 text-stone transition-transform ${
+            open ? "rotate-180 text-bush" : ""
+          }`}
+          aria-hidden="true"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 8l4 4 4-4" />
+        </svg>
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute top-full left-0 z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-xl border border-fog bg-white p-1.5 shadow-xl"
+        >
+          {options.map((opt) => {
+            const selected = opt.value === value;
+            return (
+              <li key={opt.value}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => handleSelect(opt.value)}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    selected
+                      ? "bg-bush font-semibold text-bone"
+                      : "text-ink hover:bg-bone"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {selected && <span aria-hidden="true">&#10003;</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

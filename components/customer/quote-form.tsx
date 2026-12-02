@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import { submitQuote, type QuoteState } from "@/app/(customer)/quote/actions";
 import { DatePicker } from "@/components/customer/date-picker";
 import { TimePicker } from "@/components/customer/time-picker";
+import { CustomDropdown } from "@/components/customer/custom-dropdown";
 import { formatNZD } from "@/lib/format";
 
 type CategoryOption = { slug: string; name: string; defaultDailyRate: number };
@@ -217,34 +218,36 @@ export function QuoteForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor="quote-pickupLoc" className="mb-1.5 block text-xs font-medium text-stone">
+          <span className="mb-1.5 block text-xs font-medium text-stone">
             Pickup location <span className="text-rust">*</span>
-          </label>
-          <select
-            id="quote-pickupLoc"
+          </span>
+          <CustomDropdown
             name="pickupLocation"
+            ariaLabel="Pickup location"
             value={pickupLocation}
-            onChange={(e) => setPickupLocation(e.target.value)}
-            className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
-          >
-            <option value="Auckland">Auckland</option>
-            <option value="Hamilton">Hamilton</option>
-          </select>
+            onChange={setPickupLocation}
+            showLocationPin
+            options={[
+              { value: "Auckland", label: "Auckland" },
+              { value: "Hamilton", label: "Hamilton" },
+            ]}
+          />
         </div>
         <div>
-          <label htmlFor="quote-returnLoc" className="mb-1.5 block text-xs font-medium text-stone">
+          <span className="mb-1.5 block text-xs font-medium text-stone">
             Return location <span className="text-rust">*</span>
-          </label>
-          <select
-            id="quote-returnLoc"
+          </span>
+          <CustomDropdown
             name="returnLocation"
+            ariaLabel="Return location"
             value={returnLocation}
-            onChange={(e) => setReturnLocation(e.target.value)}
-            className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
-          >
-            <option value="Auckland">Auckland</option>
-            <option value="Hamilton">Hamilton</option>
-          </select>
+            onChange={setReturnLocation}
+            showLocationPin
+            options={[
+              { value: "Auckland", label: "Auckland" },
+              { value: "Hamilton", label: "Hamilton" },
+            ]}
+          />
         </div>
       </div>
 
@@ -322,29 +325,20 @@ export function QuoteForm({
       </div>
 
       <div>
-        <label htmlFor="quote-category" className="mb-1.5 block text-xs font-medium text-stone">
+        <span className="mb-1.5 block text-xs font-medium text-stone">
           Category <span className="text-rust">*</span>
-        </label>
-        <select
-          id="quote-category"
+        </span>
+        <CustomDropdown
           name="categorySlug"
+          ariaLabel="Category"
           value={categorySlug}
-          onChange={(e) => {
+          hasError={Boolean(fieldErrors.categorySlug)}
+          onChange={(val) => {
             clearField("categorySlug");
-            setCategorySlug(e.target.value);
+            setCategorySlug(val);
           }}
-          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
-            fieldErrors.categorySlug
-              ? "border-error focus:border-error focus:ring-error/25"
-              : "border-fog focus:border-rust focus:ring-rust/25"
-          }`}
-        >
-          {categories.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          options={categories.map((c) => ({ value: c.slug, label: c.name }))}
+        />
         {fieldErrors.categorySlug && (
           <p role="alert" className="mt-1 text-xs font-medium text-error">
             {fieldErrors.categorySlug}

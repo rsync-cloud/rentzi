@@ -62,7 +62,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         weeklyRate: fd.get("weeklyRate") || undefined,
         monthlyRate: fd.get("monthlyRate") || undefined,
         deposit: fd.get("deposit"),
-        oneWayEligible: fd.get("oneWayEligible") === "on",
+        oneWayEligible: true,
         insuranceTierIds: fd.getAll("insuranceTierIds").map(String),
         extraIds: fd.getAll("extraIds").map(String),
         photos,
@@ -162,9 +162,10 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             <option>Available</option><option>On hire</option><option>Maintenance</option><option>Retired</option>
           </Select>
         </div>
-        <label className="flex items-center gap-2 sm:col-span-2">
-          <Checkbox name="oneWayEligible" defaultChecked={vehicle?.oneWayEligible ?? true} />
-          <span className="text-sm text-ink">One-way eligible (Auckland ↔ Hamilton) <FieldHint text="Allow customers to pick up in one city and return in the other. Flat $75 fee is added at booking." /></span>
+        <label className="flex items-center gap-2 sm:col-span-2 opacity-80">
+          <input type="hidden" name="oneWayEligible" value="on" />
+          <Checkbox name="oneWayEligibleDisplay" checked={true} disabled />
+          <span className="text-sm text-ink">One-way eligible (Auckland ↔ Hamilton) <FieldHint text="Enabled automatically for all vehicles so customers can pick up and drop off at either location." /></span>
         </label>
       </Section>
 

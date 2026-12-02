@@ -62,10 +62,19 @@ export async function generateMetadata({
 
 export default async function VehiclePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ category: string; slug: string }>;
+  searchParams: Promise<{
+    pickupLocation?: string;
+    returnLocation?: string;
+    pickupDate?: string;
+    pickupTime?: string;
+    returnDate?: string;
+    returnTime?: string;
+  }>;
 }) {
-  const { category, slug } = await params;
+  const [{ category, slug }, sp] = await Promise.all([params, searchParams]);
   const v = await getVehicleBySlug(category, slug);
   if (!v) notFound();
 
@@ -347,6 +356,13 @@ export default async function VehiclePage({
                 oneWayFeeCents={oneWayFeeCents}
                 timeRange={timeRange}
                 maxBookingWindowDays={maxBookingWindowDays}
+                initialValues={{
+                  returnLocation: sp.returnLocation,
+                  pickupDate: sp.pickupDate,
+                  pickupTime: sp.pickupTime,
+                  returnDate: sp.returnDate,
+                  returnTime: sp.returnTime,
+                }}
               />
             </div>
 

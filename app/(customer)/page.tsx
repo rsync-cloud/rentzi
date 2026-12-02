@@ -59,9 +59,9 @@ export default async function HomePage() {
       {/* Asymmetric Split Hero with Left Search Console + Right Fleet Showcase (z-20 so calendar/time popovers float above sections below) */}
       <section className="paper-grain hero-mesh relative z-20 border-b border-fog">
         <div className="mx-auto max-w-[1200px] px-4 pt-9 pb-10 md:px-6 md:pt-12 md:pb-12">
-          <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
             {/* Left Search Column (aligned cleanly with right showcase) */}
-            <div className="lg:col-span-7">
+            <div className="flex flex-col lg:col-span-7">
               <SearchWidget
                 heroMode
                 elevated
@@ -71,7 +71,7 @@ export default async function HomePage() {
             </div>
 
             {/* Right Interactive Fleet Showcase Deck */}
-            <div className="lg:col-span-5">
+            <div className="flex flex-col lg:col-span-5">
               <HeroShowcase items={spotlightItems} />
             </div>
           </div>
@@ -114,8 +114,47 @@ export default async function HomePage() {
 
       <RoadDivider />
 
-      {/* Why FernDrive - Asymmetric Bento Grid */}
+      {/* How it works - Aligned to Current 3-Step Booking Flow */}
       <section className="border-y border-fog bg-white">
+        <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
+        <FadeIn>
+          <SectionHeading eyebrow="HOW IT WORKS" title="Three steps. That's it." underline />
+          <ol className="mt-12 grid gap-6 md:grid-cols-3">
+            {[
+              [
+                "01",
+                "Search & select your vehicle",
+                "Choose Auckland or Hamilton, set your pickup and return times, and compare live available cars with upfront total pricing.",
+              ],
+              [
+                "02",
+                "Tailor cover, extras & driver details",
+                "Pick your insurance tier, add extras or one-way drop-off, and fill in primary (and optional second) driver details.",
+              ],
+              [
+                "03",
+                "Review, accept & confirm",
+                "Check your itemised total, apply any promo code, accept the rental terms, and pay online or reserve with instant email confirmation.",
+              ],
+            ].map(([n, t, b]) => (
+              <li
+                key={n}
+                className="group relative rounded-2xl border border-fog bg-bone p-6 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-stone/50 hover:shadow-md"
+              >
+                <span className="price-mono inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rust/10 text-sm font-semibold text-rust transition-colors group-hover:bg-rust group-hover:text-white">
+                  {n}
+                </span>
+                <h3 className="mt-5 text-xl text-ink">{t}</h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-stone">{b}</p>
+              </li>
+            ))}
+          </ol>
+        </FadeIn>
+        </div>
+      </section>
+
+      {/* Why FernDrive - Asymmetric Bento Grid */}
+      <section className="border-b border-fog bg-bone">
         <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
           <FadeIn>
             <SectionHeading eyebrow="WHY FERNDRIVE" title="Straightforward by design." underline />
@@ -153,7 +192,7 @@ export default async function HomePage() {
               {/* Right Column Stacked Bento Cards */}
               <div className="grid gap-6 sm:grid-cols-2 lg:col-span-6">
                 {/* Interactive One-Way Route Card */}
-                <div className="group flex flex-col justify-between rounded-2xl border border-fog bg-bone p-6 transition-colors hover:border-stone/60">
+                <div className="group flex flex-col justify-between rounded-2xl border border-fog bg-white p-6 shadow-2xs transition-colors hover:border-stone/60">
                   <div>
                     <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-stone">
                       <span>Auckland</span>
@@ -182,8 +221,8 @@ export default async function HomePage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-2xl border border-fog bg-bone p-6 transition-colors hover:border-stone/60">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-fog bg-white">
+                <div className="flex flex-col justify-between rounded-2xl border border-fog bg-white p-6 shadow-2xs transition-colors hover:border-stone/60">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-fog bg-bone">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-5 w-5 text-rust" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
                     </svg>
@@ -196,7 +235,7 @@ export default async function HomePage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-2xl border border-fog bg-bone p-6 sm:col-span-2">
+                <div className="flex flex-col justify-between rounded-2xl border border-fog bg-white p-6 shadow-2xs sm:col-span-2">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <p className="eyebrow text-rust">CUSTOM SOURCING DESK</p>
@@ -207,7 +246,7 @@ export default async function HomePage() {
                     </div>
                     <Link
                       href="/inquire"
-                      className="shrink-0 rounded-lg border border-ink bg-white px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
+                      className="shrink-0 rounded-lg border border-ink bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
                     >
                       Request a vehicle &rarr;
                     </Link>
@@ -216,45 +255,6 @@ export default async function HomePage() {
               </div>
             </div>
           </FadeIn>
-        </div>
-      </section>
-
-      {/* How it works - Aligned to Current 3-Step Booking Flow */}
-      <section className="border-b border-fog bg-bone">
-        <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
-        <FadeIn>
-          <SectionHeading eyebrow="HOW IT WORKS" title="Three steps. That's it." underline />
-          <ol className="mt-12 grid gap-6 md:grid-cols-3">
-            {[
-              [
-                "01",
-                "Search & select your vehicle",
-                "Choose Auckland or Hamilton, set your pickup and return times, and compare live available cars with upfront total pricing.",
-              ],
-              [
-                "02",
-                "Tailor cover, extras & driver details",
-                "Pick your insurance tier, add extras or one-way drop-off, and fill in primary (and optional second) driver details.",
-              ],
-              [
-                "03",
-                "Review, accept & confirm",
-                "Check your itemised total, apply any promo code, accept the rental terms, and pay online or reserve with instant email confirmation.",
-              ],
-            ].map(([n, t, b]) => (
-              <li
-                key={n}
-                className="group relative rounded-2xl border border-fog bg-white p-6 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-stone/50 hover:shadow-md"
-              >
-                <span className="price-mono inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rust/10 text-sm font-semibold text-rust transition-colors group-hover:bg-rust group-hover:text-white">
-                  {n}
-                </span>
-                <h3 className="mt-5 text-xl text-ink">{t}</h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-stone">{b}</p>
-              </li>
-            ))}
-          </ol>
-        </FadeIn>
         </div>
       </section>
 

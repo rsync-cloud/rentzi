@@ -39,15 +39,15 @@ export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
     <div
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="rounded-2xl border border-fog bg-white p-3 shadow-lg"
+      className="flex h-full flex-col justify-between rounded-2xl border border-fog bg-white p-3 shadow-lg"
     >
       <Link
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="group relative block overflow-hidden rounded-xl bg-fog/40"
+        className="group relative flex-1 block overflow-hidden rounded-xl bg-fog/40"
       >
-        <div className="relative aspect-[16/11] w-full overflow-hidden">
+        <div className="relative aspect-[16/11] h-full min-h-[250px] w-full overflow-hidden">
           {car.photos[0] ? (
             <Image
               key={`${current.badge}-${car.id}`}

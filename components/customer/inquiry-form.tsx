@@ -1,5 +1,7 @@
 "use client";
 
+import { CustomDropdown } from "@/components/customer/custom-dropdown";
+
 import { useActionState, useState } from "react";
 import { submitInquiry, type InquiryState } from "@/app/(customer)/inquire/actions";
 import { DatePicker } from "@/components/customer/date-picker";
@@ -32,6 +34,7 @@ export function InquiryForm({
   );
   const [pickupDate, setPickupDate] = useState(defaults.pickupDate);
   const [returnDate, setReturnDate] = useState(defaults.returnDate);
+  const [vehicleNeed, setVehicleNeed] = useState(defaults.vehicleNeed ?? "");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -259,28 +262,22 @@ export function InquiryForm({
         <input type="hidden" name="vehicleNeed" value="Other" />
       ) : (
         <div>
-          <label htmlFor="vehicleNeed" className="mb-1.5 block text-xs font-medium text-stone">
+          <span className="mb-1.5 block text-xs font-medium text-stone">
             What do you need? <span className="text-rust">*</span>
-          </label>
-          <select
-            id="vehicleNeed"
+          </span>
+          <CustomDropdown
             name="vehicleNeed"
+            ariaLabel="What do you need?"
+            placeholder="Select..."
+            value={vehicleNeed}
             required
-            defaultValue={defaults.vehicleNeed}
-            onChange={() => clearField("vehicleNeed")}
-            className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
-              fieldErrors.vehicleNeed
-                ? "border-error focus:border-error focus:ring-error/25"
-                : "border-fog focus:border-rust focus:ring-rust/25"
-            }`}
-          >
-            <option value="">Select...</option>
-            {VEHICLE_NEEDS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
+            hasError={Boolean(fieldErrors.vehicleNeed)}
+            onChange={(val) => {
+              clearField("vehicleNeed");
+              setVehicleNeed(val);
+            }}
+            options={VEHICLE_NEEDS.map((n) => ({ value: n, label: n }))}
+          />
           {fieldErrors.vehicleNeed && (
             <p role="alert" className="mt-1 text-xs font-medium text-error">
               {fieldErrors.vehicleNeed}

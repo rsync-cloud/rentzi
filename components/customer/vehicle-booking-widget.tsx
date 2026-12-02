@@ -59,6 +59,7 @@ export function VehicleBookingWidget({
   oneWayFeeCents = 7500,
   timeRange,
   maxBookingWindowDays,
+  initialValues,
 }: {
   vehicleId: string;
   vehicleLocationName: string;
@@ -67,17 +68,28 @@ export function VehicleBookingWidget({
   oneWayFeeCents?: number;
   timeRange: { min: string; max: string };
   maxBookingWindowDays: number;
+  initialValues?: {
+    returnLocation?: string;
+    pickupDate?: string;
+    pickupTime?: string;
+    returnDate?: string;
+    returnTime?: string;
+  };
 }) {
   const router = useRouter();
   const { enabled: funEnabled } = useFunMode();
   const oppositeBranch =
     vehicleLocationName === "Hamilton" ? "Auckland" : "Hamilton";
 
-  const [returnLocationName, setReturnLocationName] = useState(vehicleLocationName);
-  const [pickupDate, setPickupDate] = useState("");
-  const [pickupTime, setPickupTime] = useState("09:00");
-  const [returnDate, setReturnDate] = useState("");
-  const [returnTime, setReturnTime] = useState("09:00");
+  const [returnLocationName, setReturnLocationName] = useState(
+    initialValues?.returnLocation === "Auckland" || initialValues?.returnLocation === "Hamilton"
+      ? initialValues.returnLocation
+      : vehicleLocationName,
+  );
+  const [pickupDate, setPickupDate] = useState(initialValues?.pickupDate ?? "");
+  const [pickupTime, setPickupTime] = useState(initialValues?.pickupTime ?? "09:00");
+  const [returnDate, setReturnDate] = useState(initialValues?.returnDate ?? "");
+  const [returnTime, setReturnTime] = useState(initialValues?.returnTime ?? "09:00");
   const [minDate, setMinDate] = useState("");
   const [maxDate, setMaxDate] = useState("");
   const [pending, setPending] = useState(false);
@@ -86,9 +98,24 @@ export function VehicleBookingWidget({
   useEffect(() => {
     setMinDate(todayNz());
     setMaxDate(addDaysNz(maxBookingWindowDays));
-    setPickupDate(addDaysNz(1));
-    setReturnDate(addDaysNz(4));
-  }, [maxBookingWindowDays]);
+    setPickupDate(initialValues?.pickupDate || addDaysNz(1));
+    setReturnDate(initialValues?.returnDate || addDaysNz(4));
+    if (initialValues?.pickupTime) setPickupTime(initialValues.pickupTime);
+    if (initialValues?.returnTime) setReturnTime(initialValues.returnTime);
+    if (
+      initialValues?.returnLocation === "Auckland" ||
+      initialValues?.returnLocation === "Hamilton"
+    ) {
+      setReturnLocationName(initialValues.returnLocation);
+    }
+  }, [
+    maxBookingWindowDays,
+    initialValues?.pickupDate,
+    initialValues?.returnDate,
+    initialValues?.pickupTime,
+    initialValues?.returnTime,
+    initialValues?.returnLocation,
+  ]);
 
   const minReturnDate = pickupDate || minDate;
   const isOneWay = returnLocationName !== vehicleLocationName;
@@ -120,12 +147,12 @@ export function VehicleBookingWidget({
       setError("Return time must be later than pickup time for same-day rentals.");
       return;
     }
-    if (pickupTime < timeRange.min || pickupTime > timeRange.max) {
-      setError(`Pickup time must be between ${timeRange.min} and ${timeRange.max} NZ time.`);
+    if (pickupTime < "00:00" || pickupTime > "23:45") {
+      setError("Pickup time must be between 12:00 AM and 11:45 PM NZ time.");
       return;
     }
-    if (returnTime < timeRange.min || returnTime > timeRange.max) {
-      setError(`Return time must be between ${timeRange.min} and ${timeRange.max} NZ time.`);
+    if (returnTime < "00:00" || returnTime > "23:45") {
+      setError("Return time must be between 12:00 AM and 11:45 PM NZ time.");
       return;
     }
 
@@ -215,8 +242,8 @@ export function VehicleBookingWidget({
           <TimePicker
             value={pickupTime}
             onChange={setPickupTime}
-            min={timeRange.min}
-            max={timeRange.max}
+            min="00:00"
+            max="23:45"
             ariaLabel="Pickup time"
             align="right"
           />
@@ -247,8 +274,8 @@ export function VehicleBookingWidget({
           <TimePicker
             value={returnTime}
             onChange={setReturnTime}
-            min={timeRange.min}
-            max={timeRange.max}
+            min="00:00"
+            max="23:45"
             ariaLabel="Return time"
             align="right"
           />

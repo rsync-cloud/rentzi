@@ -8,7 +8,6 @@ import { SummarySidebar } from "@/components/booking/summary-sidebar";
 import { InsuranceForm } from "@/components/booking/insurance-form";
 import { ExtrasForm, type OohInfo } from "@/components/booking/extras-form";
 import { Step1Continue } from "@/components/booking/step1-continue";
-import { OneWayToggle } from "@/components/booking/one-way-toggle";
 import {
   computeOutOfHoursFee,
   getBusinessHours,
@@ -141,24 +140,6 @@ export default async function BookingStep1({
                 initial={booking.insuranceTierId}
                 days={days}
                 hideContinueButton
-              />
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
-            <p className="eyebrow">DROP-OFF BRANCH</p>
-            <h2 className="mt-1.5 text-xl font-semibold text-ink">Return location</h2>
-            <p className="mt-1.5 text-sm text-stone">
-              Return to a different branch for {formatNZD(oneWayFeeCents)}.
-            </p>
-            <div className="mt-4">
-              <OneWayToggle
-                bookingId={booking.id}
-                pickupLocationName={booking.pickupLocation.name}
-                otherLocationName={otherLocation?.name ?? null}
-                isOneWay={isOneWay}
-                feeCents={oneWayFeeCents}
-                vehicleOneWayEligible={booking.vehicle.oneWayEligible}
               />
             </div>
           </section>
