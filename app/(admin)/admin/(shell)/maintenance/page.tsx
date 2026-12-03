@@ -71,7 +71,7 @@ function buildUrl(params: {
 }
 
 function DateCell({ date, now }: { date: Date | null; now: Date }) {
-  if (!date) return <span className="text-xs text-stone">-</span>;
+  if (!date) return <span className="text-xs text-stone">&mdash;</span>;
   const days = Math.floor((date.getTime() - now.getTime()) / 86_400_000);
   const horizon = classifyDateHorizon(date, now);
   const suffix =
@@ -79,15 +79,15 @@ function DateCell({ date, now }: { date: Date | null; now: Date }) {
 
   const styleClass =
     horizon === "expired"
-      ? "bg-error/10 px-1.5 py-0.5 rounded-sm text-error font-medium"
+      ? "rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-900"
       : horizon === "due_soon"
-        ? "bg-warning/15 px-1.5 py-0.5 rounded-sm text-ink font-medium"
+        ? "rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900"
         : horizon === "within_30_days"
-          ? "text-ink font-medium"
-          : "text-ink";
+          ? "rounded-full bg-sky-100/80 px-2.5 py-0.5 font-medium text-sky-900"
+          : "font-medium text-ink";
 
   return (
-    <span className={`text-xs whitespace-nowrap ${styleClass}`}>
+    <span className={`inline-block whitespace-nowrap text-xs ${styleClass}`}>
       {fmtNZ(date)}
       {suffix}
     </span>
@@ -110,7 +110,7 @@ export default async function MaintenancePage({
   const queryText = (sp.q ?? "").trim().toLowerCase();
   const sort: SortColumn = VALID_COLUMNS.includes(sp.sort as SortColumn)
     ? (sp.sort as SortColumn)
-    : "wof";
+    : "vehicle";
   const dir: SortDir = sp.dir === "desc" ? "desc" : "asc";
   const now = new Date();
 
@@ -205,11 +205,11 @@ export default async function MaintenancePage({
     const href = buildUrl({ filter: activeFilter, q: sp.q, sort: col, dir: nextDir });
 
     return (
-      <th className={`p-3 ${alignRight ? "text-right" : ""}`}>
+      <th className={`p-3.5 ${alignRight ? "text-right" : ""}`}>
         <Link
           href={href}
-          className={`inline-flex items-center gap-1 hover:text-ink ${
-            isSorted ? "font-semibold text-ink" : ""
+          className={`inline-flex items-center gap-1 transition-colors hover:text-ink ${
+            isSorted ? "font-bold text-ink" : ""
           }`}
         >
           <span>{label}</span>
@@ -221,27 +221,27 @@ export default async function MaintenancePage({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-fog pb-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
         <div>
-          <p className="eyebrow">FLEET</p>
-          <h1 className="mt-1.5 text-2xl font-display font-semibold text-ink md:text-3xl">
+          <p className="eyebrow text-rust">FLEET</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
             Maintenance &amp; compliance
           </h1>
           <p className="mt-1 text-sm text-stone">
-            {enriched.length} active vehicles · Click any vehicle row to update expiries, log service/inspection records, or manage blocks.
+            {enriched.length} active vehicles &middot; Click any vehicle row to update expiries, log service or inspection records, or manage blocks.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1 rounded-sm border border-error/30 bg-error/10 px-2.5 py-1 font-medium text-error">
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-semibold text-rose-900">
             {overdueCount} overdue
             <FieldHint text="1 overdue means 1 vehicle has a compliance or service date that has already passed." />
           </span>
-          <span className="inline-flex items-center gap-1 rounded-sm border border-warning/30 bg-warning/15 px-2.5 py-1 font-medium text-ink">
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">
             {dueSoonCount} due soon
             <FieldHint text="1 due soon means 1 vehicle has a compliance or service date within the next 7 days." />
           </span>
-          <span className="inline-flex items-center gap-1 rounded-sm border border-fog bg-white px-2.5 py-1 font-medium text-ink">
+          <span className="inline-flex items-center gap-1 rounded-full bg-bone px-3 py-1 font-semibold text-ink">
             {within30Count} within 30 days
             <FieldHint text="1 within 30 days means 1 vehicle has a compliance or service date within the next 30 days." />
           </span>
@@ -249,58 +249,64 @@ export default async function MaintenancePage({
       </header>
 
       <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-sm border border-fog bg-white p-4">
+        <div className="rounded-3xl border border-fog bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-stone">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone">
               Service vs. Inspection
             </span>
             <FieldHint text="Service covers scheduled mechanical care (oil, filters, brakes, service-due date/odometer). Inspection covers periodic safety & compliance checks (WOF, COF, inspection expiry)." />
           </div>
-          <p className="mt-2 text-sm font-medium text-ink">Mechanical service vs. safety inspection</p>
-          <p className="mt-1 text-xs text-stone">
+          <p className="mt-2 font-display text-base font-semibold text-ink">
+            Mechanical service vs. safety inspection
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-stone">
             Service maintains mechanical health; Inspection verifies roadworthiness and compliance dates.
           </p>
         </div>
 
-        <div className="rounded-sm border border-fog bg-white p-4">
+        <div className="rounded-3xl border border-fog bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-stone">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone">
               Due Soon Logic
             </span>
             <FieldHint text="Past dates are Expired (overdue); dates within 7 days are flagged as Due soon for immediate action; dates within 30 days appear under Within 30 days for forward planning." />
           </div>
-          <p className="mt-2 text-sm font-medium text-ink">7-day urgent · 30-day window</p>
-          <p className="mt-1 text-xs text-stone">
-            Past date = Expired · Within 7 days = Due soon · Within 30 days = 30-day horizon.
+          <p className="mt-2 font-display text-base font-semibold text-ink">
+            7-day urgent &middot; 30-day window
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-stone">
+            Past date = Expired &middot; Within 7 days = Due soon &middot; Within 30 days = 30-day horizon.
           </p>
         </div>
 
-        <div className="rounded-sm border border-fog bg-white p-4">
+        <div className="rounded-3xl border border-fog bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-stone">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone">
               Status Counters
             </span>
-            <FieldHint text="Summary counters show exact vehicle counts—for example, 1 overdue, 1 due soon, 1 within 30 days—so staff can prioritize urgent compliance items first." />
+            <FieldHint text="Summary counters show exact vehicle counts so staff can prioritize urgent compliance items first." />
           </div>
-          <p className="mt-2 text-sm font-medium text-ink">Live compliance counts</p>
-          <p className="mt-1 text-xs text-stone">
+          <p className="mt-2 font-display text-base font-semibold text-ink">
+            Live compliance counts
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-stone">
             Filter by Expired, Due soon, or Within 30 days, or sort any column below.
           </p>
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-fog bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-fog bg-white p-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           {filterTabs.map((tab) => {
             const isActive = activeFilter === tab.key;
             const href = buildUrl({ filter: tab.key, q: sp.q, sort, dir });
             return (
-              <div key={tab.key} className="inline-flex items-center gap-0.5">
+              <div key={tab.key} className="inline-flex items-center">
                 <Link
                   href={href}
-                  className={`rounded-sm px-3 py-1.5 text-xs font-medium transition ${
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
                     isActive
-                      ? "bg-bush text-white"
+                      ? "bg-rust text-white shadow-2xs"
                       : "bg-bone text-ink hover:bg-fog/70"
                   }`}
                 >
@@ -321,11 +327,11 @@ export default async function MaintenancePage({
             name="q"
             defaultValue={sp.q ?? ""}
             placeholder="Search rego, make, model, branch…"
-            className="rounded-sm border border-fog bg-bone px-3 py-1.5 text-xs text-ink placeholder:text-stone focus:border-ink focus:outline-none"
+            className="rounded-full border border-fog bg-bone/70 px-3.5 py-1.5 text-xs text-ink placeholder:text-stone transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
           />
           <button
             type="submit"
-            className="rounded-sm border border-ink bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink hover:text-bone"
+            className="rounded-full bg-rust px-4 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark"
           >
             Filter
           </button>
@@ -333,13 +339,18 @@ export default async function MaintenancePage({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-sm border border-fog bg-white p-8 text-center text-sm text-stone">
-          No vehicles match the selected maintenance filter.
+        <div className="rounded-3xl border border-fog bg-white px-6 py-14 text-center shadow-xs">
+          <h2 className="font-display text-lg font-semibold text-ink">
+            No matching vehicles
+          </h2>
+          <p className="mt-1 text-xs text-stone">
+            No vehicles match the selected maintenance filter or search query.
+          </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-sm border border-fog bg-white">
+        <div className="overflow-x-auto rounded-3xl border border-fog bg-white shadow-xs">
           <table className="w-full text-left text-sm">
-            <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
+            <thead className="border-b border-fog bg-bone/80 text-[11px] font-semibold uppercase tracking-wider text-stone">
               <tr>
                 {renderSortTh("rego", "Rego")}
                 {renderSortTh("vehicle", "Vehicle")}
@@ -350,65 +361,72 @@ export default async function MaintenancePage({
                 {renderSortTh("serviceDue", "Service due")}
                 {renderSortTh("inspection", "Inspection")}
                 {renderSortTh("blocks", "Blocks")}
-                <th className="p-3 text-right">Manage</th>
+                <th className="p-3.5 text-right">Manage</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-fog">
+            <tbody className="divide-y divide-fog/70">
               {filtered.map((r) => (
                 <tr
                   key={r.id}
-                  className={
+                  className={`transition-colors ${
                     r.horizon === "expired"
-                      ? "bg-error/5 hover:bg-error/10"
+                      ? "bg-rose-50/50 hover:bg-rose-50"
                       : r.horizon === "due_soon"
-                        ? "bg-warning/5 hover:bg-warning/10"
-                        : "hover:bg-bone/50"
-                  }
+                        ? "bg-amber-50/50 hover:bg-amber-50"
+                        : "hover:bg-bone/30"
+                  }`}
                 >
-                  <td className="p-3 price-mono text-xs font-medium text-ink whitespace-nowrap">
+                  <td className="whitespace-nowrap p-3.5 price-mono text-xs font-semibold text-ink">
                     {r.rego}
                   </td>
-                  <td className="p-3 text-ink whitespace-nowrap">
+                  <td className="whitespace-nowrap p-3.5 font-medium text-ink">
                     <Link
                       href={`/admin/vehicles/${r.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hover:text-rust hover:underline"
+                      className="transition-colors hover:text-rust hover:underline"
                     >
                       {r.make} {r.model} <span className="text-xs text-stone">{r.year}</span>
                     </Link>
                   </td>
-                  <td className="p-3 text-xs text-stone whitespace-nowrap">{r.location}</td>
-                  <td className="p-3 price-mono text-xs text-stone whitespace-nowrap">
+                  <td className="whitespace-nowrap p-3.5 text-xs text-stone">{r.location}</td>
+                  <td className="whitespace-nowrap p-3.5 price-mono text-xs text-stone">
                     {r.odometer.toLocaleString()} km
                   </td>
-                  <td className="p-3">
+                  <td className="p-3.5">
                     <DateCell date={r.wofExpiry} now={now} />
                   </td>
-                  <td className="p-3">
+                  <td className="p-3.5">
                     <DateCell date={r.regoExpiry} now={now} />
                   </td>
-                  <td className="p-3">
-                    <DateCell date={r.serviceDueDate} now={now} />
+                  <td className="p-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <DateCell date={r.serviceDueDate} now={now} />
+                      {r.serviceDueOdometer !== null && r.serviceDueOdometer !== undefined && (
+                        <span className="rounded-full bg-bone px-2 py-0.5 price-mono text-[11px] font-medium text-stone whitespace-nowrap">
+                          {r.serviceDueOdometer.toLocaleString()} km
+                        </span>
+                      )}
+                    </div>
                   </td>
-                  <td className="p-3">
+                  <td className="p-3.5">
                     <DateCell date={r.inspectionExpiry} now={now} />
                   </td>
-                  <td className="p-3 whitespace-nowrap">
+                  <td className="whitespace-nowrap p-3.5">
                     {r.activeBlockCount > 0 ? (
-                      <span className="rounded-sm bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-ink">
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-900">
                         {r.activeBlockCount} block{r.activeBlockCount === 1 ? "" : "s"}
                       </span>
                     ) : (
-                      <span className="text-xs text-stone">-</span>
+                      <span className="text-xs text-stone">&mdash;</span>
                     )}
                   </td>
-                  <td className="p-3 text-right whitespace-nowrap">
+                  <td className="whitespace-nowrap p-3.5 text-right">
                     <Link
                       href={`/admin/maintenance/${r.id}`}
-                      className="text-xs font-medium text-rust hover:underline"
+                      className="rounded-full border border-fog bg-bone px-3.5 py-1.5 text-xs font-semibold text-rust transition-colors hover:border-rust hover:bg-rust hover:text-white"
                     >
-                      Manage →
+                      Manage &rarr;
                     </Link>
                   </td>
                 </tr>

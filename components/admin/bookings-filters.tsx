@@ -1,7 +1,37 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
+import { DatePicker } from "@/components/customer/date-picker";
+
+const STATUS_OPTIONS: readonly DropdownOption[] = [
+  { value: "", label: "All statuses" },
+  { value: "Draft", label: "Draft" },
+  { value: "Reserved", label: "Reserved" },
+  { value: "Confirmed", label: "Confirmed" },
+  { value: "Hired", label: "Hired" },
+  { value: "Overdue", label: "Overdue" },
+  { value: "Returned", label: "Returned" },
+  { value: "Closed", label: "Closed" },
+  { value: "Cancelled", label: "Cancelled" },
+];
+
+const SORT_OPTIONS: readonly DropdownOption[] = [
+  { value: "createdAt:desc", label: "Newest created first" },
+  { value: "createdAt:asc", label: "Oldest created first" },
+  { value: "pickup:asc", label: "Pickup: Soonest first" },
+  { value: "pickup:desc", label: "Pickup: Latest first" },
+  { value: "return:asc", label: "Return: Soonest first" },
+  { value: "return:desc", label: "Return: Latest first" },
+  { value: "reference:asc", label: "Reference A–Z" },
+  { value: "reference:desc", label: "Reference Z–A" },
+  { value: "customer:asc", label: "Customer A–Z" },
+  { value: "customer:desc", label: "Customer Z–A" },
+  { value: "total:desc", label: "Total: High to low" },
+  { value: "total:asc", label: "Total: Low to high" },
+];
 
 export function BookingsFilters({
   locations,
@@ -12,68 +42,196 @@ export function BookingsFilters({
   const params = useSearchParams();
 
   const [q, setQ] = useState(params.get("q") ?? "");
+  const [status, setStatus] = useState(params.get("status") ?? "");
+  const [location, setLocation] = useState(params.get("location") ?? "");
+  const [fromDate, setFromDate] = useState(params.get("from") ?? "");
+  const [toDate, setToDate] = useState(params.get("to") ?? "");
 
+  const currentSortCol = params.get("sort") ?? "createdAt";
+  const currentSortDir = params.get("dir") === "asc" ? "asc" : "desc";
+  const combinedSort = `${currentSortCol}:${currentSortDir}`;
+  const sortValue = SORT_OPTIONS.some((o) => o.value === combinedSort)
+    ? combinedSort
+    : "createdAt:desc";
+
+  // Keep local filter state synced if URL searchParams change (e.g. via SortableTh or Reset)
   useEffect(() => {
+    setQ(params.get("q") ?? "");
+    setStatus(params.get("status") ?? "");
+    setLocation(params.get("location") ?? "");
+    setFromDate(params.get("from") ?? "");
+    setToDate(params.get("to") ?? "");
+  }, [params]);
+
+  function applyParams(updates: Record<string, string>) {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(updates)) {
+      if (v.trim()) next.set(k, v.trim());
+      else next.delete(k);
+    }
+    next.delete("page");
+    const qs = next.toString();
+    router.replace(qs ? `/admin/bookings?${qs}` : "/admin/bookings");
+  }
+
+  // Debounced search query sync
+  useEffect(() => {
+    const currentUrlQ = params.get("q") ?? "";
+    if (q.trim() === currentUrlQ) return;
     const id = setTimeout(() => {
-      const next = new URLSearchParams(params.toString());
-      if (q.trim()) next.set("q", q.trim());
-      else next.delete("q");
-      next.delete("page");
-      router.replace(`/admin/bookings?${next.toString()}`);
-    }, 350);
+      applyParams({ q });
+    }, 300);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  function setParam(key: string, value: string) {
-    const next = new URLSearchParams(params.toString());
-    if (value) next.set(key, value);
-    else next.delete(key);
-    next.delete("page");
-    router.replace(`/admin/bookings?${next.toString()}`);
-  }
+  const locationOptions: DropdownOption[] = [
+    { value: "", label: "All locations" },
+    ...locations.map((l) => ({ value: l.name, label: l.name })),
+  ];
+
+  const hasActiveFilters = Boolean(
+    q.trim() || status || location || fromDate || toDate,
+  );
 
   return (
-    <div className="grid gap-3 rounded-sm border border-fog bg-white p-4 sm:grid-cols-[1fr_auto_auto_auto]">
-      <input
-        type="text"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search reference, customer, email, rego"
-        className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-      />
-      <select
-        value={params.get("status") ?? ""}
-        onChange={(e) => setParam("status", e.target.value)}
-        className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-      >
-        <option value="">All statuses</option>
-        <option value="Draft">Draft</option>
-        <option value="Reserved">Reserved</option>
-        <option value="Confirmed">Confirmed</option>
-        <option value="Hired">Hired</option>
-        <option value="Overdue">Overdue</option>
-        <option value="Returned">Returned</option>
-        <option value="Closed">Closed</option>
-        <option value="Cancelled">Cancelled</option>
-      </select>
-      <select
-        value={params.get("location") ?? ""}
-        onChange={(e) => setParam("location", e.target.value)}
-        className="rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-      >
-        <option value="">All locations</option>
-        {locations.map((l) => (
-          <option key={l.id} value={l.name}>{l.name}</option>
-        ))}
-      </select>
-      <button
-        type="button"
-        onClick={() => router.replace("/admin/bookings")}
-        className="rounded-sm border border-fog px-3 py-2 text-xs text-stone hover:border-stone hover:text-ink"
-      >
-        Reset
-      </button>
+    <div className="space-y-4 rounded-3xl border border-fog bg-white p-4 shadow-xs sm:p-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2 lg:col-span-1">
+          <label
+            htmlFor="bookings-search"
+            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
+          >
+            Search
+          </label>
+          <input
+            id="bookings-search"
+            type="text"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Ref, customer, email, phone, rego"
+            className="min-h-[42px] w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
+            Status
+          </label>
+          <CustomDropdown
+            ariaLabel="Filter by booking status"
+            value={status}
+            options={STATUS_OPTIONS}
+            placeholder="All statuses"
+            onChange={(val) => {
+              setStatus(val);
+              applyParams({ status: val });
+            }}
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
+            Pickup location
+          </label>
+          <CustomDropdown
+            ariaLabel="Filter by pickup location"
+            value={location}
+            options={locationOptions}
+            placeholder="All locations"
+            onChange={(val) => {
+              setLocation(val);
+              applyParams({ location: val });
+            }}
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
+            Sort by
+          </label>
+          <CustomDropdown
+            ariaLabel="Sort bookings"
+            value={sortValue}
+            options={SORT_OPTIONS}
+            placeholder="Sort by"
+            onChange={(val) => {
+              const [col, dir] = val.split(":");
+              applyParams({ sort: col ?? "createdAt", dir: dir ?? "desc" });
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-3 border-t border-fog/70 pt-3.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div>
+          <label
+            htmlFor="bookings-from"
+            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
+          >
+            Pickup from (NZ)
+          </label>
+          <DatePicker
+            id="bookings-from"
+            ariaLabel="Pickup from date (NZ)"
+            value={fromDate}
+            onChange={(nextFrom) => {
+              setFromDate(nextFrom);
+              const nextTo =
+                toDate && nextFrom && toDate < nextFrom ? nextFrom : toDate;
+              setToDate(nextTo);
+              applyParams({ from: nextFrom, to: nextTo });
+            }}
+            max={toDate || undefined}
+            mode="dob"
+            align="left"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="bookings-to"
+            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
+          >
+            Pickup to (NZ)
+          </label>
+          <DatePicker
+            id="bookings-to"
+            ariaLabel="Pickup to date (NZ)"
+            value={toDate}
+            onChange={(nextTo) => {
+              setToDate(nextTo);
+              applyParams({ to: nextTo });
+            }}
+            min={fromDate || undefined}
+            rangeStartIso={fromDate || undefined}
+            mode="dob"
+            align="left"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          {q.trim() !== (params.get("q") ?? "") && (
+            <button
+              type="button"
+              onClick={() => applyParams({ q })}
+              className="min-h-[42px] rounded-full bg-bush px-4 py-2 text-xs font-semibold text-bone transition-colors hover:bg-bush/90"
+            >
+              Search
+            </button>
+          )}
+          <Link
+            href="/admin/bookings"
+            className={`inline-flex min-h-[42px] items-center justify-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+              hasActiveFilters
+                ? "border-rust bg-rust/10 text-rust hover:bg-rust hover:text-white"
+                : "border-fog bg-bone text-stone hover:border-stone hover:text-ink"
+            }`}
+          >
+            Reset filters
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

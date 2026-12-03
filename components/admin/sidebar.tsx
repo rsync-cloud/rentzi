@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { FernMark } from "@/components/brand/fern-mark";
 import { InquiriesBadge } from "@/components/admin/inquiries-badge";
 import { BookingsBadge } from "@/components/admin/bookings-badge";
+import { ScheduleBadge } from "@/components/admin/schedule-badge";
 
 type Role = "super_admin" | "manager" | "staff" | "read_only";
 
@@ -21,7 +22,7 @@ const items: Item[] = [
   { href: "/admin/reservations", label: "Reservations", group: "Operations" },
   { href: "/admin/bookings", label: "Bookings", group: "Operations", exact: true },
   { href: "/admin/bookings/unallocated", label: "Unallocated", group: "Operations" },
-  { href: "/admin/pickups", label: "Pickups", group: "Operations" },
+  { href: "/admin/pickups", label: "Day's Schedule", group: "Operations" },
 
   { href: "/admin/vehicles", label: "Vehicles", group: "Fleet" },
   { href: "/admin/categories", label: "Category rates", group: "Fleet", roles: ["super_admin", "manager"] },
@@ -86,6 +87,8 @@ export function Sidebar({ role }: { role: Role }) {
                           <InquiriesBadge label={item.label} />
                         ) : item.href === "/admin/bookings" ? (
                           <BookingsBadge label={item.label} />
+                        ) : item.href === "/admin/pickups" ? (
+                          <ScheduleBadge label={item.label} active={active} />
                         ) : (
                           <span>{item.label}</span>
                         )}

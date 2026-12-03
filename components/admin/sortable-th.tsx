@@ -42,7 +42,7 @@ export function SortableTh({
       <Link
         href={href}
         className={`group inline-flex items-center gap-1.5 select-none transition-colors hover:text-ink ${
-          align === "right" ? "flex-row-reverse" : ""
+          align === "right" ? "flex-row" : ""
         } ${isActive ? "text-ink font-semibold" : "text-stone"}`}
       >
         <span>{label}</span>

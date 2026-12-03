@@ -10,6 +10,11 @@ function csvEscape(v: unknown): string {
   return s;
 }
 
+function csvCell(val: unknown): string {
+  const s = String(val ?? "");
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 export async function exportReportsCsvAction(range: {
   fromIso: string;
   toIso: string;
@@ -63,5 +68,32 @@ export async function exportReportsCsvAction(range: {
 
   const csv = lines.map((r) => r.map(csvEscape).join(",")).join("\n");
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  
+
+  lines.push([""]);
+  lines.push(["ALL VEHICLES REVENUE", "RENTAL DAYS", "UTILISATION", "EXPENSE"]);
+  for (const v of data.allVehicles) {
+    lines.push([
+      csvCell(v.rego),
+      csvCell(`${v.make} ${v.model}`),
+      csvCell(v.bookings),
+      csvCell(v.rentalDays),
+      csvCell(`${v.utilisationPct}%`),
+      csvCell((v.revenue / 100).toFixed(2)),
+      csvCell((v.expense / 100).toFixed(2)),
+    ]);
+  }
+  lines.push([""]);
+  lines.push(["REVENUE BY CATEGORY", "BOOKINGS", "RENTAL DAYS", "UTILISATION", "REVENUE"]);
+  for (const c of data.byCategory) {
+    lines.push([
+      csvCell(c.name),
+      csvCell(c.bookings),
+      csvCell(c.rentalDays),
+      csvCell(`${c.utilisationPct}%`),
+      csvCell((c.revenue / 100).toFixed(2)),
+    ]);
+  }
+
   return { ok: true, csv, filename: `ferndrive-report-${stamp}.csv` };
 }

@@ -6,33 +6,37 @@ import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { BookingActions } from "@/components/admin/booking-actions";
 import { BookingNotesEditor } from "@/components/admin/booking-notes-editor";
+import { InspectionPhotoGallery } from "@/components/admin/inspection-photo-lightbox";
 import { getInspectionPhotoUrl } from "../actions";
 
 export const metadata = { title: "Booking detail" };
 
-
 const STATUS_MEANING: Record<string, string> = {
-  Draft: "Draft checkout session - not yet a confirmed or held rental.",
-  Reserved: "Pay-later hold - awaiting payment before expiry.",
-  Confirmed: "Confirmed booking - ready for vehicle check-in at pickup.",
-  Hired: "Active rental - vehicle is currently with the customer.",
-  Overdue: "Past scheduled return time - vehicle has not been checked in yet.",
-  Returned: "Vehicle checked back in - complete remaining settlement/checks before closing.",
+  Draft: "Draft checkout session — not yet a confirmed or held rental.",
+  Reserved: "Pay-later hold — awaiting payment before expiry.",
+  Confirmed: "Confirmed booking — ready for vehicle check-in at pickup.",
+  Hired: "Active rental — vehicle is currently with the customer.",
+  Overdue: "Past scheduled return time — vehicle has not been checked in yet.",
+  Returned: "Vehicle checked back in — complete remaining settlement/checks before closing.",
   Closed: "Completed and finalized booking record.",
-  Cancelled: "Cancelled booking - check payment/refund status if funds were collected.",
+  Cancelled: "Cancelled booking — check payment/refund status if funds were collected.",
 };
 
 const STATUS_STYLES: Record<string, string> = {
-  Reserved: "bg-warning/10 text-warning",
-  Confirmed: "bg-info/10 text-info",
-  Hired: "bg-success/10 text-success",
-  Overdue: "bg-error/10 text-error",
-  Returned: "bg-fog text-stone",
-  Closed: "bg-fog text-stone",
-  Cancelled: "bg-error/10 text-error",
+  Reserved: "bg-amber-100 text-amber-950 border border-amber-300",
+  Confirmed: "bg-sky-100 text-sky-950 border border-sky-300",
+  Hired: "bg-emerald-100 text-emerald-950 border border-emerald-300",
+  Overdue: "bg-rose-100 text-rose-950 border border-rose-300",
+  Returned: "bg-stone-100 text-stone-800 border border-stone-300",
+  Closed: "bg-stone-100 text-stone-800 border border-stone-300",
+  Cancelled: "bg-rose-100 text-rose-950 border border-rose-300",
 };
 
-export default async function BookingDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
@@ -69,108 +73,127 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   const alreadyRefunded = booking.refunds.reduce((sum, r) => sum + r.amount, 0);
   const refundableAmount = booking.paidAmount - alreadyRefunded;
 
-  const days = Math.max(1, Math.ceil((booking.returnDate.getTime() - booking.pickupDate.getTime()) / 86_400_000));
+  const days = Math.max(
+    1,
+    Math.ceil((booking.returnDate.getTime() - booking.pickupDate.getTime()) / 86_400_000),
+  );
+  const isOverdue = booking.status === "Hired" && booking.returnDate < new Date();
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/bookings" className="text-xs text-stone hover:text-ink">Back to all bookings</Link>
+      <Link
+        href="/admin/bookings"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone transition-colors hover:text-ink"
+      >
+        &larr; Back to all bookings
+      </Link>
 
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow">BOOKING</p>
-          <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <div className="space-y-2">
+          <p className="eyebrow text-rust">BOOKING RECORD</p>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
             <span className="price-mono">{booking.reference}</span>
           </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone">
-            <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES[booking.status] ?? ""}`}>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-stone">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                STATUS_STYLES[booking.status] ?? "border border-fog bg-bone text-ink"
+              }`}
+            >
               {booking.status}
             </span>
-            <span className="text-xs text-stone">{STATUS_MEANING[booking.status] ?? ""}</span>
-            {booking.status === "Hired" && booking.returnDate < new Date() && (
-              <span className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLES.Overdue}`}>
+            {isOverdue && (
+              <span className="rounded-full border border-rose-300 bg-rose-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-950">
                 Overdue
               </span>
             )}
-            <span>- created {fmtNZ(booking.createdAt)}</span>
+            <span>{STATUS_MEANING[booking.status] ?? ""}</span>
+            <span className="text-stone/70">&middot; created {fmtNZ(booking.createdAt)}</span>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-fog bg-bone/60 px-4 py-3 text-right">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+            Total booking
+          </p>
+          <p className="mt-0.5 price-mono text-2xl font-semibold text-ink">
+            {formatNZD(booking.totalAmount)}
           </p>
         </div>
-        <p className="price-mono text-xl text-ink">{formatNZD(booking.totalAmount)}</p>
       </header>
 
       {booking.paymentStatus === "deposit_paid" &&
-       booking.totalAmount > booking.paidAmount &&
-       booking.status !== "Cancelled" && (
-        <div className="rounded-sm border border-warning/40 bg-warning/5 p-4">
-          <p className="eyebrow text-warning">DEPOSIT PAID - BALANCE DUE</p>
-          <div className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
-            <div>
-              <p className="text-xs text-stone">Deposit paid</p>
-              <p className="price-mono text-ink">{formatNZD(booking.paidAmount)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-stone">Total</p>
-              <p className="price-mono text-ink">{formatNZD(booking.totalAmount)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-stone">Balance to collect</p>
-              <p className="price-mono font-medium text-warning">
-                {formatNZD(booking.totalAmount - booking.paidAmount)}
-              </p>
+        booking.totalAmount > booking.paidAmount &&
+        booking.status !== "Cancelled" && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
+            <p className="eyebrow text-amber-900">DEPOSIT PAID — BALANCE DUE</p>
+            <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-amber-900/80">Deposit paid</p>
+                <p className="price-mono font-semibold text-ink">{formatNZD(booking.paidAmount)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-amber-900/80">Total</p>
+                <p className="price-mono font-semibold text-ink">{formatNZD(booking.totalAmount)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-amber-900/80">Balance to collect</p>
+                <p className="price-mono font-semibold text-amber-950">
+                  {formatNZD(booking.totalAmount - booking.paidAmount)}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {booking.status === "Cancelled" && refundableAmount > 0 && (
-        <div className="rounded-sm border border-error/40 bg-error/5 p-4">
-          <p className="eyebrow text-error">REFUND PENDING - REVIEW AND PROCESS</p>
-          <div className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
+        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 sm:p-5">
+          <p className="eyebrow text-rose-900">REFUND PENDING — REVIEW AND PROCESS</p>
+          <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
             <div>
-              <p className="text-xs text-stone">Customer paid</p>
-              <p className="price-mono text-ink">{formatNZD(booking.paidAmount)}</p>
+              <p className="text-xs text-rose-900/80">Customer paid</p>
+              <p className="price-mono font-semibold text-ink">{formatNZD(booking.paidAmount)}</p>
             </div>
             <div>
-              <p className="text-xs text-stone">Already refunded</p>
-              <p className="price-mono text-ink">
+              <p className="text-xs text-rose-900/80">Already refunded</p>
+              <p className="price-mono font-semibold text-ink">
                 {formatNZD(booking.paidAmount - refundableAmount)}
               </p>
             </div>
             <div>
-              <p className="text-xs text-stone">Pending refund</p>
-              <p className="price-mono font-medium text-error">
+              <p className="text-xs text-rose-900/80">Pending refund</p>
+              <p className="price-mono font-semibold text-rose-950">
                 {formatNZD(refundableAmount)}
               </p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-stone">
-            Customer cancelled per policy. Auto-refund is OFF in settings - use
-            &quot;Issue refund&quot; below to process via Stripe.
+          <p className="mt-2.5 text-xs text-rose-950/85">
+            Customer cancelled per policy. Use &ldquo;Issue refund&rdquo; in the action panel to process via Stripe.
           </p>
         </div>
       )}
 
       {booking.status === "Reserved" && booking.paymentStatus === "unpaid" && (
-        <div className="rounded-sm border border-warning/40 bg-warning/5 p-4">
-          <p className="eyebrow text-warning">PENDING PAYMENT - AWAITING CUSTOMER</p>
-          <div className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
+          <p className="eyebrow text-amber-900">PENDING PAYMENT — AWAITING CUSTOMER</p>
+          <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
             <div>
-              <p className="text-xs text-stone">Amount due</p>
-              <p className="price-mono font-medium text-ink">{formatNZD(booking.totalAmount)}</p>
+              <p className="text-xs text-amber-900/80">Amount due</p>
+              <p className="price-mono font-semibold text-ink">{formatNZD(booking.totalAmount)}</p>
             </div>
             <div>
-              <p className="text-xs text-stone">Reservation expires</p>
-              <p className="price-mono text-ink">
+              <p className="text-xs text-amber-900/80">Reservation expires</p>
+              <p className="price-mono font-semibold text-ink">
                 {booking.paymentDueAt ? fmtNZ(booking.paymentDueAt) : "-"}
               </p>
             </div>
             <div>
-              <p className="text-xs text-stone">Created</p>
-              <p className="price-mono text-ink">{fmtNZ(booking.createdAt)}</p>
+              <p className="text-xs text-amber-900/80">Created</p>
+              <p className="price-mono font-semibold text-ink">{fmtNZ(booking.createdAt)}</p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-stone">
-            Customer was emailed a payment link. If they don&apos;t pay before expiry,
-            the reservation is auto-cancelled and the vehicle freed.
+          <p className="mt-2.5 text-xs text-amber-950/85">
+            Customer was emailed a payment link. Unpaid reservations auto-cancel after expiry.
           </p>
         </div>
       )}
@@ -178,43 +201,57 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Section title="CUSTOMER">
-            <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <Row
                 label="Name"
                 value={
                   booking.guestName ||
-                  (`${booking.customer?.firstName ?? ""} ${booking.customer?.lastName ?? ""}`.trim() || "-")
+                  `${booking.customer?.firstName ?? ""} ${booking.customer?.lastName ?? ""}`.trim() ||
+                  "-"
                 }
               />
               <Row label="Email" value={booking.guestEmail ?? "-"} />
               <Row label="Phone" value={booking.guestPhone ?? "-"} />
               {booking.customerId && (
-                <Row label="Account" value={
-                  <Link href={`/admin/customers/${booking.customerId}`} className="text-rust hover:underline">View customer</Link>
-                } />
+                <Row
+                  label="Account"
+                  value={
+                    <Link
+                      href={`/admin/customers/${booking.customerId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-rust hover:underline"
+                    >
+                      View customer &rarr;
+                    </Link>
+                  }
+                />
               )}
             </dl>
           </Section>
 
           <Section title="DRIVER">
             {driver.firstName ? (
-              <dl className="grid gap-2 text-sm sm:grid-cols-2">
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <Row label="Name" value={`${driver.firstName} ${driver.lastName}`} />
                 <Row label="Email" value={driver.email ?? "-"} />
                 <Row label="Phone" value={driver.phone ?? "-"} />
                 <Row label="DOB" value={driver.dob ?? "-"} />
                 <Row label="Licence" value={driver.licenceNumber ?? "-"} />
                 <Row label="Expiry" value={driver.licenceExpiry ?? "-"} />
-                <Row label="Address" value={`${driver.address1 ?? ""} ${driver.address2 ?? ""}`.trim() || "-"} />
+                <Row
+                  label="Address"
+                  value={`${driver.address1 ?? ""} ${driver.address2 ?? ""}`.trim() || "-"}
+                />
                 <Row label="City" value={driver.city ?? "-"} />
               </dl>
             ) : (
               <p className="text-sm text-stone">No driver details captured.</p>
             )}
             {driver2 && driver2.firstName && (
-              <div className="mt-4 border-t border-fog pt-3">
-                <p className="eyebrow mb-2">SECOND DRIVER</p>
-                <dl className="grid gap-2 text-sm sm:grid-cols-2">
+              <div className="mt-4 rounded-2xl border border-fog bg-bone/50 p-3.5">
+                <p className="eyebrow mb-2 text-stone">SECOND DRIVER</p>
+                <dl className="grid gap-2.5 text-sm sm:grid-cols-2">
                   <Row label="Name" value={`${driver2.firstName} ${driver2.lastName}`} />
                   <Row label="Phone" value={driver2.phone ?? "-"} />
                   <Row label="Licence" value={driver2.licenceNumber ?? "-"} />
@@ -226,97 +263,266 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 
           <Section title="VEHICLE">
             {booking.vehicle ? (
-              <dl className="grid gap-2 text-sm sm:grid-cols-2">
-                <Row label="Vehicle" value={`${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.year})`} />
-                <Row label="Rego" value={<span className="price-mono">{booking.vehicle.rego}</span>} />
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <Row
+                  label="Vehicle"
+                  value={`${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.year})`}
+                />
+                <Row label="Rego" value={<span className="price-mono font-semibold">{booking.vehicle.rego}</span>} />
                 <Row label="Category" value={booking.vehicle.category.name} />
-                <Row label="Link" value={
-                  <Link href={`/admin/vehicles/${booking.vehicle.id}`} className="text-rust hover:underline">View vehicle</Link>
-                } />
+                <Row
+                  label="Link"
+                  value={
+                    <Link
+                      href={`/admin/vehicles/${booking.vehicle.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-rust hover:underline"
+                    >
+                      View vehicle &rarr;
+                    </Link>
+                  }
+                />
               </dl>
             ) : (
-              <p className="text-sm text-warning">Unallocated - no specific vehicle assigned yet.</p>
+              <p className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
+                Unallocated — no specific fleet vehicle assigned yet.
+              </p>
             )}
           </Section>
 
-          <Section title="DATES">
-            <dl className="grid gap-2 text-sm sm:grid-cols-2">
-              <Row label="Pickup" value={`${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}`} />
+          <Section title="DATES & LOCATIONS">
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <Row
+                label="Pickup"
+                value={`${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}`}
+              />
               <Row label="Pickup location" value={booking.pickupLocation.name} />
-              <Row label="Return" value={`${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)}`} />
+              <Row
+                label="Return"
+                value={`${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)}`}
+              />
               <Row label="Return location" value={booking.returnLocation.name} />
               <Row label="Duration" value={`${days} day${days === 1 ? "" : "s"}`} />
               <Row label="Source" value={booking.source} />
             </dl>
           </Section>
 
-          <Section title="PRICE BREAKDOWN">
-            <div className="space-y-1 text-sm">
-              <Line label={`Base rate x ${days} day${days === 1 ? "" : "s"}`} amount={booking.baseAmount} />
+          <Section title="PRICE BREAKDOWN & PAYMENT STATUS">
+            <div className="space-y-2 text-sm">
+              <Line
+                label={`Base rate x ${days} day${days === 1 ? "" : "s"}`}
+                amount={booking.baseAmount}
+              />
               {booking.appliedDiscountAmount > 0 && booking.appliedDiscountLabel && (
-                <Line label={booking.appliedDiscountLabel} amount={-booking.appliedDiscountAmount} positive />
+                <Line
+                  label={booking.appliedDiscountLabel}
+                  amount={-booking.appliedDiscountAmount}
+                  positive
+                />
               )}
-              {booking.extrasAmount > 0 && <Line label="Extras" amount={booking.extrasAmount} />}
-              {booking.insuranceAmount > 0 && <Line label="Insurance" amount={booking.insuranceAmount} />}
+              {booking.extrasAmount > 0 && (
+                <div>
+                  <Line label="Extras" amount={booking.extrasAmount} />
+                  {booking.items.length > 0 && (
+                    <details className="mt-1.5 rounded-xl border border-fog/80 bg-bone/50 px-3 py-2 text-xs">
+                      <summary className="cursor-pointer font-semibold text-stone hover:text-ink">
+                        Extras breakdown ({booking.items.length} item{booking.items.length === 1 ? "" : "s"})
+                      </summary>
+                      <ul className="mt-2 space-y-1.5 border-t border-fog/70 pt-2">
+                        {booking.items.map((i) => (
+                          <li key={i.id} className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-ink">
+                              {i.extra.name} &times; {i.quantity}
+                            </span>
+                            <span className="price-mono font-medium text-ink">
+                              {formatNZD(i.totalPrice)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+              {booking.insuranceAmount > 0 && (
+                <Line label="Insurance" amount={booking.insuranceAmount} />
+              )}
               {booking.oneWayFee > 0 && <Line label="One-way fee" amount={booking.oneWayFee} />}
-              {booking.outOfHoursFee > 0 && <Line label="Out-of-hours fee" amount={booking.outOfHoursFee} />}
-              <div className="mt-2 flex justify-between border-t border-fog pt-2">
-                <span className="font-medium text-ink">Total</span>
-                <span className="price-mono font-medium text-ink">{formatNZD(booking.totalAmount)}</span>
+              {booking.outOfHoursFee > 0 && (
+                <Line label="Out-of-hours fee" amount={booking.outOfHoursFee} />
+              )}
+              <div className="mt-2 flex justify-between border-t border-fog pt-2.5">
+                <span className="font-semibold text-ink">Total (incl. GST)</span>
+                <span className="price-mono text-base font-semibold text-ink">
+                  {formatNZD(booking.totalAmount)}
+                </span>
               </div>
-              <p className="text-xs text-stone">GST included - {formatNZD(booking.gstAmount)}</p>
-              <p className="text-xs text-stone">
-                Paid {formatNZD(booking.paidAmount)}
-                {booking.paymentStatus === "deposit_paid" && (
-                  <span className="ml-1 text-warning">
-                    (balance {formatNZD(booking.totalAmount - booking.paidAmount)} due)
-                  </span>
-                )}
-                {alreadyRefunded > 0 ? ` - refunded ${formatNZD(alreadyRefunded)}` : ""}
-              </p>
+              <p className="text-xs text-stone">GST included — {formatNZD(booking.gstAmount)}</p>
+
+              {(() => {
+                const balanceDue = Math.max(0, booking.totalAmount - booking.paidAmount);
+                const isCancelled = booking.status === "Cancelled";
+                const isFullyPaid =
+                  !isCancelled && booking.paidAmount >= booking.totalAmount && booking.totalAmount > 0;
+                const isDepositPaid =
+                  !isCancelled && booking.paidAmount > 0 && balanceDue > 0;
+                const isUnpaid = !isCancelled && booking.paidAmount === 0;
+
+                const boxStyle = isFullyPaid
+                  ? "border-emerald-300 bg-emerald-50/90 text-emerald-950"
+                  : isDepositPaid
+                    ? "border-amber-300 bg-amber-50/90 text-amber-950"
+                    : isCancelled
+                      ? "border-rose-300 bg-rose-50/90 text-rose-950"
+                      : "border-amber-300 bg-amber-50/90 text-amber-950";
+
+                const badgeStyle = isFullyPaid
+                  ? "bg-emerald-600 text-white"
+                  : isDepositPaid
+                    ? "bg-amber-600 text-white"
+                    : isCancelled
+                      ? "bg-rose-600 text-white"
+                      : "bg-amber-600 text-white";
+
+                const statusLabel = isFullyPaid
+                  ? "PAID IN FULL"
+                  : isDepositPaid
+                    ? "DEPOSIT PAID — BALANCE DUE"
+                    : isCancelled
+                      ? refundableAmount > 0
+                        ? "CANCELLED — REFUND PENDING"
+                        : alreadyRefunded > 0
+                          ? "CANCELLED — REFUNDED"
+                          : "CANCELLED — UNPAID"
+                      : "UNPAID — PAYMENT PENDING";
+
+                return (
+                  <div className={`mt-4 rounded-2xl border p-4 ${boxStyle}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badgeStyle}`}
+                      >
+                        {statusLabel}
+                      </span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                        {booking.paymentStatus.replace(/_/g, " ")}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                      <div className="rounded-xl bg-white/80 px-3 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-stone">
+                          Paid to date
+                        </p>
+                        <p className="mt-0.5 price-mono text-sm font-bold text-ink">
+                          {formatNZD(booking.paidAmount)}
+                        </p>
+                      </div>
+
+                      {alreadyRefunded > 0 ? (
+                        <div className="rounded-xl bg-white/80 px-3 py-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-stone">
+                            Refunded
+                          </p>
+                          <p className="mt-0.5 price-mono text-sm font-bold text-emerald-800">
+                            {formatNZD(alreadyRefunded)}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="rounded-xl bg-white/80 px-3 py-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-stone">
+                            Booking total
+                          </p>
+                          <p className="mt-0.5 price-mono text-sm font-bold text-ink">
+                            {formatNZD(booking.totalAmount)}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="rounded-xl bg-white/80 px-3 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-stone">
+                          {isCancelled ? "Refundable balance" : "Remaining balance"}
+                        </p>
+                        <p
+                          className={`mt-0.5 price-mono text-sm font-bold ${
+                            isCancelled
+                              ? refundableAmount > 0
+                                ? "text-rose-800"
+                                : "text-ink"
+                              : balanceDue > 0
+                                ? "text-amber-900"
+                                : "text-emerald-800"
+                          }`}
+                        >
+                          {isCancelled
+                            ? formatNZD(Math.max(0, refundableAmount))
+                            : formatNZD(balanceDue)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isUnpaid && (
+                      <p className="mt-2.5 text-xs font-medium">
+                        No payment has been captured yet. Full amount ({formatNZD(booking.totalAmount)}) is outstanding.
+                      </p>
+                    )}
+                    {isDepositPaid && (
+                      <p className="mt-2.5 text-xs font-medium">
+                        Deposit received. Collect remaining {formatNZD(balanceDue)} at pickup or via &ldquo;Collect balance&rdquo;.
+                      </p>
+                    )}
+                    {isFullyPaid && (
+                      <p className="mt-2.5 text-xs font-medium">
+                        Full payment settled ({formatNZD(booking.paidAmount)}). No customer balance due.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </Section>
-
-          {booking.items.length > 0 && (
-            <Section title="EXTRAS">
-              <ul className="space-y-1 text-sm">
-                {booking.items.map((i) => (
-                  <li key={i.id} className="flex justify-between">
-                    <span className="text-stone">{i.extra.name} x {i.quantity}</span>
-                    <span className="price-mono text-ink">{formatNZD(i.totalPrice)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
 
           <Section title="PAYMENTS">
             {booking.payments.length === 0 ? (
               <p className="text-sm text-stone">No payments recorded.</p>
             ) : (
-              <ul className="space-y-2 text-sm">
+              <ul className="divide-y divide-fog/70 text-sm">
                 {booking.payments.map((p) => (
-                  <li key={p.id} className="flex justify-between border-b border-fog/60 pb-2">
+                  <li key={p.id} className="flex justify-between gap-3 py-2">
                     <div>
-                      <p className="text-ink">{p.method ?? "card"} - {p.status}</p>
-                      <p className="text-xs text-stone">{fmtNZ(p.createdAt)} - <span className="price-mono">{p.stripeIntentId}</span></p>
+                      <p className="font-medium text-ink">
+                        {p.method ?? "card"} &middot; {p.status}
+                      </p>
+                      <p className="text-xs text-stone">
+                        {fmtNZ(p.createdAt)} &middot;{" "}
+                        <span className="price-mono">{p.stripeIntentId}</span>
+                      </p>
                     </div>
-                    <span className="price-mono text-ink">{formatNZD(p.amount)}</span>
+                    <span className="price-mono font-semibold text-ink">
+                      {formatNZD(p.amount)}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
             {booking.refunds.length > 0 && (
-              <div className="mt-3 border-t border-fog pt-3">
-                <p className="eyebrow mb-2">REFUNDS</p>
-                <ul className="space-y-1 text-sm">
+              <div className="mt-4 rounded-2xl border border-fog bg-bone/50 p-3.5">
+                <p className="eyebrow mb-2 text-stone">REFUNDS</p>
+                <ul className="space-y-1.5 text-sm">
                   {booking.refunds.map((r) => (
-                    <li key={r.id} className="flex justify-between">
+                    <li key={r.id} className="flex justify-between gap-2">
                       <div>
-                        <p className="text-success">-{formatNZD(r.amount)}</p>
-                        <p className="text-xs text-stone">{r.reason ?? "-"} - {fmtNZ(r.createdAt)}</p>
+                        <p className="font-semibold text-emerald-800">-{formatNZD(r.amount)}</p>
+                        <p className="text-xs text-stone">
+                          {r.reason ?? "-"} &middot; {fmtNZ(r.createdAt)}
+                        </p>
                       </div>
-                      {r.stripeRefundId && <span className="price-mono text-[10px] text-stone">{r.stripeRefundId}</span>}
+                      {r.stripeRefundId && (
+                        <span className="price-mono text-[10px] text-stone">
+                          {r.stripeRefundId}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -328,12 +534,14 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             <Section title="INSPECTION">
               <div className="grid gap-4 sm:grid-cols-2">
                 {booking.pickupInspectedAt && (
-                  <div className="rounded-sm border border-fog/60 p-3">
-                    <p className="eyebrow mb-2">CHECK-IN</p>
+                  <div className="rounded-2xl border border-fog bg-bone/40 p-3.5">
+                    <p className="eyebrow mb-2 text-bush">CHECK-IN</p>
                     <dl className="space-y-1 text-xs">
                       <div className="flex justify-between">
                         <dt className="text-stone">Odometer</dt>
-                        <dd className="price-mono text-ink">{booking.pickupOdometer?.toLocaleString() ?? "-"} km</dd>
+                        <dd className="price-mono font-medium text-ink">
+                          {booking.pickupOdometer?.toLocaleString() ?? "-"} km
+                        </dd>
                       </div>
                       <div className="flex justify-between">
                         <dt className="text-stone">Fuel</dt>
@@ -345,32 +553,37 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
                       </div>
                     </dl>
                     {booking.pickupNotes && (
-                      <p className="mt-2 whitespace-pre-wrap text-xs text-stone">{booking.pickupNotes}</p>
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-stone">
+                        {booking.pickupNotes}
+                      </p>
                     )}
-                    {pickupPhotoUrls.filter(Boolean).length > 0 && (
-                      <div className="mt-2 grid grid-cols-4 gap-1">
-                        {pickupPhotoUrls.filter((u): u is string => !!u).map((url, i) => (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-sm border border-fog">
-                            <img src={url} alt={`Pickup ${i + 1}`} className="h-full w-full object-cover" />
-                          </a>
-                        ))}
-                      </div>
-                    )}
+                    <InspectionPhotoGallery
+                      groupLabel="CHECK-IN INSPECTION PHOTOS"
+                      photos={pickupPhotoUrls
+                        .filter((u): u is string => !!u)
+                        .map((url, i) => ({
+                          url,
+                          alt: `Check-in inspection photo ${i + 1}`,
+                        }))}
+                    />
                   </div>
                 )}
                 {booking.returnInspectedAt && (
-                  <div className="rounded-sm border border-fog/60 p-3">
-                    <p className="eyebrow mb-2">CHECK-OUT</p>
+                  <div className="rounded-2xl border border-fog bg-bone/40 p-3.5">
+                    <p className="eyebrow mb-2 text-rust">CHECK-OUT</p>
                     <dl className="space-y-1 text-xs">
                       <div className="flex justify-between">
                         <dt className="text-stone">Odometer</dt>
-                        <dd className="price-mono text-ink">{booking.returnOdometer?.toLocaleString() ?? "-"} km</dd>
+                        <dd className="price-mono font-medium text-ink">
+                          {booking.returnOdometer?.toLocaleString() ?? "-"} km
+                        </dd>
                       </div>
                       {booking.pickupOdometer != null && booking.returnOdometer != null && (
                         <div className="flex justify-between">
                           <dt className="text-stone">Distance</dt>
-                          <dd className="price-mono text-ink">{(booking.returnOdometer - booking.pickupOdometer).toLocaleString()} km</dd>
+                          <dd className="price-mono font-medium text-ink">
+                            {(booking.returnOdometer - booking.pickupOdometer).toLocaleString()} km
+                          </dd>
                         </div>
                       )}
                       <div className="flex justify-between">
@@ -383,18 +596,19 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
                       </div>
                     </dl>
                     {booking.returnNotes && (
-                      <p className="mt-2 whitespace-pre-wrap text-xs text-stone">{booking.returnNotes}</p>
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-stone">
+                        {booking.returnNotes}
+                      </p>
                     )}
-                    {returnPhotoUrls.filter(Boolean).length > 0 && (
-                      <div className="mt-2 grid grid-cols-4 gap-1">
-                        {returnPhotoUrls.filter((u): u is string => !!u).map((url, i) => (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-sm border border-fog">
-                            <img src={url} alt={`Return ${i + 1}`} className="h-full w-full object-cover" />
-                          </a>
-                        ))}
-                      </div>
-                    )}
+                    <InspectionPhotoGallery
+                      groupLabel="CHECK-OUT INSPECTION PHOTOS"
+                      photos={returnPhotoUrls
+                        .filter((u): u is string => !!u)
+                        .map((url, i) => ({
+                          url,
+                          alt: `Check-out inspection photo ${i + 1}`,
+                        }))}
+                    />
                   </div>
                 )}
               </div>
@@ -405,15 +619,19 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             {auditEntries.length === 0 ? (
               <p className="text-sm text-stone">No activity yet.</p>
             ) : (
-              <ul className="space-y-2 text-sm">
+              <ul className="divide-y divide-fog/70 text-sm">
                 {auditEntries.map((a) => (
-                  <li key={a.id} className="flex justify-between border-b border-fog/60 pb-2">
+                  <li key={a.id} className="flex items-center justify-between gap-3 py-2">
                     <div>
-                      <p className="price-mono text-xs text-ink">{a.action}</p>
+                      <p className="price-mono text-xs font-semibold text-ink">{a.action}</p>
                       <p className="text-xs text-stone">{a.user?.email ?? "system"}</p>
                     </div>
                     <span className="text-xs text-stone">
-                      {new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", timeStyle: "short", dateStyle: "short" }).format(a.createdAt)}
+                      {new Intl.DateTimeFormat("en-NZ", {
+                        timeZone: "Pacific/Auckland",
+                        timeStyle: "short",
+                        dateStyle: "short",
+                      }).format(a.createdAt)}
                     </span>
                   </li>
                 ))}
@@ -432,7 +650,9 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             paymentStatus={booking.paymentStatus}
             refundableAmount={refundableAmount}
             role={auth.role}
-            vehicleName={booking.vehicle ? `${booking.vehicle.make} ${booking.vehicle.model}` : "Unallocated"}
+            vehicleName={
+              booking.vehicle ? `${booking.vehicle.make} ${booking.vehicle.model}` : "Unallocated"
+            }
             vehicleRego={booking.vehicle?.rego ?? "-"}
             vehicleOdometer={booking.vehicle?.odometer ?? 0}
             pickupOdometer={booking.pickupOdometer}
@@ -454,8 +674,8 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-sm border border-fog bg-white p-5">
-      <p className="eyebrow mb-3">{title}</p>
+    <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+      <p className="eyebrow mb-3.5 text-stone">{title}</p>
       {children}
     </section>
   );
@@ -463,19 +683,28 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div>
-      <dt className="text-xs text-stone">{label}</dt>
-      <dd className="mt-0.5 text-ink">{value}</dd>
+    <div className="rounded-xl border border-fog/70 bg-bone/40 px-3 py-2">
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone">{label}</dt>
+      <dd className="mt-0.5 text-sm font-medium text-ink">{value}</dd>
     </div>
   );
 }
 
-function Line({ label, amount, positive }: { label: string; amount: number; positive?: boolean }) {
+function Line({
+  label,
+  amount,
+  positive,
+}: {
+  label: string;
+  amount: number;
+  positive?: boolean;
+}) {
   return (
     <div className="flex justify-between">
       <span className="text-stone">{label}</span>
-      <span className={`price-mono ${positive ? "text-success" : "text-ink"}`}>
-        {amount < 0 ? "-" : ""}{formatNZD(Math.abs(amount))}
+      <span className={`price-mono ${positive ? "font-medium text-emerald-800" : "text-ink"}`}>
+        {amount < 0 ? "-" : ""}
+        {formatNZD(Math.abs(amount))}
       </span>
     </div>
   );

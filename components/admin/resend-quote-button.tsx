@@ -11,6 +11,7 @@ export function ResendQuoteButton({ quoteId }: { quoteId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   function onClick() {
+    if (pending) return;
     setState("idle");
     setError(null);
     startTransition(async () => {
@@ -28,7 +29,7 @@ export function ResendQuoteButton({ quoteId }: { quoteId: string }) {
 
   if (state === "sent") {
     return (
-      <span className="rounded-sm border border-success/40 bg-success/10 px-2.5 py-1 text-[10px] font-medium text-success">
+      <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-900">
         Sent
       </span>
     );
@@ -37,7 +38,7 @@ export function ResendQuoteButton({ quoteId }: { quoteId: string }) {
   if (state === "error") {
     return (
       <span
-        className="rounded-sm border border-error/40 bg-error/10 px-2.5 py-1 text-[10px] text-error"
+        className="rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-rose-900"
         title={error ?? "Failed"}
       >
         Failed
@@ -47,11 +48,12 @@ export function ResendQuoteButton({ quoteId }: { quoteId: string }) {
 
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={pending}
-      className="rounded-sm border border-fog px-2.5 py-1 text-xs text-stone hover:border-stone hover:text-ink disabled:opacity-60"
+      className="rounded-full border border-fog bg-bone px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust disabled:opacity-60"
     >
-      {pending ? "..." : "Resend"}
+      {pending ? "Sending..." : "Resend"}
     </button>
   );
 }

@@ -63,16 +63,34 @@ const PAYMENT_METHOD_OPTIONS: DropdownOption[] = [
   { value: "bank_transfer", label: "Bank Transfer" },
 ];
 
+export type BookingPrefill = {
+  quoteId?: string;
+  quoteReference?: string;
+  vehicleId?: string;
+  pickupLocationId?: string;
+  returnLocationId?: string;
+  pickupDate?: string;
+  pickupTime?: string;
+  returnDate?: string;
+  returnTime?: string;
+  driverName?: string;
+  driverEmail?: string;
+  driverPhone?: string;
+  notes?: string;
+};
+
 export function QuickBookingForm({
   vehicles,
   locations,
   extras,
   insuranceTiers,
+  initialPrefill,
 }: {
   vehicles: Vehicle[];
   locations: Location[];
   extras: ExtraOption[];
   insuranceTiers: InsuranceTierOption[];
+  initialPrefill?: BookingPrefill;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -95,19 +113,19 @@ export function QuickBookingForm({
     [insuranceTiers],
   );
 
-  const [vehicleId, setVehicleId] = useState(sortedVehicles[0]?.id ?? "");
-  const [pickupLocationId, setPickupLocationId] = useState(locations[0]?.id ?? "");
-  const [returnLocationId, setReturnLocationId] = useState(locations[0]?.id ?? "");
-  const [pickupDate, setPickupDate] = useState("");
-  const [pickupTime, setPickupTime] = useState("09:00");
-  const [returnDate, setReturnDate] = useState("");
-  const [returnTime, setReturnTime] = useState("09:00");
+  const [vehicleId, setVehicleId] = useState(initialPrefill?.vehicleId || sortedVehicles[0]?.id || "");
+  const [pickupLocationId, setPickupLocationId] = useState(initialPrefill?.pickupLocationId || locations[0]?.id || "");
+  const [returnLocationId, setReturnLocationId] = useState(initialPrefill?.returnLocationId || locations[0]?.id || "");
+  const [pickupDate, setPickupDate] = useState(initialPrefill?.pickupDate ?? "");
+  const [pickupTime, setPickupTime] = useState(initialPrefill?.pickupTime || "09:00");
+  const [returnDate, setReturnDate] = useState(initialPrefill?.returnDate ?? "");
+  const [returnTime, setReturnTime] = useState(initialPrefill?.returnTime || "09:00");
   const [insuranceTierId, setInsuranceTierId] = useState(defaultTierId);
 
   // Driver details
-  const [driverName, setDriverName] = useState("");
-  const [driverPhone, setDriverPhone] = useState("");
-  const [driverEmail, setDriverEmail] = useState("");
+  const [driverName, setDriverName] = useState(initialPrefill?.driverName ?? "");
+  const [driverPhone, setDriverPhone] = useState(initialPrefill?.driverPhone ?? "");
+  const [driverEmail, setDriverEmail] = useState(initialPrefill?.driverEmail ?? "");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [licenseExpiry, setLicenseExpiry] = useState("");
   const [hasSecondDriver, setHasSecondDriver] = useState(false);
@@ -129,7 +147,7 @@ export function QuickBookingForm({
   const [paymentAmountTouched, setPaymentAmountTouched] = useState(false);
   const [paymentRef, setPaymentRef] = useState("");
 
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(initialPrefill?.notes ?? "");
 
   const vehicleOptions: DropdownOption[] = useMemo(
     () =>
@@ -166,7 +184,7 @@ export function QuickBookingForm({
 
   const availableExtras = useMemo(() => {
     const filtered = extras.filter(
-      (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup",
+      (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup / drop-off",
     );
     if (!selectedVehicle) return filtered;
     return filtered.filter(

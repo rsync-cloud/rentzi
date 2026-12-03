@@ -6,7 +6,11 @@ import { formatNZD, formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { VehicleArchiveButton } from "@/components/admin/vehicle-archive-button";
 
-export default async function VehicleDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function VehicleDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const auth = await requireAdmin();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
   const { id } = await params;
@@ -46,53 +50,101 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link href="/admin/vehicles" className="text-xs text-stone hover:text-ink">← Vehicles</Link>
-          <h1 className="mt-2 text-3xl text-ink">{v.make} {v.model} <span className="text-stone">{v.year}</span></h1>
-          <p className="mt-2 text-sm text-stone">
-            {v.rego} · {v.category.name} · {v.location.name}
-            {" "}<Badge variant={v.status === "Available" ? "success" : "default"}>{v.status}</Badge>
-            {v.archived && <Badge variant="warning" className="ml-2">Archived</Badge>}
-          </p>
+      <Link
+        href="/admin/vehicles"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone transition-colors hover:text-ink"
+      >
+        &larr; Back to vehicles
+      </Link>
+
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <div className="space-y-2">
+          <p className="eyebrow text-rust">FLEET RECORD</p>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+            {v.make} {v.model} <span className="text-stone">{v.year}</span>
+          </h1>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-stone">
+            <span className="price-mono font-semibold text-ink">{v.rego}</span>
+            <span>&middot;</span>
+            <span>{v.category.name}</span>
+            <span>&middot;</span>
+            <span>{v.location.name}</span>
+            <Badge
+              variant={
+                v.status === "Available"
+                  ? "success"
+                  : v.status === "Maintenance"
+                    ? "warning"
+                    : "default"
+              }
+            >
+              {v.status}
+            </Badge>
+            {v.archived && <Badge variant="warning">Archived</Badge>}
+          </div>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <VehicleArchiveButton
             vehicleId={v.id}
             archived={v.archived}
             rego={v.rego}
           />
-          <Link href={`/admin/vehicles/${v.id}/edit`} className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark">
-            Edit
+          <Link
+            href={`/admin/vehicles/${v.id}/edit`}
+            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark"
+          >
+            Edit vehicle
           </Link>
-          <Link href={`/fleet/${v.category.slug}/${v.slug}`} target="_blank" className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone">
-            View public ↗
+          <Link
+            href={`/fleet/${v.category.slug}/${v.slug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-white"
+          >
+            View public &rarr;
           </Link>
         </div>
-      </div>
+      </header>
 
       {v.photos.length > 0 && (
-        <div className="grid grid-cols-3 gap-2 md:grid-cols-5">
-          {v.photos.map((src) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={src} src={src} alt={`${v.make} ${v.model}`} className="aspect-square w-full rounded-sm border border-fog object-cover" />
-          ))}
-        </div>
+        <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+          <p className="eyebrow mb-3 text-stone">GALLERY</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            {v.photos.map((src) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={src}
+                src={src}
+                alt={`${v.make} ${v.model}`}
+                className="aspect-square w-full rounded-2xl border border-fog object-cover"
+              />
+            ))}
+          </div>
+        </section>
       )}
 
-      <dl className="grid gap-2 rounded-sm border border-fog bg-white p-6 text-sm sm:grid-cols-2">
-        {rows.map(([k, val]) => (
-          <div key={k} className="flex justify-between border-b border-fog/60 pb-2">
-            <dt className="text-stone">{k}</dt>
-            <dd className="font-medium text-ink">{val}</dd>
-          </div>
-        ))}
-      </dl>
+      <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <p className="eyebrow mb-3.5 text-stone">SPECIFICATIONS, RATES &amp; COMPLIANCE</p>
+        <dl className="grid gap-2.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map(([k, val]) => (
+            <div
+              key={k}
+              className="rounded-2xl border border-fog/70 bg-bone/40 px-3.5 py-2.5"
+            >
+              <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone">
+                {k}
+              </dt>
+              <dd className="mt-0.5 font-medium text-ink">{val}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {v.description && (
-        <section className="rounded-sm border border-fog bg-white p-6">
-          <p className="eyebrow">DESCRIPTION</p>
-          <p className="mt-2 text-sm text-ink">{v.description}</p>
+        <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+          <p className="eyebrow mb-2 text-stone">DESCRIPTION</p>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{v.description}</p>
         </section>
       )}
     </div>

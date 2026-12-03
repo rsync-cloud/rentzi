@@ -16,11 +16,18 @@ export default async function NewPromoPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <Link href="/admin/discounts" className="text-xs text-stone hover:text-ink">Back to promo codes</Link>
-      <header>
-        <p className="eyebrow">MARKETING</p>
-        <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">New promo code</h1>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <Link
+        href="/admin/discounts"
+        className="inline-flex items-center rounded-full border border-fog bg-white px-3.5 py-1.5 text-xs font-semibold text-stone transition-colors hover:border-rust hover:text-rust"
+      >
+        &larr; Back to promo codes
+      </Link>
+      <header className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <p className="eyebrow text-rust">MARKETING</p>
+        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+          New promo code
+        </h1>
       </header>
       <PromoCodeForm
         mode="create"

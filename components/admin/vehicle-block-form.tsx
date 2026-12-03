@@ -1,9 +1,10 @@
-import { FieldHint } from "@/components/ui/field-hint";
 "use client";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addVehicleBlock } from "@/app/(admin)/admin/(shell)/maintenance/actions";
+import { DatePicker } from "@/components/customer/date-picker";
+import { TimePicker } from "@/components/customer/time-picker";
 
 export function VehicleBlockForm({
   vehicleId,
@@ -17,7 +18,7 @@ export function VehicleBlockForm({
     startDateIso: "",
     startTime: "00:00",
     endDateIso: "",
-    endTime: "23:59",
+    endTime: "23:45",
     reason: "",
   });
   const [error, setError] = useState<string | null>(null);
@@ -40,72 +41,71 @@ export function VehicleBlockForm({
     setError(null);
     startTransition(async () => {
       const res = await addVehicleBlock(vehicleId, form);
-      if (!res.ok) { setError(res.error); return; }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       setSuccess(true);
-      setForm({ startDateIso: "", startTime: "00:00", endDateIso: "", endTime: "23:59", reason: "" });
+      setForm({ startDateIso: "", startTime: "00:00", endDateIso: "", endTime: "23:45", reason: "" });
       router.refresh();
     });
   }
 
   if (!canWrite) {
     return (
-      <div className="rounded-sm border border-fog bg-white p-5">
-        <p className="eyebrow mb-2">BLOCK DATES</p>
-        <p className="text-sm text-stone">Read-only access. Ask a manager to block dates.</p>
-      </div>
+      <p className="text-sm text-stone">
+        Read-only access. Ask a manager to block dates.
+      </p>
     );
   }
 
   return (
-    <form onSubmit={submit} className="rounded-sm border border-fog bg-white p-5 space-y-3">
-      <p className="eyebrow">BLOCK DATES</p>
-      <p className="text-xs text-stone">
-        Blocks exclude the vehicle from bookings (maintenance, hold, relocation).
-        All fields are required.
+    <form onSubmit={submit} className="space-y-4">
+      <p className="text-xs leading-relaxed text-stone">
+        Blocks exclude this vehicle from bookings (maintenance, hold, or relocation). All fields are required.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-stone">Start date *</span>
-          <input
-            type="date"
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-stone">Start date *</span>
+          <DatePicker
+            ariaLabel="Block start date"
             value={form.startDateIso}
-            onChange={(e) => set("startDateIso", e.target.value)}
-            required
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            onChange={(v) => set("startDateIso", v)}
+            placeholder="Select start date"
+            mode="pickup"
           />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-stone">Start time (NZ) *</span>
-          <input
-            type="time"
+        </div>
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-stone">Start time (NZ) *</span>
+          <TimePicker
+            ariaLabel="Block start time"
             value={form.startTime}
-            onChange={(e) => set("startTime", e.target.value)}
-            required
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            onChange={(v) => set("startTime", v)}
           />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-stone">End date *</span>
-          <input
-            type="date"
+        </div>
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-stone">End date *</span>
+          <DatePicker
+            ariaLabel="Block end date"
             value={form.endDateIso}
-            onChange={(e) => set("endDateIso", e.target.value)}
-            required
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            onChange={(v) => set("endDateIso", v)}
+            placeholder="Select end date"
+            fallbackViewIso={form.startDateIso || undefined}
+            rangeStartIso={form.startDateIso || undefined}
+            mode="return"
           />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-stone">End time (NZ) *</span>
-          <input
-            type="time"
+        </div>
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-stone">End time (NZ) *</span>
+          <TimePicker
+            ariaLabel="Block end time"
             value={form.endTime}
-            onChange={(e) => set("endTime", e.target.value)}
-            required
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            onChange={(v) => set("endTime", v)}
+            align="right"
           />
-        </label>
+        </div>
         <label className="block sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-stone">Reason *</span>
+          <span className="mb-1.5 block text-xs font-medium text-stone">Reason *</span>
           <input
             type="text"
             value={form.reason}
@@ -113,18 +113,26 @@ export function VehicleBlockForm({
             required
             maxLength={200}
             placeholder="e.g. Scheduled service"
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            className="w-full rounded-2xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
           />
         </label>
       </div>
-      {error && <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{error}</p>}
-      {success && <p className="rounded-sm border border-success/40 bg-success/10 px-3 py-2 text-xs text-success">Block created.</p>}
+      {error && (
+        <p role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-900">
+          {error}
+        </p>
+      )}
+      {success && (
+        <p className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+          Vehicle block created.
+        </p>
+      )}
       <button
         type="submit"
         disabled={pending || !canSubmit}
-        className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+        className="rounded-full bg-rust px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
       >
-        {pending ? "Saving..." : "Block dates"}
+        {pending ? "Saving…" : "Block dates"}
       </button>
     </form>
   );

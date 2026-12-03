@@ -311,7 +311,7 @@ export async function createManualBooking(input: {
 
     for (const sel of selectedExtras) {
       const row = extraRows.find((r) => r.id === sel.extraId);
-      if (!row || row.name === "After-hours pickup") continue;
+      if (!row || row.name === "After-hours pickup / drop-off") continue;
       const unitPrice = row.flatPrice
         ? row.flatPrice
         : (row.pricePerDay ?? 0) * pricing.days;

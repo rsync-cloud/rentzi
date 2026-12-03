@@ -4,11 +4,37 @@ export async function getPromoCodes() {
   return prisma.promoCode.findMany({
     include: {
       redemptions: {
-        select: { discountAmount: true, createdAt: true },
+        include: {
+          booking: {
+            select: {
+              id: true,
+              reference: true,
+              status: true,
+              customer: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  user: { select: { email: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
       },
     },
     orderBy: { createdAt: "desc" },
   });
+}
+
+export function isPromoExpired(
+  promo: { endDate: Date | string | null | undefined },
+  now: Date = new Date(),
+): boolean {
+  if (!promo.endDate) return false;
+  const end = promo.endDate instanceof Date ? promo.endDate : new Date(promo.endDate);
+  if (Number.isNaN(end.getTime())) return false;
+  return end.getTime() < now.getTime();
 }
 
 export function promoStats(promo: {

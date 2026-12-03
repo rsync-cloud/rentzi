@@ -13,6 +13,7 @@ import {
 import { formatNZD } from "@/lib/format";
 import { InspectionModal } from "@/components/admin/inspection-modal";
 import { ExtendBookingModal } from "@/components/admin/extend-booking-modal";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
 
 type Role = "super_admin" | "manager" | "staff" | "read_only";
 
@@ -33,6 +34,20 @@ type Props = {
   pickupDateIso: string;
   returnDateIso: string;
 };
+
+const DOC_OPTIONS: readonly DropdownOption[] = [
+  { value: "invoice", label: "Invoice PDF" },
+  { value: "receipt", label: "Receipt PDF" },
+  { value: "agreement", label: "Rental Agreement PDF" },
+  { value: "bond", label: "Bond Details PDF" },
+];
+
+const PAYMENT_METHOD_OPTIONS: readonly DropdownOption[] = [
+  { value: "cash", label: "Cash" },
+  { value: "card", label: "Card (EFTPOS terminal)" },
+  { value: "eftpos", label: "EFTPOS" },
+  { value: "external", label: "Other / external" },
+];
 
 export function BookingActions({
   bookingId,
@@ -77,19 +92,45 @@ export function BookingActions({
     setError(null);
     startTransition(async () => {
       const res = await action();
-      if (!res.ok) { setError(res.error); return; }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       after?.();
       router.refresh();
     });
   }
 
+  async function handleSendDocument() {
+    setError(null);
+    setDocSentNotice(null);
+    setDocSending(true);
+    try {
+      const res = await sendBookingDocumentEmail(bookingId, docType);
+      if (!res.ok) {
+        setError(res.error);
+      } else {
+        setDocSentNotice("Sent " + docType + " PDF to " + res.email);
+        router.refresh();
+      }
+    } finally {
+      setDocSending(false);
+    }
+  }
+
   function onRefundSubmit(e: React.FormEvent) {
     e.preventDefault();
     const cents = Math.round(parseFloat(refundAmountStr) * 100);
-    if (!Number.isFinite(cents) || cents <= 0) { setError("Enter a valid refund amount."); return; }
+    if (!Number.isFinite(cents) || cents <= 0) {
+      setError("Enter a valid refund amount.");
+      return;
+    }
     run(
       () => refundBooking(bookingId, cents, refundReason.trim()),
-      () => { setRefundOpen(false); setRefundReason(""); },
+      () => {
+        setRefundOpen(false);
+        setRefundReason("");
+      },
     );
   }
 
@@ -100,7 +141,10 @@ export function BookingActions({
     (async () => {
       const res = await resendBookingConfirmation(bookingId);
       setResendPending(false);
-      if (!res.ok) { setError(res.error); return; }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       setResendEmail(res.email);
     })();
   }
@@ -109,7 +153,10 @@ export function BookingActions({
     setError(null);
     startTransition(async () => {
       const res = await markBalancePaid(bookingId, balanceMethod);
-      if (!res.ok) { setError(res.error); return; }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       setBalanceModalOpen(false);
       router.refresh();
     });
@@ -119,7 +166,10 @@ export function BookingActions({
     e.preventDefault();
     run(
       () => cancelBookingAdmin(bookingId, cancelReason.trim(), cancelRefundFull),
-      () => { setCancelOpen(false); setCancelReason(""); },
+      () => {
+        setCancelOpen(false);
+        setCancelReason("");
+      },
     );
   }
 
@@ -132,187 +182,167 @@ export function BookingActions({
   const showMarkReturned = canWrite && (status === "Hired" || status === "Overdue");
   const showClose = canWrite && status === "Returned";
   const showRefund = canManagePayments && refundableAmount > 0;
-  const anyAction = showMarkHired || showMarkReturned || showClose || showRefund || canCancel || showCollectBalance;
+  const showResend =
+    status === "Confirmed" ||
+    status === "Hired" ||
+    status === "Overdue" ||
+    status === "Returned" ||
+    status === "Closed";
+  const showExtend =
+    canManagePayments && (status === "Confirmed" || status === "Hired" || status === "Overdue");
 
-  if (!anyAction) {
-    return (
-      <div className="rounded-sm border border-fog bg-white p-5">
-      {canWrite && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-sm border border-fog bg-bone/50 p-3">
-          <span className="text-xs font-medium text-stone">Send document to customer:</span>
-          <select
-            aria-label="Document type to email"
-            value={docType}
-            onChange={(e) => setDocType(e.target.value as "invoice" | "receipt" | "agreement" | "bond")}
-            className="rounded-sm border border-fog bg-white px-2.5 py-1.5 text-xs text-ink"
-          >
-            <option value="invoice">Invoice PDF</option>
-            <option value="receipt">Receipt PDF</option>
-            <option value="agreement">Rental Agreement PDF</option>
-            <option value="bond">Bond Details PDF</option>
-          </select>
-          <button
-            type="button"
-            disabled={docSending || pending}
-            onClick={handleSendDocument}
-            className="rounded-sm border border-bush bg-bush px-3 py-1.5 text-xs font-medium text-bone hover:bg-bush/90 disabled:opacity-50"
-          >
-            {docSending ? "Sending..." : "Email PDF"}
-          </button>
-          {docSentNotice && (
-            <span className="text-xs font-medium text-success">{docSentNotice}</span>
-          )}
-          {error && <span className="text-xs font-medium text-error">{error}</span>}
-        </div>
-      )}
-
-        <p className="eyebrow mb-2">ACTIONS</p>
-        <p className="text-sm text-stone">
-          {role === "read_only"
-            ? "You have read-only access. Ask a manager to change this booking."
-            : "No actions available for this booking in its current state."}
-        </p>
-      </div>
-    );
-  }
-
-  async function handleSendDocument() {
-    setError(null);
-    setDocSentNotice(null);
-    setDocSending(true);
-    try {
-      const res = await sendBookingDocumentEmail(bookingId, docType);
-      if (!res.ok) {
-        setError(res.error);
-      } else {
-        setDocSentNotice(`Sent ${docType} PDF to ${res.email}`);
-        router.refresh();
-      }
-    } finally {
-      setDocSending(false);
-    }
-  }
+  const anyAction =
+    showMarkHired ||
+    showMarkReturned ||
+    showClose ||
+    showRefund ||
+    canCancel ||
+    showCollectBalance ||
+    showResend ||
+    showExtend;
 
   return (
-    <div className="rounded-sm border border-fog bg-white p-5">
-      <p className="eyebrow mb-3">ACTIONS</p>
+    <div className="space-y-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+      <div className="border-b border-fog pb-3">
+        <p className="eyebrow text-rust">OPERATIONS &amp; DOCUMENTS</p>
+        <h2 className="mt-1 font-display text-lg font-semibold text-ink">Booking Actions</h2>
+      </div>
+
       {canWrite && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-sm border border-fog bg-bone/50 p-3">
-          <span className="text-xs font-medium text-stone">Send document to customer:</span>
-          <select
-            aria-label="Document type to email"
-            value={docType}
-            onChange={(e) => setDocType(e.target.value as "invoice" | "receipt" | "agreement" | "bond")}
-            className="rounded-sm border border-fog bg-white px-2.5 py-1.5 text-xs text-ink"
-          >
-            <option value="invoice">Invoice PDF</option>
-            <option value="receipt">Receipt PDF</option>
-            <option value="agreement">Rental Agreement PDF</option>
-            <option value="bond">Bond Details PDF</option>
-          </select>
-          <button
-            type="button"
-            disabled={docSending || pending}
-            onClick={handleSendDocument}
-            className="rounded-sm border border-bush bg-bush px-3 py-1.5 text-xs font-medium text-bone hover:bg-bush/90 disabled:opacity-50"
-          >
-            {docSending ? "Sending..." : "Email PDF"}
-          </button>
+        <div className="space-y-2.5 rounded-2xl border border-fog bg-bone/50 p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-stone">
+            Email PDF Document
+          </p>
+          <div className="flex flex-col gap-2">
+            <CustomDropdown
+              ariaLabel="Document type to email"
+              value={docType}
+              options={DOC_OPTIONS}
+              onChange={(v) =>
+                setDocType(v as "invoice" | "receipt" | "agreement" | "bond")
+              }
+            />
+            <button
+              type="button"
+              disabled={docSending || pending}
+              onClick={handleSendDocument}
+              className="w-full rounded-full bg-bush px-4 py-2 text-xs font-semibold text-bone shadow-2xs transition-colors hover:bg-bush/90 disabled:opacity-50"
+            >
+              {docSending ? "Sending PDF..." : "Send PDF to customer"}
+            </button>
+          </div>
           {docSentNotice && (
-            <span className="text-xs font-medium text-success">{docSentNotice}</span>
+            <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-950">
+              {docSentNotice}
+            </p>
           )}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {showMarkHired && (
-          <button
-            onClick={() => setModalMode("pickup")}
-            disabled={pending}
-            className="rounded-sm bg-success px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
-          >
-            Check in
-          </button>
-        )}
-        {showMarkReturned && (
-          <button
-            onClick={() => setModalMode("return")}
-            disabled={pending}
-            className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60"
-          >
-            Check out
-          </button>
-        )}
-        {showClose && (
-          <button
-            onClick={() => run(() => markBookingClosed(bookingId))}
-            disabled={pending}
-            className="rounded-sm bg-bush px-4 py-2 text-sm font-medium text-bone hover:bg-bush-dark disabled:opacity-60"
-          >
-            Close booking
-          </button>
-        )}
-        {showCollectBalance && (
-          <button
-            onClick={() => setBalanceModalOpen(true)}
-            disabled={pending}
-            className="rounded-sm bg-warning px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
-          >
-            Collect balance {formatNZD(balanceDue)}
-          </button>
-        )}
-        {showRefund && (
-          <button
-            onClick={() => setRefundOpen(true)}
-            disabled={pending}
-            className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60"
-          >
-            Issue refund
-          </button>
-        )}
-        {(status === "Confirmed" || status === "Hired" || status === "Overdue" || status === "Returned" || status === "Closed") && (
-          <button
-            onClick={onResendConfirmation}
-            disabled={pending || resendPending}
-            className="rounded-sm border border-fog px-4 py-2 text-sm font-medium text-stone hover:border-stone hover:text-ink disabled:opacity-60"
-          >
-            {resendPending ? "Sending..." : "Resend confirmation email"}
-          </button>
-        )}
-        {canManagePayments && (status === "Confirmed" || status === "Hired" || status === "Overdue") && (
-          <button
-            onClick={() => setExtendOpen(true)}
-            disabled={pending}
-            className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60"
-          >
-            Extend booking
-          </button>
-        )}
-        {canCancel && (
-          <button
-            onClick={() => setCancelOpen(true)}
-            disabled={pending}
-            className="rounded-sm border border-error px-4 py-2 text-sm font-medium text-error hover:bg-error hover:text-white disabled:opacity-60"
-          >
-            Cancel booking
-          </button>
-        )}
-      </div>
-
-      {paidAmount > 0 && (
-        <p className="mt-3 text-xs text-stone">
-          Paid {formatNZD(paidAmount)} of {formatNZD(totalAmount)}
-          {isDepositPaid && balanceDue > 0 && (
-            <span className="ml-1 text-warning">· {formatNZD(balanceDue)} balance due</span>
-          )}
-          {" · "}
-          refundable {formatNZD(refundableAmount)}
+      {!anyAction ? (
+        <p className="rounded-2xl border border-fog bg-bone/40 p-3.5 text-xs text-stone">
+          {role === "read_only"
+            ? "You have read-only access. Ask a manager to modify this booking."
+            : "No lifecycle actions available for this booking in its current state."}
         </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {showMarkHired && (
+            <button
+              type="button"
+              onClick={() => setModalMode("pickup")}
+              disabled={pending}
+              className="w-full rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            >
+              Check in (Start hire)
+            </button>
+          )}
+          {showMarkReturned && (
+            <button
+              type="button"
+              onClick={() => setModalMode("return")}
+              disabled={pending}
+              className="w-full rounded-full bg-rust px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-60"
+            >
+              Check out (Vehicle return)
+            </button>
+          )}
+          {showClose && (
+            <button
+              type="button"
+              onClick={() => run(() => markBookingClosed(bookingId))}
+              disabled={pending}
+              className="w-full rounded-full bg-bush px-4 py-2.5 text-xs font-semibold text-bone shadow-2xs transition-colors hover:bg-bush/90 disabled:opacity-60"
+            >
+              Close &amp; finalize booking
+            </button>
+          )}
+          {showCollectBalance && (
+            <button
+              type="button"
+              onClick={() => setBalanceModalOpen(true)}
+              disabled={pending}
+              className="w-full rounded-full bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-amber-700 disabled:opacity-60"
+            >
+              Collect balance ({formatNZD(balanceDue)})
+            </button>
+          )}
+          {showExtend && (
+            <button
+              type="button"
+              onClick={() => setExtendOpen(true)}
+              disabled={pending}
+              className="w-full rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-white disabled:opacity-60"
+            >
+              Extend rental dates
+            </button>
+          )}
+          {showResend && (
+            <button
+              type="button"
+              onClick={onResendConfirmation}
+              disabled={pending || resendPending}
+              className="w-full rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-stone hover:bg-white disabled:opacity-60"
+            >
+              {resendPending ? "Sending email..." : "Resend confirmation email"}
+            </button>
+          )}
+          {showRefund && (
+            <button
+              type="button"
+              onClick={() => setRefundOpen(true)}
+              disabled={pending}
+              className="w-full rounded-full border border-fog bg-white px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink disabled:opacity-60"
+            >
+              Issue refund
+            </button>
+          )}
+          {canCancel && (
+            <button
+              type="button"
+              onClick={() => setCancelOpen(true)}
+              disabled={pending}
+              className="w-full rounded-full border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-60"
+            >
+              Cancel booking
+            </button>
+          )}
+        </div>
       )}
 
-      {error && <p className="mt-3 rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950"
+        >
+          {error}
+        </p>
+      )}
       {resendEmail && (
-        <p className="mt-3 rounded-sm border border-success/40 bg-success/10 px-3 py-2 text-xs text-success">
+        <p
+          role="status"
+          className="rounded-xl border border-emerald-400 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-950"
+        >
           Confirmation email sent to {resendEmail}
         </p>
       )}
@@ -347,29 +377,58 @@ export function BookingActions({
       )}
 
       {refundOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <form onSubmit={onRefundSubmit} className="w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl">
-            <h2 className="font-display text-lg font-semibold text-ink">Issue refund</h2>
-            <p className="mt-1 text-xs text-stone">Max refundable: {formatNZD(refundableAmount)}</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={onRefundSubmit}
+            className="w-full max-w-md rounded-3xl border border-fog bg-white p-6 shadow-2xl"
+          >
+            <p className="eyebrow text-rust">PAYMENT REFUND</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-ink">Issue refund</h2>
+            <p className="mt-1 text-xs text-stone">
+              Max refundable balance: <strong className="price-mono text-ink">{formatNZD(refundableAmount)}</strong>
+            </p>
             <div className="mt-4 space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-stone">Amount (NZD)</label>
-                <input type="number" min={0.01} step={0.01} max={refundableAmount / 100}
-                  value={refundAmountStr} onChange={(e) => setRefundAmountStr(e.target.value)}
-                  className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono" />
+                <label className="mb-1.5 block text-xs font-semibold text-stone">
+                  Amount (NZD)
+                </label>
+                <input
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  max={refundableAmount / 100}
+                  value={refundAmountStr}
+                  onChange={(e) => setRefundAmountStr(e.target.value)}
+                  className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm price-mono text-ink focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+                />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-stone">Reason (internal)</label>
-                <textarea value={refundReason} onChange={(e) => setRefundReason(e.target.value)}
-                  rows={2} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-                  placeholder="e.g. Late return discount" />
+                <label className="mb-1.5 block text-xs font-semibold text-stone">
+                  Reason (internal)
+                </label>
+                <textarea
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  rows={2}
+                  className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2 text-sm text-ink focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+                  placeholder="e.g. Early return adjustment"
+                />
               </div>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setRefundOpen(false)} disabled={pending} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60">
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRefundOpen(false)}
+                disabled={pending}
+                className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white disabled:opacity-60"
+              >
                 Cancel
               </button>
-              <button type="submit" disabled={pending} className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark disabled:opacity-60">
+              <button
+                type="submit"
+                disabled={pending}
+                className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+              >
                 {pending ? "Issuing..." : "Issue refund"}
               </button>
             </div>
@@ -378,30 +437,55 @@ export function BookingActions({
       )}
 
       {cancelOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <form onSubmit={onCancelSubmit} className="w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl">
-            <h2 className="font-display text-lg font-semibold text-ink">Cancel booking</h2>
-            <p className="mt-1 text-xs text-stone">This cannot be undone.</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={onCancelSubmit}
+            className="w-full max-w-md rounded-3xl border border-fog bg-white p-6 shadow-2xl"
+          >
+            <p className="eyebrow text-rose-800">IRREVERSIBLE ACTION</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-ink">Cancel booking</h2>
+            <p className="mt-1 text-xs text-stone">
+              This releases the vehicle allocation and marks the booking cancelled.
+            </p>
             <div className="mt-4 space-y-3">
               {refundableAmount > 0 && (
-                <label className="flex items-start gap-2 text-sm text-ink">
-                  <input type="checkbox" checked={cancelRefundFull}
-                    onChange={(e) => setCancelRefundFull(e.target.checked)} className="mt-1 h-4 w-4" />
+                <label className="flex items-start gap-2.5 rounded-2xl border border-fog bg-bone/60 p-3 text-xs font-medium text-ink">
+                  <input
+                    type="checkbox"
+                    checked={cancelRefundFull}
+                    onChange={(e) => setCancelRefundFull(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-rust"
+                  />
                   <span>Also refund {formatNZD(refundableAmount)} in full</span>
                 </label>
               )}
               <div>
-                <label className="mb-1 block text-xs font-medium text-stone">Reason</label>
-                <textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}
-                  rows={2} className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-                  placeholder="e.g. Customer request" />
+                <label className="mb-1.5 block text-xs font-semibold text-stone">
+                  Cancellation reason
+                </label>
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  rows={2}
+                  className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2 text-sm text-ink focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+                  placeholder="e.g. Customer requested cancellation"
+                />
               </div>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setCancelOpen(false)} disabled={pending} className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60">
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelOpen(false)}
+                disabled={pending}
+                className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white disabled:opacity-60"
+              >
                 Keep booking
               </button>
-              <button type="submit" disabled={pending} className="rounded-sm bg-error px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60">
+              <button
+                type="submit"
+                disabled={pending}
+                className="rounded-full bg-rose-600 px-5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
                 {pending ? "Cancelling..." : "Confirm cancellation"}
               </button>
             </div>
@@ -410,31 +494,32 @@ export function BookingActions({
       )}
 
       {balanceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div className="w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl">
-            <h2 className="font-display text-lg font-semibold text-ink">Collect balance</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl border border-fog bg-white p-6 shadow-2xl">
+            <p className="eyebrow text-amber-800">BALANCE COLLECTION</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-ink">Collect balance</h2>
             <p className="mt-1 text-xs text-stone">
-              Record {formatNZD(balanceDue)} as paid on this booking.
+              Record <strong className="price-mono text-ink">{formatNZD(balanceDue)}</strong> as paid on this booking.
             </p>
             <div className="mt-4">
-              <label className="mb-1 block text-xs font-medium text-stone">Payment method</label>
-              <select
+              <label className="mb-1.5 block text-xs font-semibold text-stone">
+                Payment method
+              </label>
+              <CustomDropdown
+                ariaLabel="Payment method"
                 value={balanceMethod}
-                onChange={(e) => setBalanceMethod(e.target.value as "cash" | "card" | "eftpos" | "external")}
-                className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-              >
-                <option value="cash">Cash</option>
-                <option value="card">Card (EFTPOS terminal)</option>
-                <option value="eftpos">EFTPOS</option>
-                <option value="external">Other / external</option>
-              </select>
+                options={PAYMENT_METHOD_OPTIONS}
+                onChange={(val) =>
+                  setBalanceMethod(val as "cash" | "card" | "eftpos" | "external")
+                }
+              />
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setBalanceModalOpen(false)}
                 disabled={pending}
-                className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60"
+                className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -442,7 +527,7 @@ export function BookingActions({
                 type="button"
                 onClick={onCollectBalance}
                 disabled={pending}
-                className="rounded-sm bg-warning px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+                className="rounded-full bg-amber-600 px-5 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
               >
                 {pending ? "Recording..." : `Confirm ${formatNZD(balanceDue)} collected`}
               </button>

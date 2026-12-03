@@ -254,3 +254,79 @@ export async function removeVehicleBlock(
   revalidatePath("/admin/calendar");
   return { ok: true };
 }
+
+const damageSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date required"),
+  odometer: z.coerce.number().int().min(0),
+  cost: z.coerce.number().int().min(0).optional().default(0),
+  provider: z.string().trim().max(120).optional().or(z.literal("")),
+  notes: z.string().trim().min(1, "Damage description required").max(1000),
+  photoUrls: z.string().trim().max(2000).optional().or(z.literal("")),
+});
+
+export async function addDamageRecord(
+  vehicleId: string,
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: "Unauthorized." };
+
+  const parsed = damageSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
+  }
+  const d = parsed.data;
+
+  const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
+  if (!vehicle) return { ok: false, error: "Vehicle not found." };
+
+  const photos = (d.photoUrls || "")
+    .split(/[\n,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const combinedNotes =
+    photos.length > 0
+      ? `${d.notes}\nPhotos: ${photos.join(", ")}`
+      : d.notes;
+
+  await prisma.maintenanceRecord.create({
+    data: {
+      vehicleId,
+      date: new Date(d.date),
+      odometer: d.odometer,
+      type: "Damage",
+      cost: d.cost,
+      provider: d.provider || null,
+      invoiceUrl: photos[0] || null,
+      notes: combinedNotes,
+    },
+  });
+
+  if (d.odometer > vehicle.odometer) {
+    await prisma.vehicle.update({
+      where: { id: vehicleId },
+      data: { odometer: d.odometer },
+    });
+  }
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "vehicle.add_damage_record",
+    entity: "Vehicle",
+    entityId: vehicleId,
+    after: {
+      date: d.date,
+      odometer: d.odometer,
+      cost: d.cost,
+      provider: d.provider || null,
+      notes: d.notes,
+      photos,
+    },
+  });
+
+  revalidatePath(`/admin/maintenance/${vehicleId}`);
+  revalidatePath("/admin/maintenance");
+  revalidatePath(`/admin/vehicles/${vehicleId}`);
+  return { ok: true };
+}

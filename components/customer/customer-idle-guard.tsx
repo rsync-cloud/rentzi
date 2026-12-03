@@ -1,25 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useIdleTimeout, broadcastIdleSignOut } from "@/lib/hooks/use-idle-timeout";
-import { INACTIVITY_TIMEOUT_MINUTES, INACTIVITY_TIMEOUT_MS, INACTIVITY_WARNING_MS } from "@/lib/auth/inactivity";
+import {
+  INACTIVITY_TIMEOUT_MINUTES,
+  INACTIVITY_TIMEOUT_MS,
+  INACTIVITY_WARNING_MS,
+} from "@/lib/auth/inactivity";
 
 function ActiveCustomerIdleTimer() {
-  const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
 
   const handleIdle = useCallback(async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
     setSigningOut(true);
     broadcastIdleSignOut();
     try {
       const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {}
-    router.push("/login?reason=idle");
-    router.refresh();
-  }, [router]);
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ]);
+    } catch {
+      // Proceed to login redirect even if signOut request fails
+    }
+    window.location.replace("/login?reason=idle");
+  }, []);
 
   const { showWarning, stayActive } = useIdleTimeout({
     timeoutMs: INACTIVITY_TIMEOUT_MS,
@@ -29,7 +38,7 @@ function ActiveCustomerIdleTimer() {
 
   if (signingOut) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
         <div className="rounded-2xl border border-fog bg-white p-6 shadow-xl">
           <p className="text-sm text-ink">Signing you out...</p>
         </div>
@@ -40,7 +49,7 @@ function ActiveCustomerIdleTimer() {
   if (!showWarning) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
       <div className="w-full max-w-sm rounded-2xl border border-fog bg-white p-6 shadow-xl">
         <p className="eyebrow text-warning">SESSION EXPIRING</p>
         <h2 className="mt-2 font-display text-lg font-semibold text-ink">Still there?</h2>

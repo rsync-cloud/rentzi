@@ -65,8 +65,35 @@ export async function submitQuote(
   const pickupAt = nzDateTimeToUtc(d.pickupDate, d.pickupTime);
   const returnAt = nzDateTimeToUtc(d.returnDate, d.returnTime);
 
-  if (pickupAt < new Date()) {
-    return { ok: false, error: "Pickup date is in the past." };
+  const now = new Date();
+  const todayNz = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Pacific/Auckland",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+
+  if (d.pickupDate < todayNz) {
+    return {
+      ok: false,
+      error: "Pickup date is in the past. Please choose today or a future pickup date.",
+    };
+  }
+
+  if (d.pickupDate === todayNz && pickupAt < now) {
+    return {
+      ok: false,
+      error:
+        "Selected pickup time for today has already passed in NZ time. Please choose a later pickup time or a future pickup date.",
+    };
+  }
+
+  if (returnAt <= pickupAt) {
+    return {
+      ok: false,
+      error:
+        "Return date and time must be after pickup date and time. Please update your return time or date.",
+    };
   }
 
   // Look up locations for OOH

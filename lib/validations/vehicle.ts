@@ -28,7 +28,7 @@ export const vehicleInputSchema = z.object({
   description: z.string().max(2000).optional().or(z.literal("")),
   features: z.array(z.string()).default([]),
   odometer: z.coerce.number().int().min(0),
-  fuelLevel: z.enum(["Empty", "Quarter", "Half", "Three-Quarter", "Full"]),
+  fuelLevel: z.enum(["Empty", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "Full"]),
   wofExpiry: z.string().min(1, "WOF expiry is required"),
   regoExpiry: z.string().min(1, "Registration expiry is required"),
   serviceDueDate: z.string().min(1, "Service due date is required"),

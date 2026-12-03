@@ -4,20 +4,33 @@ import { requireRead } from "@/lib/auth/guard";
 import { getReviewsForModeration, type ReviewStatus } from "@/lib/admin/reviews-data";
 import { formatDate } from "@/lib/format";
 import { ReviewRowControls } from "@/components/admin/review-row-controls";
+import { FieldHint } from "@/components/ui/field-hint";
 
 export const metadata = { title: "Reviews" };
 
-const TABS: { id: ReviewStatus | ""; label: string }[] = [
-  { id: "", label: "All" },
-  { id: "Pending", label: "Pending" },
-  { id: "Approved", label: "Approved" },
-  { id: "Rejected", label: "Rejected" },
+const TABS: { id: ReviewStatus | ""; label: string; hint: string }[] = [
+  { id: "", label: "All", hint: "View every customer review across all moderation states." },
+  {
+    id: "Pending",
+    label: "Pending",
+    hint: "Newly submitted reviews awaiting staff approval or rejection.",
+  },
+  {
+    id: "Approved",
+    label: "Approved",
+    hint: "Published reviews visible on the public customer site.",
+  },
+  {
+    id: "Rejected",
+    label: "Rejected",
+    hint: "Hidden reviews that will not appear publicly.",
+  },
 ];
 
 const STATUS_STYLES: Record<string, string> = {
-  Pending: "bg-warning/10 text-warning",
-  Approved: "bg-success/10 text-success",
-  Rejected: "bg-error/10 text-error",
+  Pending: "bg-amber-100 text-amber-900",
+  Approved: "bg-emerald-100 text-emerald-900",
+  Rejected: "bg-rose-100 text-rose-900",
 };
 
 export default async function ReviewsPage({
@@ -44,51 +57,79 @@ export default async function ReviewsPage({
   };
 
   return (
-    <div className="space-y-4">
-      <header>
-        <p className="eyebrow">REPUTATION</p>
-        <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">Reviews</h1>
+    <div className="space-y-6">
+      <header className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <p className="eyebrow text-rust">REPUTATION</p>
+        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+          Reviews
+        </h1>
         <p className="mt-1 text-sm text-stone">
-          {counts.all} total · {counts.pending} pending · {counts.approved} approved · {counts.rejected} rejected
+          {counts.all} total &middot; {counts.pending} pending &middot; {counts.approved} approved &middot;{" "}
+          {counts.rejected} rejected
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-1 text-xs">
+      <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-fog bg-white p-2.5 shadow-xs">
         {TABS.map((t) => {
           const active = statusFilter === t.id;
           const href = t.id ? `/admin/reviews?status=${t.id}` : "/admin/reviews";
           return (
-            <Link
-              key={t.id || "all"}
-              href={href}
-              className={`rounded-sm border px-3 py-1.5 ${
-                active ? "border-bush bg-bush text-bone" : "border-fog text-stone hover:border-stone"
-              }`}
-            >
-              {t.label} ({tabCount(t.id)})
-            </Link>
+            <span key={t.id || "all"} className="inline-flex items-center">
+              <Link
+                href={href}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-rust text-white shadow-2xs"
+                    : "text-stone hover:bg-bone hover:text-ink"
+                }`}
+              >
+                {t.label} ({tabCount(t.id)})
+              </Link>
+              <FieldHint text={t.hint} />
+            </span>
           );
         })}
       </div>
 
       {reviews.length === 0 ? (
-        <div className="rounded-sm border border-fog bg-white p-8 text-center text-sm text-stone">
-          No reviews{statusFilter ? ` with status "${statusFilter}"` : ""}.
+        <div className="rounded-3xl border border-fog bg-white px-6 py-14 text-center shadow-xs">
+          <h2 className="font-display text-lg font-semibold text-ink">
+            No reviews{statusFilter ? ` with status "${statusFilter}"` : ""}
+          </h2>
+          <p className="mt-1 text-xs text-stone">
+            {statusFilter
+              ? "Switch tabs to inspect reviews in other moderation states."
+              : "Customer rental reviews will appear here for moderation."}
+          </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {reviews.map((r) => (
-            <article key={r.id} className="rounded-sm border border-fog bg-white p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            <article
+              key={r.id}
+              className="rounded-3xl border border-fog bg-white p-5 shadow-xs transition-colors hover:bg-bone/20 sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs text-rust">
-                    {"★".repeat(r.rating)}
-                    {"☆".repeat(5 - r.rating)}
-                    <span className={`ml-2 rounded-sm px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${STATUS_STYLES[r.status] ?? ""}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="text-sm tracking-tight text-rust"
+                      aria-label={`${r.rating} out of 5 stars`}
+                    >
+                      {"★".repeat(r.rating)}
+                      {"☆".repeat(5 - r.rating)}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        STATUS_STYLES[r.status] ?? "bg-fog text-stone"
+                      }`}
+                    >
                       {r.status}
                     </span>
-                  </p>
-                  <h3 className="mt-1 text-base font-medium text-ink">{r.title ?? "(no title)"}</h3>
+                  </div>
+                  <h2 className="mt-1.5 font-display text-lg font-semibold text-ink">
+                    {r.title ?? "(no title)"}
+                  </h2>
                   <p className="mt-1 text-xs text-stone">
                     {r.customer.firstName} {r.customer.lastName}
                     {r.vehicle && ` · ${r.vehicle.make} ${r.vehicle.model} (${r.vehicle.rego})`}
@@ -103,10 +144,14 @@ export default async function ReviewsPage({
                   canWrite={canWrite}
                 />
               </div>
-              {r.body && <p className="mt-3 whitespace-pre-wrap text-sm text-stone">{r.body}</p>}
+              {r.body && (
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-stone">
+                  {r.body}
+                </p>
+              )}
               {r.adminResponse && (
-                <div className="mt-3 rounded-sm border-l-2 border-rust bg-bone p-3 text-sm">
-                  <p className="eyebrow mb-1">FERNDRIVE RESPONSE</p>
+                <div className="mt-4 rounded-2xl border-l-4 border-rust bg-bone/80 p-4 text-sm">
+                  <p className="eyebrow mb-1 text-rust">FERNDRIVE RESPONSE</p>
                   <p className="whitespace-pre-wrap text-ink">{r.adminResponse}</p>
                 </div>
               )}

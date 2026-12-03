@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
+import { DatePicker } from "@/components/customer/date-picker";
 
 const PRESETS = [
   { id: "7d", label: "7 days" },
@@ -9,12 +11,15 @@ const PRESETS = [
   { id: "mtd", label: "MTD" },
   { id: "qtd", label: "QTD" },
   { id: "ytd", label: "YTD" },
+  { id: "custom", label: "Custom" },
 ];
 
-// Reports cannot cover dates beyond "today" in NZ. Reports about the future
-// make no sense (zero data, meaningless period-over-period %). This cap is
-// client-side only - typing a future date directly in the URL still works
-// and the server renders it (that's an explicit override, not an accident).
+const GROUP_BY_OPTIONS: readonly DropdownOption[] = [
+  { value: "day", label: "Day" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+];
+
 function nzToday(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Pacific/Auckland",
@@ -37,9 +42,9 @@ function buildReportsUrl(
   };
 
   const p = new URLSearchParams();
-  if (merged.preset) p.set("preset", merged.preset);
+  if (merged.preset && merged.preset !== "custom") p.set("preset", merged.preset);
   if (merged.groupBy && merged.groupBy !== "day") p.set("groupBy", merged.groupBy);
-  if (!merged.preset) {
+  if (merged.preset === "custom" || (!merged.preset && (merged.from || merged.to))) {
     if (merged.from) p.set("from", merged.from);
     if (merged.to) p.set("to", merged.to);
   }
@@ -55,15 +60,19 @@ export function ReportsFilters({ fromIso, toIso }: { fromIso: string; toIso: str
 
   const explicitPreset = params.get("preset");
   const hasManualRange = params.has("from") || params.has("to");
-  const activePreset = explicitPreset ?? (hasManualRange ? null : "30d");
+  const activePreset = explicitPreset ?? (hasManualRange ? "custom" : "30d");
+  const showCustomDates = activePreset === "custom";
 
   const todayIso = nzToday();
-  // From caps at min(To, today). To caps at today. If a stale URL has
-  // future dates, the pickers refuse to pick NEW future dates but the
-  // current values still display (URL override remains honoured).
   const fromMax = toIso < todayIso ? toIso : todayIso;
 
   function setPreset(presetId: string) {
+    if (presetId === "custom") {
+      router.replace(
+        buildReportsUrl(params, { preset: "custom", from: fromIso, to: toIso }),
+      );
+      return;
+    }
     router.replace(
       buildReportsUrl(params, { preset: presetId, from: null, to: null }),
     );
@@ -74,8 +83,6 @@ export function ReportsFilters({ fromIso, toIso }: { fromIso: string; toIso: str
     let newFrom = key === "from" ? value : fromIso;
     let newTo = key === "to" ? value : toIso;
 
-    // Defense-in-depth: clamp both ends to today even if inputs are somehow
-    // bypassed (DevTools). Then resolve inverted ranges.
     if (newFrom > todayIso) newFrom = todayIso;
     if (newTo > todayIso) newTo = todayIso;
     if (newFrom > newTo) {
@@ -85,7 +92,7 @@ export function ReportsFilters({ fromIso, toIso }: { fromIso: string; toIso: str
 
     router.replace(
       buildReportsUrl(params, {
-        preset: null,
+        preset: "custom",
         from: newFrom,
         to: newTo,
       }),
@@ -97,59 +104,76 @@ export function ReportsFilters({ fromIso, toIso }: { fromIso: string; toIso: str
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-sm border border-fog bg-white p-3">
-      <div className="flex flex-wrap gap-1">
-        {PRESETS.map((p) => {
-          const active = activePreset === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPreset(p.id)}
-              className={`inline-flex items-center justify-center rounded-sm border px-3 py-1.5 text-xs leading-none ${
-                active
-                  ? "border-rust bg-rust text-white"
-                  : "border-fog text-stone hover:border-stone hover:text-ink"
-              }`}
-            >
-              {p.label}
-            </button>
-          );
-        })}
+    <div className="rounded-3xl border border-fog bg-white p-4 shadow-xs sm:px-5 sm:py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 xl:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex shrink-0 flex-wrap items-center gap-1 rounded-full border border-fog bg-bone/70 p-1">
+            {PRESETS.map((p) => {
+              const active = activePreset === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPreset(p.id)}
+                  className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold leading-none transition-colors ${
+                    active
+                      ? "bg-rust text-white shadow-2xs"
+                      : "text-stone hover:bg-white hover:text-ink"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {showCustomDates && (
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <div className="inline-flex shrink-0 items-center gap-1.5 text-xs">
+                <span className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-stone">
+                  From
+                </span>
+                <div className="w-[146px]">
+                  <DatePicker
+                    ariaLabel="Report from date"
+                    value={fromIso}
+                    max={fromMax}
+                    onChange={(v) => setDate("from", v)}
+                    placeholder="From date"
+                  />
+                </div>
+              </div>
+
+              <div className="inline-flex shrink-0 items-center gap-1.5 text-xs">
+                <span className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-stone">
+                  To
+                </span>
+                <div className="w-[146px]">
+                  <DatePicker
+                    ariaLabel="Report to date"
+                    value={toIso}
+                    min={fromIso}
+                    max={todayIso}
+                    fallbackViewIso={fromIso}
+                    rangeStartIso={fromIso}
+                    onChange={(v) => setDate("to", v)}
+                    placeholder="To date"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="w-[125px] shrink-0">
+          <CustomDropdown
+            ariaLabel="Group report by"
+            value={groupBy}
+            options={GROUP_BY_OPTIONS}
+            onChange={setGroupBy}
+          />
+        </div>
       </div>
-      <label className="text-xs">
-        From{" "}
-        <input
-          type="date"
-          value={fromIso}
-          max={fromMax}
-          onChange={(e) => setDate("from", e.target.value)}
-          className="rounded-sm border border-fog bg-bone px-2 py-1 text-xs"
-        />
-      </label>
-      <label className="text-xs">
-        To{" "}
-        <input
-          type="date"
-          value={toIso}
-          min={fromIso}
-          max={todayIso}
-          onChange={(e) => setDate("to", e.target.value)}
-          className="rounded-sm border border-fog bg-bone px-2 py-1 text-xs"
-        />
-      </label>
-      <label className="text-xs">
-        Group by{" "}
-        <select
-          value={groupBy}
-          onChange={(e) => setGroupBy(e.target.value)}
-          className="rounded-sm border border-fog bg-bone px-2 py-1 text-xs"
-        >
-          <option value="day">Day</option>
-          <option value="week">Week</option>
-          <option value="month">Month</option>
-        </select>
-      </label>
     </div>
   );
 }

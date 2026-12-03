@@ -36,7 +36,7 @@ export function ExtrasForm({
 }) {
   const router = useRouter();
   const visibleExtras = extras.filter(
-    (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup",
+    (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup / drop-off",
   );
   const [sel, setSel] = useState<Record<string, number>>(
     Object.fromEntries(initial.map((i) => [i.extraId, i.quantity])),

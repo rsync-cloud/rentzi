@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ } from "@/lib/nz-time";
 import { getLengthDiscountTiers } from "@/lib/discounts";
+import { getBusinessHours, getOutOfHoursFeeCents } from "@/lib/business-hours";
 import { QuoteForm } from "@/components/customer/quote-form";
 
 export const metadata = { title: "Get a quote" };
@@ -88,9 +89,11 @@ export default async function QuotePage({
     }
   }
 
-  const [categories, lengthTiers] = await Promise.all([
+  const [categories, lengthTiers, businessHours, outOfHoursFeeCents] = await Promise.all([
     prisma.vehicleCategory.findMany({ orderBy: { name: "asc" } }),
     getLengthDiscountTiers(),
+    getBusinessHours(),
+    getOutOfHoursFeeCents(),
   ]);
 
   const categoryOptions = categories.map((c) => ({
@@ -139,7 +142,7 @@ export default async function QuotePage({
 
         <div className="lg:col-span-6">
           <div className="rounded-2xl border border-fog bg-white p-6 shadow-md sm:p-7">
-            <QuoteForm categories={categoryOptions} lengthTiers={lengthTiers} />
+            <QuoteForm categories={categoryOptions} lengthTiers={lengthTiers} businessHours={businessHours} outOfHoursFeeCents={outOfHoursFeeCents} />
           </div>
         </div>
       </div>

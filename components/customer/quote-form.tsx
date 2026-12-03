@@ -9,6 +9,26 @@ import { formatNZD } from "@/lib/format";
 
 type CategoryOption = { slug: string; name: string; defaultDailyRate: number };
 type Tier = { minDays: number; type: "Fixed" | "Percent"; value: number };
+type DayKey = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
+type HoursMap = Record<DayKey, [string, string]>;
+type BusinessHoursMap = Record<string, HoursMap>;
+
+const DAY_KEYS: DayKey[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+function checkOohForDateTime(
+  dateIso: string,
+  timeHM: string,
+  locationHours: HoursMap | undefined,
+): { isOoh: boolean; rangeLabel: string | null } {
+  if (!dateIso || !timeHM || !locationHours) return { isOoh: false, rangeLabel: null };
+  const [y, m, d] = dateIso.split("-").map(Number);
+  if (!y || !m || !d) return { isOoh: false, rangeLabel: null };
+  const dayKey = DAY_KEYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const range = locationHours[dayKey];
+  if (!range) return { isOoh: true, rangeLabel: "Closed" };
+  const isOoh = timeHM < range[0] || timeHM >= range[1];
+  return { isOoh, rangeLabel: `${range[0]}–${range[1]}` };
+}
 
 function todayIso(): string {
   const d = new Date();
@@ -22,9 +42,13 @@ function isValidEmail(v: string): boolean {
 export function QuoteForm({
   categories,
   lengthTiers,
+  businessHours = {},
+  outOfHoursFeeCents = 5000,
 }: {
   categories: CategoryOption[];
   lengthTiers: Tier[];
+  businessHours?: BusinessHoursMap;
+  outOfHoursFeeCents?: number;
 }) {
   const [state, formAction, pending] = useActionState<QuoteState, FormData>(
     submitQuote,
@@ -84,11 +108,37 @@ export function QuoteForm({
     }
 
     const differentReturnFee = pickupLocation !== returnLocation ? 7500 : 0;
-    const subtotal = base - discountAmount + differentReturnFee;
+    const pickupCheck = checkOohForDateTime(pickupDate, pickupTime, businessHours[pickupLocation]);
+    const returnCheck = checkOohForDateTime(returnDate, returnTime, businessHours[returnLocation]);
+    const oohEvents = (pickupCheck.isOoh ? 1 : 0) + (returnCheck.isOoh ? 1 : 0);
+    const outOfHoursFee = oohEvents * outOfHoursFeeCents;
+    const subtotal = base - discountAmount + differentReturnFee + outOfHoursFee;
     const gst = Math.round((subtotal * 0.15) / 1.15);
 
-    return { base, discountAmount, discountLabel, differentReturnFee, subtotal, gst };
-  }, [category, days, lengthTiers, pickupLocation, returnLocation]);
+    return {
+      base,
+      discountAmount,
+      discountLabel,
+      differentReturnFee,
+      outOfHoursFee,
+      pickupCheck,
+      returnCheck,
+      subtotal,
+      gst,
+    };
+  }, [
+    category,
+    days,
+    lengthTiers,
+    pickupLocation,
+    returnLocation,
+    pickupDate,
+    pickupTime,
+    returnDate,
+    returnTime,
+    businessHours,
+    outOfHoursFeeCents,
+  ]);
 
   const minToday = todayIso();
   const displayServerError =
@@ -372,6 +422,22 @@ export function QuoteForm({
                 <span className="price-mono font-medium text-ink">
                   {formatNZD(estimate.differentReturnFee)}
                 </span>
+              </div>
+            )}
+            {estimate.outOfHoursFee > 0 && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs text-amber-900">
+                  <span>Out-of-hours pickup/return fee</span>
+                  <span className="price-mono font-medium">
+                    {formatNZD(estimate.outOfHoursFee)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-stone">
+                  {estimate.pickupCheck.isOoh &&
+                    `Pickup at ${pickupLocation} (${pickupTime}) is outside branch hours${estimate.pickupCheck.rangeLabel ? ` (${estimate.pickupCheck.rangeLabel})` : ""}. `}
+                  {estimate.returnCheck.isOoh &&
+                    `Return at ${returnLocation} (${returnTime}) is outside branch hours${estimate.returnCheck.rangeLabel ? ` (${estimate.returnCheck.rangeLabel})` : ""}.`}
+                </p>
               </div>
             )}
             <div className="mt-1.5 flex items-baseline justify-between border-t border-bush/20 pt-2 text-sm">

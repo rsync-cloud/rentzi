@@ -87,25 +87,32 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     for (const sel of input.extras) {
       const row = extraRows.find((r) => r.id === sel.extraId);
       if (!row) continue;
-      // "Additional driver" is handled via hasSecondDriver flag
-      // "After-hours pickup" is deprecated - computePricing auto-adds the
-      // real OOH fee below based on actual booking time. Skip to prevent
-      // double-charge on any stale drafts.
+      // "Additional driver" is handled via hasSecondDriver flag.
+      // "After-hours pickup / drop-off" (and legacy "After-hours pickup") is
+      // auto-computed from branch hours via computeOutOfHoursFee.
       if (row.name === "Additional driver") continue;
-      if (row.name === "After-hours pickup") continue;
+      if (row.name === "After-hours pickup / drop-off" || row.name === "After-hours pickup") continue;
 
-      const amt = row.flatPrice
-        ? row.flatPrice * sel.quantity
-        : (row.pricePerDay ?? 0) * days * sel.quantity;
-      extrasAmount += amt;
+      const hours = Math.max(
+        1,
+        Math.ceil((input.returnDate.getTime() - input.pickupDate.getTime()) / 3_600_000),
+      );
 
+      let amt = 0;
       let label = row.name;
-      if (!row.flatPrice) {
+      if (row.flatPrice !== null && row.flatPrice !== undefined) {
+        amt = row.flatPrice * sel.quantity;
+        if (sel.quantity > 1) label += ` x ${sel.quantity}`;
+      } else if (row.pricePerHour !== null && row.pricePerHour !== undefined) {
+        amt = row.pricePerHour * hours * sel.quantity;
+        label += ` x ${hours} hr${hours === 1 ? "" : "s"}`;
+        if (sel.quantity > 1) label += ` x ${sel.quantity}`;
+      } else {
+        amt = (row.pricePerDay ?? 0) * days * sel.quantity;
         label += ` x ${days} day${days === 1 ? "" : "s"}`;
         if (sel.quantity > 1) label += ` x ${sel.quantity}`;
-      } else if (sel.quantity > 1) {
-        label += ` x ${sel.quantity}`;
       }
+      extrasAmount += amt;
       extrasBreakdown.push({ label, amount: amt });
     }
   }

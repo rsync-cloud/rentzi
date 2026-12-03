@@ -13,21 +13,25 @@ export function TogglePromoButton({ promoId, active }: { promoId: string; active
     setError(null);
     startTransition(async () => {
       const res = await togglePromoCodeActive(promoId);
-      if (!res.ok) { setError(res.error); return; }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       router.refresh();
     });
   }
 
   return (
-    <div className="text-right">
+    <div className="inline-flex flex-col items-end">
       <button
+        type="button"
         onClick={toggle}
         disabled={pending}
-        className="rounded-sm border border-fog px-2.5 py-1 text-xs text-stone hover:border-stone hover:text-ink disabled:opacity-60"
+        className="rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust disabled:cursor-not-allowed disabled:opacity-50"
       >
         {pending ? "…" : active ? "Deactivate" : "Activate"}
       </button>
-      {error && <p className="mt-1 text-[10px] text-error">{error}</p>}
+      {error && <p className="mt-1 text-[10px] font-medium text-rose-800">{error}</p>}
     </div>
   );
 }

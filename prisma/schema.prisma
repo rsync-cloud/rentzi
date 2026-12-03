@@ -317,6 +317,7 @@ model Extra {
   name                 String   @unique
   description          String?
   pricePerDay          Int?
+  pricePerHour         Int?
   flatPrice            Int?
   applicableCategories String[] @default([])
   sortOrder            Int      @default(0)

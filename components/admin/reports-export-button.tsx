@@ -36,9 +36,10 @@ export function ReportsExportButton({
 
   return (
     <button
+      type="button"
       onClick={download}
       disabled={pending}
-      className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60"
+      className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust disabled:opacity-60"
     >
       {pending ? "Exporting..." : "Export CSV"}
     </button>

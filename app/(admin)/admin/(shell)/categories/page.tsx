@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 import { formatNZD } from "@/lib/format";
 import { CategoryRateEditor } from "@/components/admin/category-rate-editor";
+import { FieldHint } from "@/components/ui/field-hint";
 
 export const metadata = { title: "Category rates" };
 
@@ -28,66 +29,69 @@ export default async function CategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="eyebrow">FLEET</p>
-        <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">
+      <header className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <p className="eyebrow text-rust">FLEET</p>
+        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
           Category rates
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-stone">
-          The daily rate below is used for <strong className="text-ink">instant quote
-          estimates</strong> on the public site. Each vehicle also has its own
-          individual rate, which is what a customer actually pays when they book
-          a specific vehicle. The category rate is the estimate shown to a
-          customer before they choose a vehicle.
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone">
+          The daily rate below powers <strong className="text-ink">instant quote estimates</strong> on the public site. Individual vehicles keep their own daily rates for specific bookings.
         </p>
-        <p className="mt-2 max-w-2xl text-xs text-stone">
-          Example: a Compact category rate of {formatNZD(5500)} means a
-          &quot;Compact&quot; quote for 3 days shows{" "}
-          {formatNZD(5500 * 3)} (before discounts and out-of-hours fees).
-          Actual booking price depends on the specific vehicle selected.
+        <p className="mt-2 max-w-2xl rounded-2xl bg-bone/80 px-3.5 py-2.5 text-xs text-stone">
+          <strong className="text-ink">Example:</strong> A Compact daily rate of {formatNZD(5500)} produces a 3-day quote estimate of{" "}
+          <span className="price-mono font-semibold text-ink">{formatNZD(5500 * 3)}</span> before discounts and out-of-hours fees.
         </p>
       </header>
 
-      <div className="rounded-sm border border-fog bg-bone px-4 py-3 text-xs text-stone">
-        <strong className="text-ink">Scope:</strong> changing a rate affects{" "}
-        <strong className="text-ink">new quotes only</strong>. Existing quotes
-        and confirmed bookings keep the rate they were created at (quotes store
-        their own total; bookings recompute from the vehicle rate). Historical
-        documents are never retroactively repriced.
+      <div className="rounded-3xl border border-fog bg-bone/70 px-5 py-4 text-xs leading-relaxed text-stone shadow-2xs">
+        <strong className="text-ink">Scope:</strong> Rate updates apply to{" "}
+        <strong className="text-ink">new quotes only</strong>. Existing quotes and confirmed bookings preserve their original pricing and are never retroactively repriced.
       </div>
 
-      <div className="overflow-hidden rounded-sm border border-fog bg-white">
+      <div className="overflow-x-auto rounded-3xl border border-fog bg-white shadow-xs">
         <table className="w-full text-left text-sm">
-          <thead className="bg-bone text-xs uppercase tracking-wider text-stone">
+          <thead className="border-b border-fog bg-bone/80 text-[11px] font-semibold uppercase tracking-wider text-stone">
             <tr>
-              <th className="p-3">Category</th>
-              <th className="p-3">Slug</th>
-              <th className="p-3 text-center">Vehicles</th>
-              <th className="p-3 text-right">Daily rate (NZD)</th>
-              <th className="p-3"></th>
+              <th className="p-3.5">Category</th>
+              <th className="p-3.5">Slug</th>
+              <th className="p-3.5 text-center">
+                <span className="inline-flex items-center justify-center">
+                  Vehicles
+                  <FieldHint text="Active fleet vehicles assigned to this category." />
+                </span>
+              </th>
+              <th className="p-3.5 text-right">
+                <span className="inline-flex items-center justify-end">
+                  Daily rate (NZD)
+                  <FieldHint text="Default daily rate used for instant public quote estimates in NZD." />
+                </span>
+              </th>
+              <th className="p-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-fog/70">
             {categories.map((cat) => (
-              <tr key={cat.id} className="border-t border-fog">
-                <td className="p-3 text-ink">{cat.name}</td>
-                <td className="p-3 font-mono text-xs text-stone">{cat.slug}</td>
-                <td className="p-3 text-center text-xs text-stone">
+              <tr key={cat.id} className="transition-colors hover:bg-bone/30">
+                <td className="p-3.5 font-semibold text-ink">{cat.name}</td>
+                <td className="p-3.5 font-mono text-xs text-stone">{cat.slug}</td>
+                <td className="p-3.5 text-center text-xs">
                   {cat._count.vehicles > 0 ? (
                     <Link
                       href={`/admin/vehicles?category=${cat.slug}`}
-                      className="text-rust hover:underline"
+                      className="inline-flex items-center rounded-full bg-bone px-2.5 py-0.5 font-semibold text-rust transition-colors hover:bg-rust hover:text-white"
                     >
                       {cat._count.vehicles}
                     </Link>
                   ) : (
-                    <span>0</span>
+                    <span className="rounded-full bg-fog/70 px-2.5 py-0.5 text-xs font-medium text-stone">
+                      0
+                    </span>
                   )}
                 </td>
-                <td className="p-3 text-right price-mono text-xs text-ink">
+                <td className="whitespace-nowrap p-3.5 text-right price-mono text-xs font-semibold text-ink">
                   {formatNZD(cat.defaultDailyRate)}
                 </td>
-                <td className="p-3 text-right">
+                <td className="whitespace-nowrap p-3.5 text-right">
                   <CategoryRateEditor
                     categoryId={cat.id}
                     categoryName={cat.name}
@@ -101,8 +105,11 @@ export default async function CategoriesPage() {
       </div>
 
       <p className="text-xs text-stone">
-        <strong className="text-ink">Note:</strong> rate changes are audit-logged.
-        See <Link href="/admin/audit-log?entity=VehicleCategory" className="text-rust hover:underline">audit log</Link> for history.
+        <strong className="text-ink">Audit trail:</strong> Rate changes are recorded automatically. View history in the{" "}
+        <Link href="/admin/audit-log?entity=VehicleCategory" className="font-semibold text-rust hover:underline">
+          audit log
+        </Link>
+        .
       </p>
     </div>
   );

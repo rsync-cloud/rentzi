@@ -93,12 +93,9 @@ export async function getVehicleMaintenanceData(vehicleId: string) {
       take: 50,
     }),
     prisma.vehicleBlock.findMany({
-      where: {
-        vehicleId,
-        endDate: { gte: new Date(Date.now() - 7 * 86_400_000) },
-      },
-      orderBy: { startDate: "asc" },
-      take: 20,
+      where: { vehicleId },
+      orderBy: { startDate: "desc" },
+      take: 50,
     }),
   ]);
   if (!vehicle) return null;

@@ -7,7 +7,17 @@ import {
   markBookingReturned,
   requestInspectionPhotoUploadUrls,
 } from "@/app/(admin)/admin/(shell)/bookings/actions";
-import { FUEL_LEVELS, fuelDropPercent, hoursLate, suggestedLateDays, type FuelLevel } from "@/lib/booking-inspection";
+import {
+  FUEL_LEVELS,
+  fuelDropPercent,
+  formatFuelLevelWithPercent,
+  fuelLevelIndex,
+  hoursLate,
+  normalizeFuelLevel,
+  suggestedLateDays,
+  type FuelLevel,
+} from "@/lib/booking-inspection";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
 
 type Props = {
   mode: "pickup" | "return";
@@ -23,6 +33,11 @@ type Props = {
   onClose: () => void;
 };
 
+const FUEL_DROPDOWN_OPTIONS: readonly DropdownOption[] = FUEL_LEVELS.map((lvl) => ({
+  value: lvl,
+  label: formatFuelLevelWithPercent(lvl),
+}));
+
 export function InspectionModal({
   mode,
   bookingId,
@@ -32,7 +47,6 @@ export function InspectionModal({
   currentVehicleOdometer,
   pickupOdometer,
   pickupFuelLevel,
-  pickupDateIso,
   returnDateIso,
   onClose,
 }: Props) {
@@ -41,10 +55,11 @@ export function InspectionModal({
     mode === "pickup"
       ? String(currentVehicleOdometer)
       : String(Math.max(currentVehicleOdometer, pickupOdometer ?? 0));
+  const normalizedPickupFuel = normalizeFuelLevel(pickupFuelLevel);
   const defaultFuel: FuelLevel =
     mode === "pickup"
       ? "Full"
-      : ((pickupFuelLevel as FuelLevel | null) ?? "Full");
+      : (normalizedPickupFuel ?? "Full");
 
   const [odometer, setOdometer] = useState(defaultOdometer);
   const [fuelLevel, setFuelLevel] = useState<FuelLevel>(defaultFuel);
@@ -60,7 +75,6 @@ export function InspectionModal({
   const odometerValid = !isNaN(odometerNum) && odometerNum >= minOdometer;
   const canSubmit = odometerValid && !uploading && !pending;
 
-  // Return-mode calculations
   const kmDriven =
     mode === "return" && pickupOdometer != null && odometerValid
       ? odometerNum - pickupOdometer
@@ -149,25 +163,28 @@ export function InspectionModal({
   const confirmLabel = mode === "pickup" ? "Confirm check-in" : "Confirm check-out";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
-      <div className="w-full max-w-lg overflow-y-auto rounded-sm border border-fog bg-white p-6 shadow-xl" style={{ maxHeight: "90vh" }}>
-        <div className="mb-4">
-          <p className="eyebrow">{mode === "pickup" ? "CHECK-IN" : "CHECK-OUT"}</p>
-          <h2 className="mt-1 font-display text-lg font-semibold text-ink">{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-xs">
+      <div
+        className="w-full max-w-lg overflow-y-auto rounded-3xl border border-fog bg-white p-6 shadow-2xl"
+        style={{ maxHeight: "90vh" }}
+      >
+        <div className="mb-4 border-b border-fog pb-3">
+          <p className="eyebrow text-rust">{mode === "pickup" ? "CHECK-IN" : "CHECK-OUT"}</p>
+          <h2 className="mt-1 font-display text-xl font-semibold text-ink">{title}</h2>
           <p className="mt-1 text-xs text-stone">
-            {reference} · {vehicleName} ({vehicleRego})
+            {reference} &middot; {vehicleName} ({vehicleRego})
           </p>
         </div>
 
         {mode === "return" && pickupOdometer == null && (
-          <div className="mb-3 rounded-sm border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">
-            Pickup odometer was not recorded - no km-driven calculation available.
+          <div className="mb-3 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+            Pickup odometer was not recorded — no km-driven calculation available.
           </div>
         )}
 
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">
+            <label className="mb-1.5 block text-xs font-semibold text-stone">
               Odometer reading (km) <span className="text-rust">*</span>
             </label>
             <input
@@ -175,85 +192,105 @@ export function InspectionModal({
               min={minOdometer}
               value={odometer}
               onChange={(e) => setOdometer(e.target.value)}
-              className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+              className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm price-mono text-ink focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
             />
             <p className="mt-1 text-[11px] text-stone">
-              Must be ≥ {minOdometer.toLocaleString()} km
-              {mode === "return" && pickupOdometer != null && ` (pickup reading)`}
+              Must be at least {minOdometer.toLocaleString()} km
+              {mode === "return" && pickupOdometer != null && " (pickup reading)"}
             </p>
             {mode === "return" && kmDriven != null && (
-              <p className="mt-1 text-[11px] text-success">
+              <p className="mt-1 text-[11px] font-medium text-emerald-800">
                 Distance driven: <strong>{kmDriven.toLocaleString()} km</strong>
               </p>
             )}
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">
-              Fuel level <span className="text-rust">*</span>
+            <label className="mb-1.5 block text-xs font-semibold text-stone">
+              Fuel level (8 sections) <span className="text-rust">*</span>
             </label>
-            <select
+            <CustomDropdown
+              ariaLabel="Fuel level"
               value={fuelLevel}
-              onChange={(e) => setFuelLevel(e.target.value as FuelLevel)}
-              className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
-            >
-              {FUEL_LEVELS.map((lvl) => (
-                <option key={lvl} value={lvl}>{lvl}</option>
-              ))}
-            </select>
+              options={FUEL_DROPDOWN_OPTIONS}
+              onChange={(val) => setFuelLevel(val as FuelLevel)}
+            />
             {mode === "return" && pickupFuelLevel && (
-              <p className="mt-1 text-[11px] text-stone">
-                Pickup fuel level: {pickupFuelLevel}
-                {fuelDrop > 0 && (
-                  <span className="ml-2 text-warning">
-                    · {fuelDrop}% lower (may require refuelling charge)
+              <p className="mt-1.5 text-[11px] text-stone">
+                Pickup fuel level:{" "}
+                <strong className="text-ink">{formatFuelLevelWithPercent(normalizedPickupFuel ?? pickupFuelLevel)}</strong>
+                {normalizedPickupFuel == null && (
+                  <span className="ml-2 font-semibold text-rose-800">
+                    &middot; Unrecognized fuel value in record
                   </span>
                 )}
+                {normalizedPickupFuel != null && fuelDrop > 0 && (
+                  <span className="ml-2 font-semibold text-amber-900">
+                    &middot; {fuelDrop}% lower (may require refuelling charge)
+                  </span>
+                )}
+                {normalizedPickupFuel != null &&
+                  fuelDrop === 0 &&
+                  fuelLevelIndex(fuelLevel) === fuelLevelIndex(normalizedPickupFuel) && (
+                    <span className="ml-2 font-semibold text-emerald-800">
+                      &middot; Matches pickup level
+                    </span>
+                  )}
+                {normalizedPickupFuel != null &&
+                  fuelDrop === 0 &&
+                  fuelLevelIndex(fuelLevel) > fuelLevelIndex(normalizedPickupFuel) && (
+                    <span className="ml-2 font-semibold text-emerald-800">
+                      &middot; Higher than pickup level
+                    </span>
+                  )}
               </p>
             )}
           </div>
 
           {mode === "return" && hoursPastDue > 0 && (
-            <div className="rounded-sm border border-warning/40 bg-warning/5 px-3 py-2 text-xs">
-              <p className="text-warning">
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs">
+              <p className="font-medium text-amber-950">
                 Returned <strong>{Math.round(hoursPastDue)} hour{Math.round(hoursPastDue) === 1 ? "" : "s"}</strong> past scheduled return.
               </p>
               {lateDays > 0 ? (
                 <p className="mt-1 text-stone">
-                  Suggested late-fee: <strong>{lateDays} × daily rate</strong>. Issue via &quot;Issue refund&quot; on the booking if charging.
+                  Suggested late-fee: <strong>{lateDays} &times; daily rate</strong>. Issue via &ldquo;Issue refund&rdquo; on the booking if charging.
                 </p>
               ) : (
-                <p className="mt-1 text-stone">Within 1-hour grace period - no fee suggested.</p>
+                <p className="mt-1 text-stone">Within 1-hour grace period — no fee suggested.</p>
               )}
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">
-              Damage photos <span className="text-stone/60">(optional, max 8)</span>
+            <label className="mb-1.5 block text-xs font-semibold text-stone">
+              Damage photos <span className="text-stone/70">(optional, max 8)</span>
             </label>
             <div className="grid grid-cols-4 gap-2">
               {photoPreviews.map((p) => (
-                <div key={p.path} className="relative aspect-square overflow-hidden rounded-sm border border-fog bg-bone">
+                <div
+                  key={p.path}
+                  className="relative aspect-square overflow-hidden rounded-xl border border-fog bg-bone"
+                >
                   {p.signedReadUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.signedReadUrl} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center text-[10px] text-stone">
-                      ✓ uploaded
+                      Uploaded
                     </div>
                   )}
                   <button
                     type="button"
                     onClick={() => removePhoto(p.path)}
-                    className="absolute right-1 top-1 rounded-sm bg-error px-1.5 py-0.5 text-[10px] font-medium text-white"
+                    className="absolute right-1 top-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white"
                   >
-                    ×
+                    &times;
                   </button>
                 </div>
               ))}
               {photoPaths.length < 8 && (
-                <label className="flex aspect-square cursor-pointer items-center justify-center rounded-sm border border-dashed border-fog text-xs text-stone hover:border-stone">
+                <label className="flex aspect-square cursor-pointer items-center justify-center rounded-xl border border-dashed border-fog text-xs font-semibold text-stone transition-colors hover:border-stone hover:text-ink">
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -262,15 +299,15 @@ export function InspectionModal({
                     onChange={(e) => e.target.files && handleFiles(e.target.files)}
                     disabled={uploading}
                   />
-                  {uploading ? "…" : "+"}
+                  {uploading ? "..." : "+"}
                 </label>
               )}
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone">
-              Notes <span className="text-stone/60">(optional)</span>
+            <label className="mb-1.5 block text-xs font-semibold text-stone">
+              Notes <span className="text-stone/70">(optional)</span>
             </label>
             <textarea
               value={notes}
@@ -278,13 +315,16 @@ export function InspectionModal({
               rows={2}
               maxLength={1000}
               placeholder="e.g. small scratch on rear bumper"
-              className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2 text-sm text-ink focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
             />
           </div>
         </div>
 
         {error && (
-          <p className="mt-3 rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
+          <p
+            role="alert"
+            className="mt-3 rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-950"
+          >
             {error}
           </p>
         )}
@@ -294,7 +334,7 @@ export function InspectionModal({
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-60"
+            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white disabled:opacity-60"
           >
             Cancel
           </button>
@@ -302,9 +342,9 @@ export function InspectionModal({
             type="button"
             onClick={submit}
             disabled={!canSubmit}
-            className="rounded-sm bg-rust px-4 py-2 text-sm font-medium text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {pending ? "Saving…" : confirmLabel}
+            {pending ? "Saving..." : confirmLabel}
           </button>
         </div>
       </div>

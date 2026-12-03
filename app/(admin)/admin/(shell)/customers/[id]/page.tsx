@@ -31,7 +31,6 @@ export default async function CustomerDetailPage({
   const { customer, ltv, activeCount } = data;
   const canWrite = auth.role !== "read_only";
 
-  // Activity = audit entries touching this customer OR any of their bookings.
   const bookingIds = customer.bookings.map((b) => b.id);
   const activity = await prisma.auditLog.findMany({
     where: {
@@ -49,19 +48,28 @@ export default async function CustomerDetailPage({
 
   const overviewTab = (
     <div className="space-y-6">
-      <section className="rounded-sm border border-fog bg-white p-5">
-        <p className="eyebrow mb-3">CONTACT</p>
-        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+      <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <p className="eyebrow mb-3.5 text-stone">CONTACT &amp; LICENCE DETAILS</p>
+        <dl className="grid gap-2.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Row label="Phone" value={customer.phone} />
           <Row label="Email" value={customer.user?.email ?? "-"} />
           <Row label="Date of birth" value={customer.dob ? formatDate(customer.dob) : "-"} />
           <Row label="Licence" value={customer.licenceNumber ?? "-"} />
           <Row label="Licence class" value={customer.licenceClass ?? "-"} />
-          <Row label="Licence expiry" value={customer.licenceExpiry ? formatDate(customer.licenceExpiry) : "-"} />
+          <Row
+            label="Licence expiry"
+            value={customer.licenceExpiry ? formatDate(customer.licenceExpiry) : "-"}
+          />
           <Row
             label="Address"
             value={
-              [customer.address1, customer.address2, customer.city, customer.postcode, customer.country]
+              [
+                customer.address1,
+                customer.address2,
+                customer.city,
+                customer.postcode,
+                customer.country,
+              ]
                 .filter(Boolean)
                 .join(", ") || "-"
             }
@@ -79,61 +87,95 @@ export default async function CustomerDetailPage({
   );
 
   const bookingsTab = (
-    <section className="rounded-sm border border-fog bg-white p-5">
-      <p className="eyebrow mb-3">BOOKINGS</p>
+    <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+      <p className="eyebrow mb-3 text-stone">BOOKINGS HISTORY</p>
       {customer.bookings.length === 0 ? (
-        <p className="text-sm text-stone">No bookings yet.</p>
+        <p className="rounded-2xl border border-fog bg-bone/50 p-4 text-sm text-stone">
+          No bookings yet.
+        </p>
       ) : (
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-stone">
-            <tr>
-              <th className="pb-2">Reference</th>
-              <th className="pb-2">Vehicle</th>
-              <th className="pb-2">Dates</th>
-              <th className="pb-2">Status</th>
-              <th className="pb-2 text-right">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {customer.bookings.map((b) => (
-              <tr key={b.id} className="border-t border-fog/60">
-                <td className="py-1.5 price-mono text-xs">
-                  <Link href={`/admin/bookings/${b.id}`} className="text-rust hover:underline">
-                    {b.reference}
-                  </Link>
-                </td>
-                <td className="py-1.5 text-ink">{b.vehicle ? `${b.vehicle.make} ${b.vehicle.model}` : "-"}</td>
-                <td className="py-1.5 text-xs text-stone">
-                  {formatDate(b.pickupDate)} to {formatDate(b.returnDate)}
-                </td>
-                <td className="py-1.5 text-xs text-stone">{b.status}</td>
-                <td className="py-1.5 text-right price-mono text-xs">{formatNZD(b.totalAmount)}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-fog text-[11px] font-semibold uppercase tracking-wider text-stone">
+              <tr>
+                <th className="pb-2.5 pr-3">Reference</th>
+                <th className="pb-2.5 px-3">Vehicle</th>
+                <th className="pb-2.5 px-3">Dates</th>
+                <th className="pb-2.5 px-3">Status</th>
+                <th className="pb-2.5 pl-3 text-right">Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-fog/60">
+              {customer.bookings.map((b) => (
+                <tr key={b.id} className="hover:bg-bone/40">
+                  <td className="py-2.5 pr-3 price-mono text-xs font-semibold">
+                    <Link
+                      href={`/admin/bookings/${b.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-rust hover:underline"
+                    >
+                      {b.reference}
+                    </Link>
+                  </td>
+                  <td className="py-2.5 px-3 text-xs font-medium text-ink">
+                    {b.vehicle ? `${b.vehicle.make} ${b.vehicle.model}` : "-"}
+                  </td>
+                  <td className="py-2.5 px-3 text-xs text-stone">
+                    {formatDate(b.pickupDate)} to {formatDate(b.returnDate)}
+                  </td>
+                  <td className="py-2.5 px-3">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        b.status === "Confirmed"
+                          ? "bg-sky-100 text-sky-900"
+                          : b.status === "Hired"
+                            ? "bg-emerald-100 text-emerald-900"
+                            : b.status === "Overdue"
+                              ? "bg-rose-100 text-rose-900"
+                              : b.status === "Cancelled"
+                                ? "bg-rose-50 text-rose-800"
+                                : "bg-fog text-stone"
+                      }`}
+                    >
+                      {b.status}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pl-3 text-right price-mono text-xs font-semibold text-ink">
+                    {formatNZD(b.totalAmount)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
 
   const reviewsTab = (
-    <section className="rounded-sm border border-fog bg-white p-5">
-      <p className="eyebrow mb-3">REVIEWS</p>
+    <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+      <p className="eyebrow mb-3 text-stone">REVIEWS</p>
       {customer.reviews.length === 0 ? (
-        <p className="text-sm text-stone">No reviews yet.</p>
+        <p className="rounded-2xl border border-fog bg-bone/50 p-4 text-sm text-stone">
+          No reviews yet.
+        </p>
       ) : (
         <ul className="space-y-3 text-sm">
           {customer.reviews.map((r) => (
-            <li key={r.id} className="border-b border-fog/60 pb-3 last:border-b-0 last:pb-0">
+            <li
+              key={r.id}
+              className="rounded-2xl border border-fog/70 bg-bone/40 p-3.5"
+            >
               <div className="flex items-baseline justify-between gap-2">
-                <p className="text-ink">{r.title ?? "(no title)"}</p>
+                <p className="font-medium text-ink">{r.title ?? "(no title)"}</p>
                 <span
-                  className={`rounded-sm px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                     r.status === "Approved"
-                      ? "bg-success/10 text-success"
+                      ? "bg-emerald-100 text-emerald-900"
                       : r.status === "Rejected"
-                        ? "bg-error/10 text-error"
-                        : "bg-warning/10 text-warning"
+                        ? "bg-rose-100 text-rose-900"
+                        : "bg-amber-100 text-amber-900"
                   }`}
                 >
                   {r.status}
@@ -150,16 +192,21 @@ export default async function CustomerDetailPage({
   );
 
   const activityTab = (
-    <section className="rounded-sm border border-fog bg-white p-5">
-      <p className="eyebrow mb-3">ACTIVITY</p>
+    <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+      <p className="eyebrow mb-3 text-stone">AUDIT ACTIVITY</p>
       {activity.length === 0 ? (
-        <p className="text-sm text-stone">No activity recorded for this customer.</p>
+        <p className="rounded-2xl border border-fog bg-bone/50 p-4 text-sm text-stone">
+          No activity recorded for this customer.
+        </p>
       ) : (
-        <ul className="space-y-2 text-sm">
+        <ul className="space-y-2.5 text-sm">
           {activity.map((a) => (
-            <li key={a.id} className="border-b border-fog/60 pb-2 last:border-b-0 last:pb-0">
+            <li
+              key={a.id}
+              className="rounded-2xl border border-fog/70 bg-bone/40 p-3.5"
+            >
               <div className="flex items-baseline justify-between gap-2">
-                <p className="price-mono text-xs text-ink">{a.action}</p>
+                <p className="price-mono text-xs font-semibold text-ink">{a.action}</p>
                 <span className="text-xs text-stone">{formatDateTime(a.createdAt)}</span>
               </div>
               <p className="mt-0.5 text-xs text-stone">
@@ -170,7 +217,7 @@ export default async function CustomerDetailPage({
                     href={`/admin/bookings/${a.entityId}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="ml-2 text-rust hover:underline"
+                    className="ml-2 font-semibold text-rust hover:underline"
                   >
                     Open booking &rarr;
                   </Link>
@@ -185,23 +232,28 @@ export default async function CustomerDetailPage({
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/customers" className="text-xs text-stone hover:text-ink">
-        Back to customers
+      <Link
+        href="/admin/customers"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone transition-colors hover:text-ink"
+      >
+        &larr; Back to customers
       </Link>
 
-      <header>
-        <p className="eyebrow">CUSTOMER</p>
-        <h1 className="mt-2 text-2xl font-display font-semibold text-ink md:text-3xl">
-          {customer.firstName} {customer.lastName}
-        </h1>
-        <p className="mt-1 text-sm text-stone">
-          {customer.user?.email ? customer.user.email : "Guest - no account"}
-          {customer.userId && (
-            <span className="ml-2 rounded-sm bg-success/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-success">
-              Has account
-            </span>
-          )}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <div>
+          <p className="eyebrow text-rust">CUSTOMER PROFILE</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+            {customer.firstName} {customer.lastName}
+          </h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-stone">
+            <span>{customer.user?.email ? customer.user.email : "Guest - no account"}</span>
+            {customer.userId && (
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-900">
+                Has account
+              </span>
+            )}
+          </div>
+        </div>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -228,18 +280,18 @@ export default async function CustomerDetailPage({
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-sm border border-fog bg-white p-4">
-      <p className="text-xs font-medium text-stone">{label}</p>
-      <p className="price-mono mt-2 text-xl text-ink">{value}</p>
+    <div className="rounded-3xl border border-fog bg-white p-4 shadow-xs sm:p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-stone">{label}</p>
+      <p className="price-mono mt-1.5 text-2xl font-bold text-ink">{value}</p>
     </div>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <dt className="text-xs text-stone">{label}</dt>
-      <dd className="mt-0.5 text-ink">{value}</dd>
+    <div className="rounded-2xl border border-fog/70 bg-bone/40 px-3.5 py-2.5">
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone">{label}</dt>
+      <dd className="mt-0.5 font-medium text-ink">{value}</dd>
     </div>
   );
 }

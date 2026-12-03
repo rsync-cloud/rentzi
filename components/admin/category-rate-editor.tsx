@@ -45,7 +45,8 @@ export function CategoryRateEditor({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-xs font-medium text-rust hover:underline"
+        aria-label={`Edit rate for ${categoryName}`}
+        className="rounded-full border border-fog bg-bone px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust"
       >
         Edit rate
       </button>
@@ -53,41 +54,49 @@ export function CategoryRateEditor({
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-stone">$</span>
-      <input
-        type="number"
-        min={0.01}
-        max={10000}
-        step={0.01}
-        value={rateDollars}
-        onChange={(e) => setRateDollars(e.target.value)}
-        disabled={pending}
-        className="w-24 rounded-sm border border-fog bg-bone px-2 py-1 text-right text-xs price-mono"
-        autoFocus
-      />
-      <button
-        type="button"
-        onClick={save}
-        disabled={pending}
-        className="rounded-sm bg-rust px-2 py-1 text-xs font-medium text-white hover:bg-rust-dark disabled:opacity-60"
-      >
-        {pending ? "..." : "Save"}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(false);
-          setError(null);
-          setRateDollars((currentRateCents / 100).toFixed(2));
-        }}
-        disabled={pending}
-        className="rounded-sm border border-fog px-2 py-1 text-xs text-stone hover:border-stone hover:text-ink disabled:opacity-60"
-      >
-        Cancel
-      </button>
+    <div className="inline-flex flex-col items-end gap-1">
+      <div className="inline-flex items-center gap-1.5">
+        <span className="text-xs font-semibold text-stone">$</span>
+        <input
+          type="number"
+          min={0.01}
+          max={10000}
+          step={0.01}
+          value={rateDollars}
+          onChange={(e) => {
+            setRateDollars(e.target.value);
+            setError(null);
+          }}
+          disabled={pending}
+          aria-label={`Daily rate in NZD for ${categoryName}`}
+          className="w-24 rounded-xl border border-fog bg-bone/70 px-2.5 py-1.5 text-right text-xs font-semibold text-ink price-mono transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
+          autoFocus
+        />
+        <button
+          type="button"
+          onClick={save}
+          disabled={pending}
+          className="rounded-full bg-rust px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "Save"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setError(null);
+            setRateDollars((currentRateCents / 100).toFixed(2));
+          }}
+          disabled={pending}
+          className="rounded-full border border-fog bg-bone px-3 py-1.5 text-xs font-semibold text-stone transition-colors hover:border-stone hover:text-ink disabled:opacity-60"
+        >
+          Cancel
+        </button>
+      </div>
       {error && (
-        <p className="absolute mt-8 text-[11px] text-error">{error}</p>
+        <p role="alert" className="text-xs font-medium text-rose-800">
+          {error}
+        </p>
       )}
     </div>
   );
