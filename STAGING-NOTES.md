@@ -1,12 +1,12 @@
 # Staging Deployment Notes
 
-This is the staging deployment for FernDrive team testing. Several
+This is the staging deployment for Rentzi team testing. Several
 configuration choices were made for staging that MUST be reverted before
 production launch.
 
 ## Current staging setup
 
-- **Host:** Vercel Hobby (`ferndrive.vercel.app`)
+- **Host:** Vercel Hobby (`rentzi.vercel.app`)
 - **Database:** Shared with dev — the existing Supabase project
 - **Crons:** Vercel crons DISABLED (Hobby rejects sub-daily schedules).
   QStash handles all six cron endpoints with Bearer auth.
@@ -16,7 +16,7 @@ production launch.
 - **Email:** `onboarding@resend.dev` sandbox — only delivers to the
   Resend account owner's inbox.
 - **Payments:** Stripe test mode (test cards).
-- **Domain:** No domain registered yet. Client to purchase `ferndrive.co.nz`.
+- **Domain:** No domain registered yet. Client to purchase `rentzi.co.nz`.
 
 ## Files modified for staging
 
@@ -42,26 +42,26 @@ All values match `.env.local` EXCEPT:
 ## Revert checklist (do these before production launch)
 
 ### Domain
-- [ ] Client registers `ferndrive.co.nz`
+- [ ] Client registers `rentzi.co.nz`
 - [ ] Add apex + www + admin subdomain to Vercel
 - [ ] DNS records in registrar (or Cloudflare)
 - [ ] SSL certificates issued
 
 ### Env vars
-- [ ] `NEXT_PUBLIC_APP_URL=https://ferndrive.co.nz`
-- [ ] `ADMIN_HOST=admin.ferndrive.co.nz`
-- [ ] `RESEND_FROM_EMAIL=noreply@ferndrive.co.nz`
+- [ ] `NEXT_PUBLIC_APP_URL=https://rentzi.co.nz`
+- [ ] `ADMIN_HOST=admin.rentzi.co.nz`
+- [ ] `RESEND_FROM_EMAIL=noreply@rentzi.co.nz`
 - [ ] Remove or set `STAGING_MODE=false`
 - [ ] Regenerate `CRON_SECRET`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`,
   `RATE_LIMIT_SALT` fresh for production
 
 ### Resend
-- [ ] Verify `ferndrive.co.nz` domain in Resend
+- [ ] Verify `rentzi.co.nz` domain in Resend
 - [ ] Update `RESEND_FROM_EMAIL`
 
 ### Stripe
 - [ ] Stripe live mode cutover (business verification, live keys)
-- [ ] New webhook: `https://ferndrive.co.nz/api/webhooks/stripe`
+- [ ] New webhook: `https://rentzi.co.nz/api/webhooks/stripe`
 - [ ] Update `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`,
   `STRIPE_WEBHOOK_SECRET`
 
@@ -81,7 +81,7 @@ All values match `.env.local` EXCEPT:
 ### Middleware
 - [ ] Revert STAGING_MODE bypass in `middleware.ts`
 - [ ] Verify `/admin/*` on apex redirects to `/`
-- [ ] Verify `admin.ferndrive.co.nz/admin/*` works
+- [ ] Verify `admin.rentzi.co.nz/admin/*` works
 
 ### Verification
 - [ ] First real payment with real card ($1 test)

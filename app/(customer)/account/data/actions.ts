@@ -45,7 +45,7 @@ export async function exportMyDataAction(): Promise<
     reviews,
   };
 
-  const filename = `ferndrive-data-${new Date().toISOString().slice(0, 10)}.json`;
+  const filename = `rentzi-data-${new Date().toISOString().slice(0, 10)}.json`;
   return { ok: true, json: JSON.stringify(data, null, 2), filename };
 }
 

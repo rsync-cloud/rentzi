@@ -9,7 +9,7 @@ export async function sendContactAutoReply({
 }) {
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
-      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">RENTZI</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">Thanks for reaching out.</h1>
       <p style="color:#7A756C;line-height:1.6">
         Hi ${fullName}, we've received your message and will reply within one
@@ -22,7 +22,7 @@ export async function sendContactAutoReply({
         Auckland: 09 555 0100<br/>
         Hamilton: 07 555 0200
       </p>
-      <p style="color:#7A756C;line-height:1.6;margin-top:24px">- The FernDrive team</p>
+      <p style="color:#7A756C;line-height:1.6;margin-top:24px">- The Rentzi team</p>
     </div>
   `;
 
@@ -30,7 +30,7 @@ export async function sendContactAutoReply({
     const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to: email,
-      subject: "We've received your message - FernDrive",
+      subject: "We've received your message - Rentzi",
       html,
     });
     if (error) console.error("[email] contact autoreply failed:", error);

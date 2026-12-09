@@ -11,4 +11,4 @@ export function getResend(): Resend {
 }
 
 export const FROM_EMAIL =
-  process.env.RESEND_FROM_EMAIL ?? "FernDrive <onboarding@resend.dev>";
+  process.env.RESEND_FROM_EMAIL ?? "Rentzi <onboarding@resend.dev>";

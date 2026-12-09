@@ -8,6 +8,7 @@ import { BookingActions } from "@/components/admin/booking-actions";
 import { BookingNotesEditor } from "@/components/admin/booking-notes-editor";
 import { InspectionPhotoGallery } from "@/components/admin/inspection-photo-lightbox";
 import { getInspectionPhotoUrl } from "../actions";
+import { getCancellationPolicy } from "@/lib/settings";
 
 export const metadata = { title: "Booking detail" };
 
@@ -55,6 +56,7 @@ export default async function BookingDetailPage({
     },
   });
   if (!booking) notFound();
+  const cancellationPolicy = await getCancellationPolicy();
 
   const auditEntries = await prisma.auditLog.findMany({
     where: { entity: "Booking", entityId: id },
@@ -108,7 +110,7 @@ export default async function BookingDetailPage({
               </span>
             )}
             <span>{STATUS_MEANING[booking.status] ?? ""}</span>
-            <span className="text-stone/70">&middot; created {fmtNZ(booking.createdAt)}</span>
+            <span className="text-stone/70">&middot; created {fmtNZ(booking.createdAt)} at {fmtNZTime(booking.createdAt)}</span>
           </div>
         </div>
 
@@ -167,9 +169,72 @@ export default async function BookingDetailPage({
               </p>
             </div>
           </div>
-          <p className="mt-2.5 text-xs text-rose-950/85">
-            Customer cancelled per policy. Use &ldquo;Issue refund&rdquo; in the action panel to process via Stripe.
-          </p>
+          {(() => {
+            const cancelledAt = booking.cancelledAt ?? new Date();
+            const rawHours = (booking.pickupDate.getTime() - cancelledAt.getTime()) / 3_600_000;
+            const hoursBefore = Math.max(0, rawHours);
+            const sortedTiers = [...cancellationPolicy.tiers].sort(
+              (a, b) => b.minHoursBefore - a.minHoursBefore,
+            );
+            const matchedTier = sortedTiers.find((t) => hoursBefore >= t.minHoursBefore);
+            const lowestTier = sortedTiers[sortedTiers.length - 1];
+            const effectiveTier =
+              matchedTier ??
+              (lowestTier
+                ? {
+                    minHoursBefore: 0,
+                    refundPercent: 0,
+                    label: `Under ${lowestTier.minHoursBefore}h before pickup`,
+                  }
+                : {
+                    minHoursBefore: 0,
+                    refundPercent: 0,
+                    label: "Standard notice window",
+                  });
+            const policyRefund = Math.round(
+              (booking.paidAmount * effectiveTier.refundPercent) / 100,
+            );
+            const policySummary = sortedTiers
+              .map((t) => `${t.label}: ${t.refundPercent}%`)
+              .join(" · ");
+
+            return (
+              <div className="mt-3 space-y-2 rounded-xl border border-rose-200/80 bg-white/75 p-3 text-xs text-rose-950">
+                <p className="font-medium">
+                  Customer cancelled per policy. Use &ldquo;Issue refund&rdquo; in the action panel to process via Stripe.
+                </p>
+                <div className="grid gap-2 border-t border-rose-200/70 pt-2 sm:grid-cols-3">
+                  <div>
+                    <p className="text-[11px] text-rose-900/75">Cancelled at</p>
+                    <p className="font-semibold">
+                      {booking.cancelledAt
+                        ? `${fmtNZ(booking.cancelledAt)} at ${fmtNZTime(booking.cancelledAt)}`
+                        : "Recorded on booking"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-rose-900/75">Notice before pickup</p>
+                    <p className="font-semibold">
+                      {rawHours >= 0
+                        ? `${hoursBefore.toFixed(1)} hours (${(hoursBefore / 24).toFixed(1)} days)`
+                        : "After scheduled pickup"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-rose-900/75">Matched policy tier</p>
+                    <p className="font-semibold">
+                      {effectiveTier.label} ({effectiveTier.refundPercent}% &rarr; {formatNZD(policyRefund)})
+                    </p>
+                  </div>
+                </div>
+                {policySummary && (
+                  <p className="border-t border-rose-200/70 pt-1.5 text-[11px] text-rose-900/80">
+                    Current policy tiers: {policySummary}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -189,7 +254,7 @@ export default async function BookingDetailPage({
             </div>
             <div>
               <p className="text-xs text-amber-900/80">Created</p>
-              <p className="price-mono font-semibold text-ink">{fmtNZ(booking.createdAt)}</p>
+              <p className="price-mono font-semibold text-ink">{fmtNZ(booking.createdAt)} {fmtNZTime(booking.createdAt)}</p>
             </div>
           </div>
           <p className="mt-2.5 text-xs text-amber-950/85">
@@ -662,6 +727,7 @@ export default async function BookingDetailPage({
           />
           <BookingNotesEditor
             bookingId={booking.id}
+            checkoutCustomerNotes={booking.customerNotes ?? ""}
             internalNotes={booking.notesInternal ?? ""}
             customerNotes={booking.notesCustomer ?? ""}
             role={auth.role}

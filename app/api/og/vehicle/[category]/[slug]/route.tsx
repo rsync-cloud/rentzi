@@ -70,7 +70,7 @@ export async function GET(
               color: "#F7F4EE",
             }}
           >
-            FernDrive
+            Rentzi
           </span>
           <span
             style={{

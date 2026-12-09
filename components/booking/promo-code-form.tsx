@@ -57,17 +57,21 @@ export function PromoCodeForm({
 
   if (appliedCode) {
     return (
-      <div className="rounded-sm border border-fog bg-white p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow">PROMO CODE</p>
-            <p className="mt-1 price-mono text-sm text-ink">{appliedCode}</p>
+      <div className="rounded-xl border border-fog bg-bone/60 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+              Promo code
+            </p>
+            <p className="price-mono mt-0.5 truncate text-xs font-semibold text-ink">
+              {appliedCode}
+            </p>
           </div>
           <button
             type="button"
             onClick={remove}
             disabled={pending}
-            className="text-xs text-error hover:underline disabled:opacity-60"
+            className="shrink-0 text-xs font-semibold text-error hover:underline disabled:opacity-60"
           >
             Remove
           </button>
@@ -78,21 +82,23 @@ export function PromoCodeForm({
   }
 
   return (
-    <div className="rounded-sm border border-fog bg-white p-4">
-      <p className="eyebrow mb-2">PROMO CODE</p>
-      <form onSubmit={apply} className="flex gap-2">
+    <div className="rounded-xl border border-fog bg-bone/60 p-3">
+      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-stone">
+        Promo code
+      </p>
+      <form onSubmit={apply} className="flex items-center gap-2">
         <input
           type="text"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder="Enter code"
           maxLength={30}
-          className="flex-1 rounded-sm border border-fog bg-bone px-3 py-2 text-sm price-mono"
+          className="price-mono min-w-0 flex-1 rounded-lg border border-fog bg-white px-2.5 py-1.5 text-xs text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/20"
         />
         <button
           type="submit"
           disabled={pending || code.trim().length < 2}
-          className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:cursor-not-allowed disabled:opacity-40"
+          className="shrink-0 rounded-lg border border-ink bg-white px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-bone disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? "…" : "Apply"}
         </button>
@@ -110,7 +116,7 @@ function MessageLine({ kind, text }: { kind: "ok" | "warn" | "error"; text: stri
   }[kind];
 
   return (
-    <p className={`mt-2 rounded-sm border px-3 py-2 text-xs ${styles}`}>
+    <p className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${styles}`}>
       {text}
     </p>
   );

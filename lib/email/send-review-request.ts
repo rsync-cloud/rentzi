@@ -16,7 +16,7 @@ export async function sendReviewRequestEmail({
 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
-      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">RENTZI</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">How was your rental?</h1>
       <p style="color:#7A756C;line-height:1.6">
         Hi ${booking.guestName ?? "there"} - thanks for renting ${vehicle ? `the ${vehicle.make} ${vehicle.model}` : "with us"}.

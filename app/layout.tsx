@@ -5,17 +5,17 @@ import { ThemeProvider } from "@/components/theme/theme-provider";
 import { SkipLink } from "@/components/ui/skip-link";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://ferndrive.co.nz"),
+  metadataBase: new URL("https://rentzi.co.nz"),
   title: {
-    default: "FernDrive - New Zealand car rental",
-    template: "%s · FernDrive",
+    default: "Rentzi - New Zealand car rental",
+    template: "%s · Rentzi",
   },
   description:
     "New Zealand car rental in Auckland and Hamilton. Free cancellation, no hidden fees, NZ owned.",
   openGraph: {
     type: "website",
     locale: "en_NZ",
-    siteName: "FernDrive",
+    siteName: "Rentzi",
   },
 };
 

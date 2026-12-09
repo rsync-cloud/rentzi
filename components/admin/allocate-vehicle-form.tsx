@@ -5,7 +5,14 @@ import { useRouter } from "next/navigation";
 import { allocateVehicle } from "@/app/(admin)/admin/(shell)/bookings/unallocated/actions";
 import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
 
-type VehicleOption = { id: string; rego: string; make: string; model: string; location: string };
+type VehicleOption = {
+  id: string;
+  rego: string;
+  make: string;
+  model: string;
+  location: string;
+  categoryName?: string;
+};
 
 export function AllocateVehicleForm({
   bookingId,
@@ -22,34 +29,42 @@ export function AllocateVehicleForm({
   const [selected, setSelected] = useState("");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const suggestedSet = useMemo(() => new Set(suggestedIds), [suggestedIds]);
 
   const dropdownOptions: DropdownOption[] = useMemo(() => {
-    const suggestedSet = new Set(suggestedIds);
     const suggested = vehicles.filter((v) => suggestedSet.has(v.id));
     const others = vehicles.filter((v) => !suggestedSet.has(v.id));
 
     return [
-      { value: "", label: "Select vehicle…" },
+      { value: "", label: "Select any available vehicle…" },
       ...suggested.map((v) => ({
         value: v.id,
         label: `★ ${v.rego} · ${v.make} ${v.model} (${v.location})`,
       })),
       ...others.map((v) => ({
         value: v.id,
-        label: `${v.rego} · ${v.make} ${v.model} (${v.location})`,
+        label: `${v.rego} · ${v.make} ${v.model}${v.categoryName ? ` [${v.categoryName}]` : ""} (${v.location})`,
       })),
     ];
-  }, [vehicles, suggestedIds]);
+  }, [vehicles, suggestedSet]);
+
+  const isSelectedCrossCategory = selected ? !suggestedSet.has(selected) : false;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!selected) return;
     setError(null);
+    setNotice(null);
     startTransition(async () => {
       const res = await allocateVehicle(bookingId, selected);
       if (!res.ok) {
         setError(res.error);
         return;
+      }
+      if (res.crossCategory) {
+        setNotice("Allocated vehicle from another category (logged in audit trail).");
       }
       router.refresh();
     });
@@ -59,13 +74,14 @@ export function AllocateVehicleForm({
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-      <div className="min-w-[230px] flex-1">
+      <div className="min-w-[240px] flex-1">
         <CustomDropdown
           ariaLabel="Select vehicle to allocate"
           value={selected}
           onChange={(val) => {
             setSelected(val);
             setError(null);
+            setNotice(null);
           }}
           options={dropdownOptions}
         />
@@ -81,6 +97,14 @@ export function AllocateVehicleForm({
         <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-900">
           {count} suggested
         </span>
+      )}
+      {isSelectedCrossCategory && (
+        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950">
+          Different category (upgrade / swap)
+        </span>
+      )}
+      {notice && (
+        <span className="w-full text-xs font-medium text-emerald-800">{notice}</span>
       )}
       {error && (
         <span className="w-full text-xs font-medium text-rose-800">{error}</span>

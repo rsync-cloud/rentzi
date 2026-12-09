@@ -47,7 +47,7 @@ export async function resendQuoteEmail(
     expiresAtLabel,
     issuedAtLabel: fmtNZ(quote.createdAt),
     business: {
-      name: business.name || "FernDrive",
+      name: business.name || "Rentzi",
       gstNumber: business.gstNumber || null,
       email: business.email || "",
       phone: business.phone || "",

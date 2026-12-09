@@ -41,7 +41,7 @@ export async function saveProfile(input: unknown): Promise<
       error:
         auth.reason === "unauthenticated"
           ? "Session expired. Please refresh and sign in again."
-          : "This account has been closed. Contact us at hello@ferndrive.co.nz.",
+          : "This account has been closed. Contact us at hello@rentzi.co.nz.",
     };
   }
   if (!auth.customer) {

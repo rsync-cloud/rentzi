@@ -4,6 +4,7 @@ import { requireRead } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ } from "@/lib/nz-time";
+import { getBookingBufferMinutes } from "@/lib/settings";
 import { AllocateVehicleForm } from "@/components/admin/allocate-vehicle-form";
 import { FieldHint } from "@/components/ui/field-hint";
 
@@ -13,26 +14,28 @@ export default async function UnallocatedPage() {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
 
-  const unallocated = await prisma.booking.findMany({
-    where: {
-      vehicleId: null,
-      status: { in: ["Reserved", "Confirmed"] },
-    },
-    include: {
-      category: true,
-      pickupLocation: true,
-    },
-    orderBy: { pickupDate: "asc" },
-  });
+  const [unallocated, vehicles, bufferMinutes] = await Promise.all([
+    prisma.booking.findMany({
+      where: {
+        vehicleId: null,
+        status: { in: ["Reserved", "Confirmed"] },
+      },
+      include: {
+        category: true,
+        pickupLocation: true,
+      },
+      orderBy: { pickupDate: "asc" },
+    }),
+    prisma.vehicle.findMany({
+      where: { archived: false, status: "Available" },
+      include: { location: true, category: true },
+      orderBy: { rego: "asc" },
+    }),
+    getBookingBufferMinutes(),
+  ]);
 
-  const vehicles = await prisma.vehicle.findMany({
-    where: { archived: false, status: "Available" },
-    include: { location: true },
-    orderBy: { rego: "asc" },
-  });
+  const bufferMs = bufferMinutes * 60_000;
 
-  // For each unallocated booking, find vehicles in the right category that are free
-  // during the booking window (no overlapping booking).
   const suggestions: Record<string, string[]> = {};
   for (const b of unallocated) {
     const categoryVehicles = vehicles.filter((v) => v.categoryId === b.categoryId);
@@ -40,18 +43,38 @@ export default async function UnallocatedPage() {
       suggestions[b.id] = [];
       continue;
     }
-    const conflicts = await prisma.booking.findMany({
-      where: {
-        vehicleId: { in: categoryVehicles.map((v) => v.id) },
-        status: { notIn: ["Cancelled"] },
-        AND: [
-          { pickupDate: { lt: b.returnDate } },
-          { returnDate: { gt: b.pickupDate } },
-        ],
-      },
-      select: { vehicleId: true },
-    });
-    const busyIds = new Set(conflicts.map((c) => c.vehicleId));
+    const candidateIds = categoryVehicles.map((v) => v.id);
+    const expandedPickup = new Date(b.pickupDate.getTime() - bufferMs);
+    const expandedReturn = new Date(b.returnDate.getTime() + bufferMs);
+
+    const [conflicts, blocks] = await Promise.all([
+      prisma.booking.findMany({
+        where: {
+          vehicleId: { in: candidateIds },
+          status: { notIn: ["Cancelled"] },
+          AND: [
+            { pickupDate: { lt: expandedReturn } },
+            { returnDate: { gt: expandedPickup } },
+          ],
+        },
+        select: { vehicleId: true },
+      }),
+      prisma.vehicleBlock.findMany({
+        where: {
+          vehicleId: { in: candidateIds },
+          AND: [
+            { startDate: { lt: b.returnDate } },
+            { endDate: { gt: b.pickupDate } },
+          ],
+        },
+        select: { vehicleId: true },
+      }),
+    ]);
+
+    const busyIds = new Set([
+      ...conflicts.map((c) => c.vehicleId),
+      ...blocks.map((bl) => bl.vehicleId),
+    ]);
     suggestions[b.id] = categoryVehicles.filter((v) => !busyIds.has(v.id)).map((v) => v.id);
   }
 
@@ -61,6 +84,7 @@ export default async function UnallocatedPage() {
     make: v.make,
     model: v.model,
     location: v.location.name,
+    categoryName: v.category.name,
   }));
 
   return (
@@ -72,7 +96,7 @@ export default async function UnallocatedPage() {
             Unallocated bookings
           </h1>
           <p className="mt-1 text-sm text-stone">
-            {unallocated.length} {unallocated.length === 1 ? "booking" : "bookings"} awaiting fleet vehicle assignment
+            {unallocated.length} {unallocated.length === 1 ? "booking" : "bookings"} awaiting fleet vehicle assignment (matching category or cross-category upgrade/swap)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -102,7 +126,7 @@ export default async function UnallocatedPage() {
           >
             Unallocated ({unallocated.length})
           </Link>
-          <FieldHint text="Reserved or confirmed category bookings that still need a specific vehicle assigned before pickup." />
+          <FieldHint text="Reserved or confirmed category bookings awaiting physical vehicle assignment." />
         </span>
       </div>
 
@@ -122,14 +146,14 @@ export default async function UnallocatedPage() {
               <tr>
                 <th className="p-3.5">Reference</th>
                 <th className="p-3.5">Customer</th>
-                <th className="p-3.5">Category</th>
+                <th className="p-3.5">Booked Category</th>
                 <th className="p-3.5">Dates</th>
                 <th className="p-3.5">Pickup</th>
                 <th className="p-3.5 text-right">Total</th>
                 <th className="p-3.5">
                   <span className="inline-flex items-center">
                     Allocate
-                    <FieldHint text="Suggested options match the booked category and have no overlapping bookings during the hire window." />
+                    <FieldHint text="★ Starred vehicles match the booked category and are free. You can also assign any free vehicle from another category." />
                   </span>
                 </th>
               </tr>

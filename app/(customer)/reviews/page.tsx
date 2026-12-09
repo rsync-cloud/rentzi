@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/format";
 export const metadata = {
   title: "Customer reviews",
   description:
-    "Real, verified reviews from customers who rented from FernDrive in Auckland and Hamilton.",
+    "Real, verified reviews from customers who rented from Rentzi in Auckland and Hamilton.",
   alternates: { canonical: "/reviews" },
 };
 
@@ -135,7 +135,7 @@ export default async function ReviewsPage() {
                     {r.adminResponse && (
                       <div className="mt-3.5 rounded-xl border-l-2 border-rust bg-bone/70 p-3.5">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-stone">
-                          FernDrive response
+                          Rentzi response
                         </p>
                         <p className="mt-1 text-xs text-ink">{r.adminResponse}</p>
                       </div>

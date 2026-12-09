@@ -9,7 +9,7 @@ const sections = [
   {
     num: "02",
     title: "Driver requirements",
-    body: "All listed drivers must be at least 20 years old, hold a full current driver licence (with an accredited English translation or International Driving Permit if not in English), and present their physical licence and valid identification at pickup. FernDrive reserves the right to refuse vehicle handover if age or licence requirements are not met at pickup.",
+    body: "All listed drivers must be at least 20 years old, hold a full current driver licence (with an accredited English translation or International Driving Permit if not in English), and present their physical licence and valid identification at pickup. Rentzi reserves the right to refuse vehicle handover if age or licence requirements are not met at pickup.",
   },
   {
     num: "03",
@@ -29,7 +29,7 @@ const sections = [
   {
     num: "06",
     title: "Liability",
-    body: "FernDrive Limited's liability is limited to the replacement cost of the rental and any excess set out in the insurance tier chosen at booking. Nothing in these terms limits rights under the Consumer Guarantees Act 1993 or the Fair Trading Act 1986.",
+    body: "Rentzi Limited's liability is limited to the replacement cost of the rental and any excess set out in the insurance tier chosen at booking. Nothing in these terms limits rights under the Consumer Guarantees Act 1993 or the Fair Trading Act 1986.",
   },
   {
     num: "07",

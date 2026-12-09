@@ -2,16 +2,21 @@ import Link from "next/link";
 import { FleetExperience } from "@/components/customer/fleet-experience";
 import { FleetConciergeCard } from "@/components/customer/fleet-concierge-card";
 import { SearchWidget } from "@/components/customer/search-widget";
-import { getCategories, getLocations, getVehicles } from "@/lib/data";
-import { getBusinessInfoCached, getMaxBookingWindowDays, getSearchTimeRange } from "@/lib/settings";
+import { getCatalogCategories, getLocations } from "@/lib/data";
+import {
+  getBusinessInfoCached,
+  getMaxBookingWindowDays,
+  getSearchTimeRange,
+} from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 
 export const metadata = { title: "Fleet" };
 
 type Search = {
-  category?: string;
+  type?: string;
   location?: string;
   transmission?: string;
+  fuel?: string;
   seats?: string;
   sort?: string;
 };
@@ -23,7 +28,6 @@ export default async function FleetPage({
 }) {
   const sp = await searchParams;
   const [
-    vehicles,
     categories,
     locations,
     businessInfo,
@@ -31,8 +35,7 @@ export default async function FleetPage({
     timeRange,
     maxBookingWindowDays,
   ] = await Promise.all([
-    getVehicles(),
-    getCategories(),
+    getCatalogCategories(),
     getLocations(),
     getBusinessInfoCached(),
     prisma.location.findMany({
@@ -45,22 +48,26 @@ export default async function FleetPage({
   ]);
 
   const initialFilters = {
-    category: sp.category ?? "",
+    vehicleType: sp.type ?? "",
     location: sp.location ?? "",
     transmission: sp.transmission ?? "",
+    fuelType: sp.fuel ?? "",
     seats: sp.seats ?? "",
   };
 
-  const rawSort = sp.sort ?? "price-asc";
-  const initialSort: "price-asc" | "price-desc" | "newest" =
-    rawSort === "price-desc" || rawSort === "newest" ? rawSort : "price-asc";
+  const rawSort = sp.sort ?? "recommended";
+  const initialSort: "recommended" | "price-asc" | "price-desc" =
+    rawSort === "price-asc" || rawSort === "price-desc" ? rawSort : "recommended";
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
       <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="eyebrow">THE FLEET</p>
-          <h1 className="mt-2 text-ink">Every car in our lineup.</h1>
+          <p className="eyebrow">OUR FLEET</p>
+          <h1 className="mt-2 text-ink">Choose your vehicle.</h1>
+          <p className="mt-2 max-w-2xl text-sm text-stone">
+            Select from our diverse, well-maintained fleet for a smooth journey. The right car for every trip!
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
@@ -81,7 +88,6 @@ export default async function FleetPage({
       </section>
 
       <FleetExperience
-        vehicles={vehicles}
         categories={categories}
         locations={locations.map((l) => ({ id: l.id, name: l.name }))}
         businessInfo={{ email: businessInfo.email, phone: businessInfo.phone }}

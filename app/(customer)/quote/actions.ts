@@ -187,9 +187,9 @@ export async function submitQuote(
       expiresAtLabel: new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "long" }).format(expiresAt),
       issuedAtLabel: new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "long" }).format(new Date()),
       business: {
-        name: businessData.name ?? "FernDrive Limited",
+        name: businessData.name ?? "Rentzi Limited",
         gstNumber: businessData.gstNumber ?? null,
-        email: businessData.email ?? "hello@ferndrive.co.nz",
+        email: businessData.email ?? "hello@rentzi.co.nz",
         phone: businessData.phone ?? "09 555 0100",
         address: "Auckland & Hamilton",
       },

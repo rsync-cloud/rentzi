@@ -16,6 +16,7 @@ const STATUS_OPTIONS: readonly DropdownOption[] = [
   { value: "Returned", label: "Returned" },
   { value: "Closed", label: "Closed" },
   { value: "Cancelled", label: "Cancelled" },
+  { value: "refund_pending", label: "Refund Pending" },
 ];
 
 const SORT_OPTIONS: readonly DropdownOption[] = [

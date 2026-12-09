@@ -86,5 +86,5 @@ export async function exportAuditLogCsvAction(filters: {
 
   const csv = [header, ...rows].map((r) => r.map(csvEscape).join(",")).join("\n");
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  return { ok: true, csv, filename: `ferndrive-audit-${stamp}.csv` };
+  return { ok: true, csv, filename: `rentzi-audit-${stamp}.csv` };
 }

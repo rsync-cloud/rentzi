@@ -5,19 +5,22 @@ import { useRouter } from "next/navigation";
 import type { Booking, Vehicle, VehicleCategory, Location, InsuranceTier } from "@prisma/client";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
+import { DatePicker } from "@/components/customer/date-picker";
+import { TimePicker } from "@/components/customer/time-picker";
+import { CustomDropdown } from "@/components/customer/custom-dropdown";
+import { updateBookingRentalDetails } from "@/app/(customer)/booking/actions";
+import { PromoCodeForm } from "@/components/booking/promo-code-form";
+
 function computeRentalDays(pickupDate: Date, returnDate: Date): number {
   const diffMs = new Date(returnDate).getTime() - new Date(pickupDate).getTime();
   if (diffMs <= 0) return 1;
   return Math.max(1, Math.ceil(diffMs / 86_400_000));
 }
-import { DatePicker } from "@/components/customer/date-picker";
-import { TimePicker } from "@/components/customer/time-picker";
-import { CustomDropdown } from "@/components/customer/custom-dropdown";
-import { updateBookingRentalDetails } from "@/app/(customer)/booking/actions";
 
 type Props = {
   booking: Booking;
-  vehicle: Vehicle & { category: VehicleCategory };
+  vehicle?: (Vehicle & { category: VehicleCategory }) | null;
+  category?: VehicleCategory | null;
   pickupLocation: Location;
   returnLocation: Location;
   insuranceTier: InsuranceTier | null;
@@ -41,6 +44,7 @@ function todayNz(): string {
 export function SummarySidebar({
   booking,
   vehicle,
+  category,
   pickupLocation,
   returnLocation,
   insuranceTier,
@@ -55,9 +59,23 @@ export function SummarySidebar({
   const [editPickupLoc, setEditPickupLoc] = useState(pickupLocation.name);
   const [editReturnLoc, setEditReturnLoc] = useState(returnLocation.name);
   const [editPickupDate, setEditPickupDate] = useState(() => toNzIsoDate(booking.pickupDate));
-  const [editPickupTime, setEditPickupTime] = useState(() => booking.pickupTime || fmtNZTime(booking.pickupDate));
+  const [editPickupTime, setEditPickupTime] = useState(
+    () => booking.pickupTime || fmtNZTime(booking.pickupDate),
+  );
   const [editReturnDate, setEditReturnDate] = useState(() => toNzIsoDate(booking.returnDate));
-  const [editReturnTime, setEditReturnTime] = useState(() => booking.returnTime || fmtNZTime(booking.returnDate));
+  const [editReturnTime, setEditReturnTime] = useState(
+    () => booking.returnTime || fmtNZTime(booking.returnDate),
+  );
+
+  const effectiveCategory = category ?? vehicle?.category ?? null;
+  const titleText = vehicle
+    ? `${vehicle.make} ${vehicle.model}`
+    : (effectiveCategory?.name ?? "Selected category");
+  const subtitleText = vehicle
+    ? `${vehicle.category.name} · ${vehicle.rego}`
+    : effectiveCategory
+      ? `${effectiveCategory.vehicleType} · ${effectiveCategory.seats} seats · ${effectiveCategory.transmission} · ${effectiveCategory.fuelType}`
+      : "Vehicle allocated prior to pickup";
 
   const days = computeRentalDays(booking.pickupDate, booking.returnDate);
   const hasItemBreakdown = !!breakdown && breakdown.length > 0;
@@ -116,12 +134,12 @@ export function SummarySidebar({
           </span>
         </div>
         <p className="mt-2 font-display text-xl font-semibold text-ink">
-          {vehicle.make} {vehicle.model}{" "}
-          <span className="text-base font-normal text-stone">{vehicle.year}</span>
+          {titleText}{" "}
+          {vehicle?.year ? (
+            <span className="text-base font-normal text-stone">{vehicle.year}</span>
+          ) : null}
         </p>
-        <p className="mt-0.5 text-xs text-stone">
-          {vehicle.category.name} - {vehicle.rego}
-        </p>
+        <p className="mt-0.5 text-xs text-stone">{subtitleText}</p>
       </div>
 
       {!editing ? (
@@ -151,15 +169,29 @@ export function SummarySidebar({
               onClick={openEditor}
               className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-fog bg-bone/70 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-bush hover:bg-white hover:text-bush"
             >
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-3.5 w-3.5" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                className="h-3.5 w-3.5"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"
+                />
               </svg>
               <span>Modify dates, time or location</span>
             </button>
           )}
         </div>
       ) : (
-        <form onSubmit={handleSaveChanges} className="space-y-3 rounded-xl border border-bush/30 bg-bone/70 p-3.5 text-xs">
+        <form
+          onSubmit={handleSaveChanges}
+          className="space-y-3 rounded-xl border border-bush/30 bg-bone/70 p-3.5 text-xs"
+        >
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-bush">
               Modify rental details
@@ -176,7 +208,7 @@ export function SummarySidebar({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5">
             <div>
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
                 Pickup location
@@ -392,6 +424,12 @@ export function SummarySidebar({
           </>
         )}
       </div>
+      {booking.status === "Draft" && (
+        <div className="border-t border-fog pt-4">
+          <PromoCodeForm bookingId={booking.id} appliedCode={booking.promoCode} />
+        </div>
+      )}
+
 
       <div className="border-t border-fog pt-4">
         <div className="flex items-baseline justify-between">

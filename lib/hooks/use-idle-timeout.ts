@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const ACTIVITY_KEY = "__ferndrive_last_activity";
-const SIGNOUT_KEY = "__ferndrive_idle_signout_at";
-const CHANNEL_NAME = "__ferndrive_idle_channel";
+const ACTIVITY_KEY = "__rentzi_last_activity";
+const SIGNOUT_KEY = "__rentzi_idle_signout_at";
+const CHANNEL_NAME = "__rentzi_idle_channel";
 
 function readLastActivity(): number {
   try {

@@ -61,9 +61,27 @@ async function main() {
   // ── Categories ───────────────────────────────────────────
   for (const data of categories) {
     const t = Date.now();
+    const existingCat = await prisma.vehicleCategory.findUnique({ where: { slug: data.slug } });
     const rec = await prisma.vehicleCategory.upsert({
       where: { slug: data.slug },
-      update: {},
+      update: {
+        name: data.name,
+        description: data.description,
+        vehicleType: data.vehicleType,
+        seats: data.seats,
+        doors: data.doors,
+        luggageBags: data.luggageBags,
+        transmission: data.transmission,
+        fuelType: data.fuelType,
+        driveType: data.driveType,
+        defaultDailyRate: data.defaultDailyRate,
+        ...(existingCat?.coverImage ? {} : { coverImage: data.coverImage }),
+        ...(existingCat?.images?.length ? {} : { images: data.images }),
+        oneWayEligible: data.oneWayEligible,
+        features: data.features,
+        active: data.active,
+        sortOrder: data.sortOrder,
+      },
       create: data,
     });
     await report("Category", data.name, rec, t);

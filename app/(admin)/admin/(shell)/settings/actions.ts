@@ -365,3 +365,88 @@ export async function saveSmsSettingsAction(input: {
   revalidatePath("/admin/settings");
   return { ok: true };
 }
+
+export async function saveHeroCategoriesAction(
+  slugs: string[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireSuperAdmin();
+  if (!auth.ok) return { ok: false, error: "Super Admin access required." };
+
+  const cleaned = Array.from(
+    new Set((Array.isArray(slugs) ? slugs : []).map((s) => String(s).trim()).filter(Boolean)),
+  ).slice(0, 2);
+
+  const before = await prisma.setting.findUnique({ where: { key: "heroCategorySlugs" } });
+
+  await prisma.setting.upsert({
+    where: { key: "heroCategorySlugs" },
+    update: { valueJson: cleaned },
+    create: { key: "heroCategorySlugs", valueJson: cleaned },
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "settings.hero_categories_update",
+    entity: "Setting",
+    entityId: "heroCategorySlugs",
+    before: before?.valueJson,
+    after: cleaned,
+  });
+
+  revalidateTag("settings");
+  revalidatePath("/");
+  revalidatePath("/admin/settings");
+  return { ok: true };
+}
+
+export async function saveHeroAndFeaturedCategoriesAction(input: {
+  heroSlugs: string[];
+  featuredSlugs: string[];
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireSuperAdmin();
+  if (!auth.ok) return { ok: false, error: "Super Admin access required." };
+
+  const heroSlugs = Array.from(
+    new Set((Array.isArray(input?.heroSlugs) ? input.heroSlugs : []).map((s) => String(s).trim()).filter(Boolean)),
+  ).slice(0, 2);
+
+  const featuredSlugs = Array.from(
+    new Set(
+      (Array.isArray(input?.featuredSlugs) ? input.featuredSlugs : [])
+        .map((s) => String(s).trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 5);
+
+  const [beforeHero, beforeFeatured] = await Promise.all([
+    prisma.setting.findUnique({ where: { key: "heroCategorySlugs" } }),
+    prisma.setting.findUnique({ where: { key: "featuredCategorySlugs" } }),
+  ]);
+
+  await Promise.all([
+    prisma.setting.upsert({
+      where: { key: "heroCategorySlugs" },
+      update: { valueJson: heroSlugs },
+      create: { key: "heroCategorySlugs", valueJson: heroSlugs },
+    }),
+    prisma.setting.upsert({
+      where: { key: "featuredCategorySlugs" },
+      update: { valueJson: featuredSlugs },
+      create: { key: "featuredCategorySlugs", valueJson: featuredSlugs },
+    }),
+  ]);
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "settings.hero_featured_categories_update",
+    entity: "Setting",
+    entityId: "heroCategorySlugs",
+    before: { heroCategorySlugs: beforeHero?.valueJson, featuredCategorySlugs: beforeFeatured?.valueJson },
+    after: { heroCategorySlugs: heroSlugs, featuredCategorySlugs: featuredSlugs },
+  });
+
+  revalidateTag("settings");
+  revalidatePath("/");
+  revalidatePath("/admin/settings");
+  return { ok: true };
+}

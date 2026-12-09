@@ -26,7 +26,7 @@ export async function exportReportsCsvAction(range: {
   const data = await getReportsData(range);
 
   const lines: string[][] = [];
-  lines.push(["Ferndrive Revenue Report"]);
+  lines.push(["Rentzi Revenue Report"]);
   lines.push(["From", range.fromIso, "To", range.toIso, "Group by", range.groupBy]);
   lines.push([]);
 
@@ -68,7 +68,7 @@ export async function exportReportsCsvAction(range: {
 
   const csv = lines.map((r) => r.map(csvEscape).join(",")).join("\n");
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  
+
 
   lines.push([""]);
   lines.push(["ALL VEHICLES REVENUE", "RENTAL DAYS", "UTILISATION", "EXPENSE"]);
@@ -95,5 +95,5 @@ export async function exportReportsCsvAction(range: {
     ]);
   }
 
-  return { ok: true, csv, filename: `ferndrive-report-${stamp}.csv` };
+  return { ok: true, csv, filename: `rentzi-report-${stamp}.csv` };
 }

@@ -100,7 +100,7 @@
 /* ── Dark mode overrides ── */
 /* Only the semantic tokens are overridden. Brand identity (bush green,
    rust accent, Fraunces serif, Instrument Sans) is preserved - this is
-   FernDrive at night, not a different brand. */
+   Rentzi at night, not a different brand. */
 
    .dark {
     --color-ink: #f5f1e9;      /* warm ivory (was warm black) */

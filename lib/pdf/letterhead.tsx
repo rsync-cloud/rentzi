@@ -227,7 +227,7 @@ export function PdfLetterhead({
             </Svg>
           </View>
           <View>
-            <Text style={sharedStyles.brandTitle}>{businessName || "FernDrive Limited NZ"}</Text>
+            <Text style={sharedStyles.brandTitle}>{businessName || "Rentzi Limited NZ"}</Text>
             <Text style={sharedStyles.brandTagline}>New Zealand Vehicle Rental &amp; Fleet</Text>
             {contactBits.length > 0 && (
               <Text style={sharedStyles.brandMeta}>{contactBits.join("  |  ")}</Text>
@@ -263,7 +263,7 @@ export function PdfFooter({
   phone?: string | null;
 }) {
   const left = [
-    businessName || "FernDrive Limited NZ",
+    businessName || "Rentzi Limited NZ",
     gstNumber ? `GST ${gstNumber}` : null,
     email || null,
     phone || null,

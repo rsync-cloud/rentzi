@@ -5,7 +5,7 @@ export function ReceiptPrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark print:hidden"
+      className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-xl border border-fog bg-white px-4 text-xs font-semibold text-ink transition-colors hover:border-stone print:hidden"
     >
       Print / Save as PDF
     </button>

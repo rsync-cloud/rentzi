@@ -216,7 +216,7 @@ export async function updateReservationScheduleAndVehicle(input: {
           vehicle: full.vehicle,
           oldPickup,
           oldReturn,
-          reason: input.reason || "Reservation schedule updated by FernDrive staff",
+          reason: input.reason || "Reservation schedule updated by Rentzi staff",
         });
       }
     } catch (e) {

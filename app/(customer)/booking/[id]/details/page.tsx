@@ -19,13 +19,14 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
       where: { id },
       include: {
         vehicle: { include: { category: true } },
+        category: true,
         pickupLocation: true,
         returnLocation: true,
       },
     }),
     getCurrentUser(),
   ]);
-  if (!booking || !booking.vehicle) notFound();
+  if (!booking) notFound();
 
   let profileDefaults: ProfileDefaults | null = null;
   if (user) {
@@ -121,6 +122,7 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
         <SummarySidebar
           booking={booking}
           vehicle={booking.vehicle}
+          category={booking.category}
           pickupLocation={booking.pickupLocation}
           returnLocation={booking.returnLocation}
           insuranceTier={tier}

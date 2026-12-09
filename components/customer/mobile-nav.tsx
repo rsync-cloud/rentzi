@@ -96,7 +96,7 @@ export function MobileNav({
               <div className="flex h-[68px] items-center justify-between border-b border-fog px-4">
                 <div className="flex items-center gap-2">
                   <FernMark className="h-5 w-5 text-bush" />
-                  <span className="font-display text-lg font-semibold text-ink">FernDrive</span>
+                  <span className="font-display text-lg font-semibold text-ink">Rentzi</span>
                 </div>
                 <button
                   type="button"

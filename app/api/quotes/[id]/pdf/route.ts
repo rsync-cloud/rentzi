@@ -46,9 +46,9 @@ export async function GET(
       expiresAtLabel: new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "long" }).format(quote.expiresAt),
       issuedAtLabel: new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "long" }).format(quote.createdAt),
       business: {
-        name: bd.name ?? "FernDrive Limited",
+        name: bd.name ?? "Rentzi Limited",
         gstNumber: bd.gstNumber ?? null,
-        email: bd.email ?? "hello@ferndrive.co.nz",
+        email: bd.email ?? "hello@rentzi.co.nz",
         phone: bd.phone ?? "09 555 0100",
         address: "Auckland & Hamilton",
       },
@@ -57,7 +57,7 @@ export async function GET(
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "content-type": "application/pdf",
-        "content-disposition": `attachment; filename="ferndrive-quote-${quote.reference}.pdf"`,
+        "content-disposition": `attachment; filename="rentzi-quote-${quote.reference}.pdf"`,
       },
     });
   } catch (e) {

@@ -26,7 +26,7 @@ export default function GlobalError({
           </h1>
           <p className="mt-3 text-sm text-stone">
             The error has been logged. If this keeps happening, contact us at
-            hello@ferndrive.co.nz and reference the code below.
+            hello@rentzi.co.nz and reference the code below.
           </p>
           {error.digest && (
             <p className="mt-4 font-mono text-xs text-stone">

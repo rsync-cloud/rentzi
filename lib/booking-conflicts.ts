@@ -1,12 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getBookingBufferMinutes, getReservationSettings } from "@/lib/settings";
 
-/**
- * Batch 2b-2b: conflict filter respects strictReservationMode.
- * - Confirmed / Hired / Returned / Closed always block.
- * - Reserved blocks ONLY when strictReservationMode = true (and not expired).
- * - Draft never blocks.
- */
 async function buildStatusFilter(now: Date) {
   const { strictReservationMode } = await getReservationSettings();
   if (strictReservationMode) {
@@ -99,4 +93,70 @@ export async function findBookingConflict(args: {
   if (expiredDraft) return { reference: expiredDraft.reference, isExpiredDraft: true };
 
   return null;
+}
+
+export async function getCategoryPoolAvailability(args: {
+  categoryId: string;
+  pickupLocationId: string;
+  pickupAt: Date;
+  returnAt: Date;
+  excludeBookingId?: string;
+}): Promise<{
+  totalEligibleVehicles: number;
+  overlappingBookingsCount: number;
+  remainingSlots: number;
+}> {
+  const now = new Date();
+  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
+  const expandedPickup = new Date(args.pickupAt.getTime() - bufferMs);
+  const expandedReturn = new Date(args.returnAt.getTime() + bufferMs);
+  const statusFilter = await buildStatusFilter(now);
+
+  const vehicles = await prisma.vehicle.findMany({
+    where: {
+      categoryId: args.categoryId,
+      locationId: args.pickupLocationId,
+      archived: false,
+      status: "Available",
+    },
+    select: { id: true },
+  });
+
+  const vehicleIds = vehicles.map((v) => v.id);
+  const [blocks, overlappingBookingsCount] = await Promise.all([
+    vehicleIds.length > 0
+      ? prisma.vehicleBlock.findMany({
+          where: {
+            vehicleId: { in: vehicleIds },
+            AND: [
+              { startDate: { lt: args.returnAt } },
+              { endDate: { gt: args.pickupAt } },
+            ],
+          },
+          select: { vehicleId: true },
+        })
+      : Promise.resolve([]),
+    prisma.booking.count({
+      where: {
+        categoryId: args.categoryId,
+        pickupLocationId: args.pickupLocationId,
+        ...(args.excludeBookingId ? { id: { not: args.excludeBookingId } } : {}),
+        AND: [
+          { pickupDate: { lt: expandedReturn } },
+          { returnDate: { gt: expandedPickup } },
+          statusFilter,
+        ],
+      },
+    }),
+  ]);
+
+  const blockedSet = new Set(blocks.map((b) => b.vehicleId));
+  const totalEligibleVehicles = vehicles.filter((v) => !blockedSet.has(v.id)).length;
+  const remainingSlots = Math.max(0, totalEligibleVehicles - overlappingBookingsCount);
+
+  return {
+    totalEligibleVehicles,
+    overlappingBookingsCount,
+    remainingSlots,
+  };
 }

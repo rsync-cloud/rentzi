@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getBusinessInfo } from "@/lib/settings";
 
-export const alt = "FernDrive - New Zealand car rental";
+export const alt = "Rentzi - New Zealand car rental";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -24,7 +24,7 @@ async function loadGoogleFont(
 export default async function Image() {
   const business = await getBusinessInfo();
   const headingText = "The road is yours.";
-  const brandText = "FernDrive";
+  const brandText = "Rentzi";
 
   const [fraunces, instrument] = await Promise.all([
     loadGoogleFont("Fraunces", 700, headingText + brandText),
@@ -127,7 +127,7 @@ export default async function Image() {
             paddingTop: 24,
           }}
         >
-          <span>{business.email || "ferndrive.co.nz"}</span>
+          <span>{business.email || "rentzi.co.nz"}</span>
           <span>{business.phone || "Auckland - Hamilton"}</span>
         </div>
       </div>

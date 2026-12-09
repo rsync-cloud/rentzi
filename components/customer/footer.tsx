@@ -41,7 +41,7 @@ export async function Footer() {
     getLocations(),
   ]);
   const year = new Date().getFullYear();
-  const displayName = business.name || "FernDrive Limited NZ";
+  const displayName = business.name || "Rentzi Limited NZ";
   const gstLine = business.gstNumber ? ` NZ GST ${business.gstNumber}.` : "";
   const phone = business.phone || DEFAULT_PHONE;
   const telHref = `tel:${phone.replace(/\s+/g, "")}`;

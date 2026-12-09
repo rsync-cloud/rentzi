@@ -1,9 +1,11 @@
 export function TrustBadges({
   freeCancelHours,
   reviewStats,
+  embedded = false,
 }: {
   freeCancelHours: number | null;
   reviewStats?: { avg: number; count: number };
+  embedded?: boolean;
 }) {
   const count = reviewStats?.count ?? 0;
   const avg = reviewStats?.avg ?? 0;
@@ -55,42 +57,50 @@ export function TrustBadges({
     },
   ];
 
+  const grid = (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {badges.map((b) => (
+        <div
+          key={b.id}
+          className="flex items-start gap-3.5 rounded-xl border border-fog bg-bone/70 p-4"
+        >
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-bush/20 bg-bush/10">
+            {b.icon}
+          </div>
+          <div>
+            {b.isReview ? (
+              <>
+                <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink">
+                  <span className="text-bush" aria-hidden="true">★★★★★</span>{" "}
+                  <strong className="font-bold text-ink">
+                    {hasReviews ? `${avg.toFixed(1)}/5` : "0.0/5"}
+                  </strong>
+                </p>
+                <p className="mt-0.5 text-xs text-stone">
+                  from {count} verified driver{count === 1 ? "" : "s"}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink">
+                  {b.label}
+                </p>
+                <p className="mt-0.5 text-xs text-stone">{b.sub}</p>
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  if (embedded) {
+    return grid;
+  }
+
   return (
     <section className="border-b border-fog bg-white">
-      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-3 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4 md:px-6">
-        {badges.map((b) => (
-          <div
-            key={b.id}
-            className="flex items-start gap-3.5 rounded-xl border border-fog bg-bone/70 p-4"
-          >
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-bush/20 bg-bush/10">
-              {b.icon}
-            </div>
-            <div>
-              {b.isReview ? (
-                <>
-                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink">
-                    <span className="text-bush" aria-hidden="true">★★★★★</span>{" "}
-                    <strong className="font-bold text-ink">
-                      {hasReviews ? `${avg.toFixed(1)}/5` : "0.0/5"}
-                    </strong>
-                  </p>
-                  <p className="mt-0.5 text-xs text-stone">
-                    from {count} verified driver{count === 1 ? "" : "s"}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink">
-                    {b.label}
-                  </p>
-                  <p className="mt-0.5 text-xs text-stone">{b.sub}</p>
-                </>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+      <div className="mx-auto max-w-[1200px] px-4 py-8 md:px-6">{grid}</div>
     </section>
   );
 }

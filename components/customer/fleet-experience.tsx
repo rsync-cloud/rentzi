@@ -1,34 +1,52 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Vehicle, VehicleCategory, Location } from "@prisma/client";
-import { VehicleCard } from "@/components/customer/vehicle-card";
+import Link from "next/link";
+import Image from "next/image";
+import { formatNZD } from "@/lib/format";
 import { FleetEmptyState } from "@/components/customer/fleet-empty-state";
+import { CustomDropdown } from "@/components/customer/custom-dropdown";
 
-type FleetVehicle = Vehicle & { category: VehicleCategory; location: Location };
+export type CatalogCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  vehicleType: string;
+  seats: number;
+  transmission: string;
+  fuelType: string;
+  defaultDailyRate: number;
+  oneWayEligible: boolean;
+  sortOrder: number;
+  samplePhoto: string | null;
+  branchNames: string[];
+  fleetCount: number;
+};
 
 type Filters = {
-  category: string;
+  vehicleType: string;
   location: string;
   transmission: string;
+  fuelType: string;
   seats: string;
 };
 
-type Sort = "price-asc" | "price-desc" | "newest";
+type Sort = "recommended" | "price-asc" | "price-desc";
 
 function buildUrl(filters: Filters, sort: Sort): string {
   const p = new URLSearchParams();
-  if (filters.category) p.set("category", filters.category);
+  if (filters.vehicleType) p.set("type", filters.vehicleType);
   if (filters.location) p.set("location", filters.location);
   if (filters.transmission) p.set("transmission", filters.transmission);
+  if (filters.fuelType) p.set("fuel", filters.fuelType);
   if (filters.seats) p.set("seats", filters.seats);
-  if (sort !== "price-asc") p.set("sort", sort);
+  if (sort !== "recommended") p.set("sort", sort);
   const qs = p.toString();
   return qs ? `/fleet?${qs}` : "/fleet";
 }
 
 export function FleetExperience({
-  vehicles,
   categories,
   locations,
   businessInfo,
@@ -36,8 +54,7 @@ export function FleetExperience({
   initialFilters,
   initialSort,
 }: {
-  vehicles: FleetVehicle[];
-  categories: VehicleCategory[];
+  categories: CatalogCategory[];
   locations: { id: string; name: string }[];
   businessInfo: { email: string; phone: string };
   locationsWithPhone: { id: string; name: string; phone: string | null }[];
@@ -55,74 +72,80 @@ export function FleetExperience({
     function onPop() {
       const p = new URLSearchParams(window.location.search);
       setFilters({
-        category: p.get("category") ?? "",
+        vehicleType: p.get("type") ?? "",
         location: p.get("location") ?? "",
         transmission: p.get("transmission") ?? "",
+        fuelType: p.get("fuel") ?? "",
         seats: p.get("seats") ?? "",
       });
-      const s = p.get("sort") ?? "price-asc";
-      setSort(s === "price-desc" || s === "newest" ? s : "price-asc");
+      const s = p.get("sort") ?? "recommended";
+      setSort(s === "price-asc" || s === "price-desc" ? s : "recommended");
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const activeCategoryName = filters.category
-    ? categories.find((c) => c.slug === filters.category)?.name
-    : undefined;
+  const vehicleTypes = useMemo(
+    () => Array.from(new Set(categories.map((c) => c.vehicleType))),
+    [categories],
+  );
 
   const activeFilterCount = [
-    filters.category,
+    filters.vehicleType,
     filters.location,
     filters.transmission,
+    filters.fuelType,
     filters.seats,
   ].filter(Boolean).length;
 
   const filtered = useMemo(() => {
-    return vehicles.filter((v) => {
-      if (filters.category && v.category.slug !== filters.category) return false;
-      if (filters.location && v.location.name !== filters.location) return false;
-      if (filters.transmission && v.transmission !== filters.transmission) return false;
-      if (filters.seats && v.seats < parseInt(filters.seats, 10)) return false;
+    return categories.filter((c) => {
+      if (filters.vehicleType && c.vehicleType !== filters.vehicleType) return false;
+      // Active categories can be booked across active branches even when 0 local cars are assigned yet
+      if (filters.transmission && c.transmission !== filters.transmission) return false;
+      if (filters.fuelType && c.fuelType !== filters.fuelType) return false;
+      if (filters.seats && c.seats < parseInt(filters.seats, 10)) return false;
       return true;
     });
-  }, [vehicles, filters]);
+  }, [categories, filters]);
 
   const sorted = useMemo(() => {
     const arr = [...filtered];
-    if (sort === "price-desc") arr.sort((a, b) => b.dailyRate - a.dailyRate);
-    else if (sort === "newest") {
-      arr.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    } else arr.sort((a, b) => a.dailyRate - b.dailyRate);
+    if (sort === "price-asc") arr.sort((a, b) => a.defaultDailyRate - b.defaultDailyRate);
+    else if (sort === "price-desc") arr.sort((a, b) => b.defaultDailyRate - a.defaultDailyRate);
+    else arr.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
     return arr;
   }, [filtered, sort]);
 
   return (
     <div className="space-y-6">
-      {/* Quick Category Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Filter by body type"
+      >
         <button
           type="button"
-          onClick={() => setFilters((f) => ({ ...f, category: "" }))}
+          onClick={() => setFilters((f) => ({ ...f, vehicleType: "" }))}
           className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
-            filters.category === ""
+            filters.vehicleType === ""
               ? "bg-bush text-bone shadow-2xs"
               : "border border-fog bg-white text-stone hover:border-stone hover:text-ink"
           }`}
         >
-          All ({vehicles.length})
+          All categories ({categories.length})
         </button>
-        {categories.map((c) => {
-          const isSelected = filters.category === c.slug;
-          const count = vehicles.filter((v) => v.category.slug === c.slug).length;
+        {vehicleTypes.map((t) => {
+          const isSelected = filters.vehicleType === t;
+          const count = categories.filter((c) => c.vehicleType === t).length;
           return (
             <button
-              key={c.id}
+              key={t}
               type="button"
               onClick={() =>
                 setFilters((f) => ({
                   ...f,
-                  category: f.category === c.slug ? "" : c.slug,
+                  vehicleType: f.vehicleType === t ? "" : t,
                 }))
               }
               className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
@@ -131,7 +154,7 @@ export function FleetExperience({
                   : "border border-fog bg-white text-stone hover:border-stone hover:text-ink"
               }`}
             >
-              {c.name} ({count})
+              {t} ({count})
             </button>
           );
         })}
@@ -146,7 +169,15 @@ export function FleetExperience({
             {activeFilterCount > 0 && (
               <button
                 type="button"
-                onClick={() => setFilters({ category: "", location: "", transmission: "", seats: "" })}
+                onClick={() =>
+                  setFilters({
+                    vehicleType: "",
+                    location: "",
+                    transmission: "",
+                    fuelType: "",
+                    seats: "",
+                  })
+                }
                 className="text-xs font-semibold text-rust hover:underline"
               >
                 Reset
@@ -155,110 +186,221 @@ export function FleetExperience({
           </div>
 
           <div>
-            <label htmlFor="filter-category" className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
-              Category
-            </label>
-            <select
-              id="filter-category"
-              className="w-full rounded-lg border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none"
-              value={filters.category}
-              onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-            >
-              <option value="">All categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
+              Body Type
+            </span>
+            <CustomDropdown
+              ariaLabel="Body Type"
+              value={filters.vehicleType}
+              onChange={(val) => setFilters({ ...filters, vehicleType: val })}
+              options={[
+                { value: "", label: "All types" },
+                ...vehicleTypes.map((t) => ({ value: t, label: t })),
+              ]}
+            />
           </div>
 
           <div>
-            <label htmlFor="filter-location" className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
-              Location
-            </label>
-            <select
-              id="filter-location"
-              className="w-full rounded-lg border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none"
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
+              Branch
+            </span>
+            <CustomDropdown
+              ariaLabel="Branch"
+              showLocationPin
               value={filters.location}
-              onChange={(e) => setFilters({ ...filters, location: e.target.value })}
-            >
-              <option value="">All locations</option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.name}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setFilters({ ...filters, location: val })}
+              options={[
+                { value: "", label: "All branches" },
+                ...locations.map((l) => ({ value: l.name, label: l.name })),
+              ]}
+            />
           </div>
 
           <div>
-            <label htmlFor="filter-transmission" className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
-              Transmission
-            </label>
-            <select
-              id="filter-transmission"
-              className="w-full rounded-lg border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none"
-              value={filters.transmission}
-              onChange={(e) => setFilters({ ...filters, transmission: e.target.value })}
-            >
-              <option value="">Any</option>
-              <option value="Automatic">Automatic</option>
-              <option value="Manual">Manual</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filter-seats" className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
               Seats
-            </label>
-            <select
-              id="filter-seats"
-              className="w-full rounded-lg border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none"
+            </span>
+            <CustomDropdown
+              ariaLabel="Seats"
               value={filters.seats}
-              onChange={(e) => setFilters({ ...filters, seats: e.target.value })}
-            >
-              <option value="">Any</option>
-              <option value="5">5 or more</option>
-              <option value="7">7 or more</option>
-            </select>
+              onChange={(val) => setFilters({ ...filters, seats: val })}
+              options={[
+                { value: "", label: "Any" },
+                { value: "5", label: "5 or more" },
+                { value: "7", label: "7 or more" },
+                { value: "8", label: "8 or more" },
+                { value: "10", label: "10 or more" },
+              ]}
+            />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
+              Transmission
+            </span>
+            <CustomDropdown
+              ariaLabel="Transmission"
+              value={filters.transmission}
+              onChange={(val) => setFilters({ ...filters, transmission: val })}
+              options={[
+                { value: "", label: "Any" },
+                { value: "Automatic", label: "Automatic" },
+                { value: "Manual", label: "Manual" },
+              ]}
+            />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-stone">
+              Fuel Type
+            </span>
+            <CustomDropdown
+              ariaLabel="Fuel Type"
+              value={filters.fuelType}
+              onChange={(val) => setFilters({ ...filters, fuelType: val })}
+              options={[
+                { value: "", label: "Any" },
+                { value: "Hybrid", label: "Hybrid" },
+                { value: "Petrol", label: "Petrol" },
+                { value: "Diesel", label: "Diesel" },
+                { value: "Electric", label: "Electric" },
+              ]}
+            />
           </div>
         </aside>
 
         <div>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-stone">
-              Showing <span className="price-mono font-semibold text-ink">{sorted.length}</span>{" "}
-              {sorted.length === 1 ? "vehicle" : "vehicles"}
+              Showing{" "}
+              <span className="price-mono font-semibold text-ink">{sorted.length}</span>{" "}
+              available {sorted.length === 1 ? "option" : "options"}
             </p>
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as Sort)}
-              className="rounded-lg border border-fog bg-white px-3.5 py-2 text-xs font-medium text-ink shadow-2xs focus:border-rust focus:outline-none"
-              aria-label="Sort vehicles"
-            >
-              <option value="price-asc">Price: low to high</option>
-              <option value="price-desc">Price: high to low</option>
-              <option value="newest">Newest first</option>
-            </select>
+            <div className="w-56">
+              <CustomDropdown
+                ariaLabel="Sort options"
+                value={sort}
+                onChange={(val) => setSort(val as Sort)}
+                options={[
+                  { value: "recommended", label: "Featured order" },
+                  { value: "price-asc", label: "Daily rate: low to high" },
+                  { value: "price-desc", label: "Daily rate: high to low" },
+                ]}
+              />
+            </div>
           </div>
 
-          <h2 className="sr-only">Available vehicles</h2>
+          <h2 className="sr-only">Rental vehicle categories</h2>
           {sorted.length === 0 ? (
             <FleetEmptyState
               businessInfo={businessInfo}
               locations={locationsWithPhone}
-              categoryName={activeCategoryName}
-              categorySlug={filters.category}
+              categoryName={filters.vehicleType || undefined}
               locationName={filters.location}
               transmission={filters.transmission}
               seats={filters.seats}
             />
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {sorted.map((v) => (
-                <VehicleCard key={v.id} vehicle={v} />
-              ))}
+              {sorted.map((cat) => {
+                const bookParams = new URLSearchParams({ categoryId: cat.id });
+                if (filters.location) bookParams.set("pickupLocationName", filters.location);
+                const bookHref = `/booking/new?${bookParams.toString()}`;
+
+                return (
+                  <article
+                    key={cat.id}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-fog bg-white shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-stone/60 hover:shadow-md"
+                  >
+                    <Link
+                      href={`/fleet/${cat.slug}`}
+                      className="relative block aspect-[16/10] w-full overflow-hidden border-b border-fog bg-bone"
+                    >
+                      {cat.samplePhoto ? (
+                        <Image
+                          src={cat.samplePhoto}
+                          alt={cat.name}
+                          fill
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          className="object-cover transition-transform duration-300 hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-xs font-medium text-stone">
+                          {cat.vehicleType}
+                        </div>
+                      )}
+                      <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink shadow-2xs">
+                        {cat.vehicleType}
+                      </span>
+                    </Link>
+
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <Link
+                            href={`/fleet/${cat.slug}`}
+                            className="font-display text-lg font-semibold text-ink hover:text-rust"
+                          >
+                            {cat.name}
+                          </Link>
+                          <p className="mt-0.5 text-[11px] text-stone">
+                            Or similar in category
+                          </p>
+                        </div>
+                      </div>
+
+                      {cat.description && (
+                        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-stone">
+                          {cat.description}
+                        </p>
+                      )}
+
+                      <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                        <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
+                          {cat.seats} seats
+                        </span>
+                        <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
+                          {cat.transmission}
+                        </span>
+                        <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
+                          {cat.fuelType}
+                        </span>
+                      </div>
+
+                      {cat.branchNames.length > 0 && (
+                        <p className="mt-2.5 text-[11px] text-stone">
+                          📍 {cat.branchNames.join(" · ")}
+                        </p>
+                      )}
+
+                      <div className="mt-auto border-t border-fog pt-4">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-xs text-stone">From</span>
+                          <p className="price-mono text-xl font-semibold text-ink">
+                            {formatNZD(cat.defaultDailyRate)}
+                            <span className="text-xs font-normal text-stone">/day</span>
+                          </p>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <Link
+                            href={`/fleet/${cat.slug}`}
+                            className="rounded-lg border border-fog bg-bone px-3 py-2 text-center text-xs font-semibold text-ink transition-colors hover:border-stone"
+                          >
+                            Category info
+                          </Link>
+                          <Link
+                            href={bookHref}
+                            className="rounded-lg bg-rust px-3 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-rust-dark"
+                          >
+                            Book now
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>

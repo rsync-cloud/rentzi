@@ -19,7 +19,7 @@ export function WhatsAppShare({
 
   useEffect(() => {
     const url = `${window.location.origin}/booking/${bookingId}/confirmation`;
-    const text = `I just booked a ${vehicleName} with FernDrive NZ for ${pickupDateStr} → ${returnDateStr}. Reference: ${reference}. ${url}`;
+    const text = `I just booked a ${vehicleName} with Rentzi NZ for ${pickupDateStr} → ${returnDateStr}. Reference: ${reference}. ${url}`;
     setHref(`https://wa.me/?text=${encodeURIComponent(text)}`);
   }, [bookingId, vehicleName, pickupDateStr, returnDateStr, reference]);
 

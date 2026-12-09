@@ -8,7 +8,7 @@ function requestOrigin(request: NextRequest): string {
   // In Next.js route handlers, request.url is normalized to the internal
   // base URL (localhost:3000) and loses the incoming Host header.
   // This breaks redirects when the caller is admin.localhost:3000 or
-  // admin.ferndrive.co.nz - the cookie is on the wrong host.
+  // admin.rentzi.co.nz - the cookie is on the wrong host.
   const host = request.headers.get("host");
   const proto = request.headers.get("x-forwarded-proto") ?? "http";
   if (!host) {

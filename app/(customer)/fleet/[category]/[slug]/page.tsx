@@ -32,12 +32,12 @@ export async function generateMetadata({
   const v = await getVehicleBySlug(category, slug);
   if (!v) return { title: "Vehicle not found" };
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://ferndrive.co.nz";
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://rentzi.co.nz";
   const title = `${v.make} ${v.model} ${v.year}`;
   const dailyRateNzd = (v.dailyRate / 100).toFixed(0);
   const description =
     v.description ||
-    `Hire a ${v.year} ${v.make} ${v.model} from FernDrive. From $${dailyRateNzd} per day. Available in Auckland and Hamilton, New Zealand.`;
+    `Hire a ${v.year} ${v.make} ${v.model} from Rentzi. From $${dailyRateNzd} per day. Available in Auckland and Hamilton, New Zealand.`;
 
   return {
     title,
@@ -46,14 +46,14 @@ export async function generateMetadata({
       canonical: `/fleet/${v.category.slug}/${v.slug}`,
     },
     openGraph: {
-      title: `${title} - FernDrive`,
+      title: `${title} - Rentzi`,
       description,
       type: "website",
       images: [`${baseUrl}/api/og/vehicle/${v.category.slug}/${v.slug}`],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${title} - FernDrive`,
+      title: `${title} - Rentzi`,
       description,
       images: [`${baseUrl}/api/og/vehicle/${v.category.slug}/${v.slug}`],
     },

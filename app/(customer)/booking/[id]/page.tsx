@@ -15,8 +15,6 @@ import {
 } from "@/lib/business-hours";
 import { computeDays } from "@/lib/pricing";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
-import { formatNZD } from "@/lib/format";
-import { getOneWayFeeCents } from "@/lib/settings";
 
 export default async function BookingStep1({
   params,
@@ -31,12 +29,13 @@ export default async function BookingStep1({
     where: { id },
     include: {
       vehicle: { include: { category: true } },
+      category: true,
       pickupLocation: true,
       returnLocation: true,
       items: true,
     },
   });
-  if (!booking || !booking.vehicle) notFound();
+  if (!booking) notFound();
 
   const [
     extras,
@@ -45,8 +44,6 @@ export default async function BookingStep1({
     businessHoursRaw,
     oohFeePerEvent,
     _pricing,
-    allLocations,
-    oneWayFeeCents,
   ] = await Promise.all([
     prisma.extra.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.insuranceTier.findMany({
@@ -62,11 +59,6 @@ export default async function BookingStep1({
     getBusinessHours(),
     getOutOfHoursFeeCents(),
     getBookingPricingForDisplay(id),
-    prisma.location.findMany({
-      where: { active: true },
-      select: { id: true, name: true },
-    }),
-    getOneWayFeeCents(),
   ]);
 
   const tier = booking.insuranceTierId
@@ -106,10 +98,6 @@ export default async function BookingStep1({
       }),
     }));
 
-  const otherLocation =
-    allLocations.find((l) => l.id !== booking.pickupLocationId) ?? null;
-  const isOneWay = booking.returnLocationId !== booking.pickupLocationId;
-
   const oohInfo: OohInfo = {
     pickupOoh: oohData.pickupOoh,
     returnOoh: oohData.returnOoh,
@@ -121,6 +109,12 @@ export default async function BookingStep1({
     returnLocationName: booking.returnLocation.name,
     businessHoursDisplay,
   };
+
+  const detailHref = booking.vehicle
+    ? `/fleet/${booking.vehicle.category.slug}/${booking.vehicle.slug}`
+    : booking.category
+      ? `/fleet?category=${encodeURIComponent(booking.category.slug)}`
+      : "/fleet";
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
@@ -167,12 +161,12 @@ export default async function BookingStep1({
           <div className="flex flex-wrap items-center gap-3">
             <Step1Continue bookingId={booking.id} />
             <Link
-              href={`/fleet/${booking.vehicle.category.slug}/${booking.vehicle.slug}`}
+              href={detailHref}
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-full border border-ink bg-white px-6 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
             >
-              View car details
+              {booking.vehicle ? "View car details" : "View fleet"}
             </Link>
           </div>
         </div>
@@ -180,6 +174,7 @@ export default async function BookingStep1({
         <SummarySidebar
           booking={booking}
           vehicle={booking.vehicle}
+          category={booking.category}
           pickupLocation={booking.pickupLocation}
           returnLocation={booking.returnLocation}
           insuranceTier={tier}

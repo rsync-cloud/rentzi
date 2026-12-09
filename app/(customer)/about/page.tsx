@@ -21,13 +21,13 @@ export default function AboutPage() {
       <div className="mt-10 grid gap-8 md:grid-cols-12 md:items-start">
         <div className="space-y-5 rounded-2xl border border-fog bg-white p-6 shadow-2xs sm:p-8 md:col-span-8">
           <p className="text-base font-medium leading-relaxed text-ink sm:text-lg">
-            FernDrive is a New Zealand-owned car rental business, based in
+            Rentzi is a New Zealand-owned car rental business, based in
             Auckland and Hamilton. We run a fixed fleet you can book online, and
             a sourcing desk for everything else - people movers, utes, EVs,
             long-term leases.
           </p>
           <p className="text-sm leading-relaxed text-stone">
-            We started FernDrive because renting a car in New Zealand was more
+            We started Rentzi because renting a car in New Zealand was more
             complicated than it needed to be. Hidden fees, opaque insurance
             tiers, an extra charge for the second driver. We stripped it back:
             what you see on the booking page is what you pay. GST is included.

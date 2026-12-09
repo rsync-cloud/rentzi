@@ -35,7 +35,7 @@ export async function sendBookingConfirmationEmail({
     if (generated) {
       attachments = [
         {
-          filename: `ferndrive-booking-${booking.reference}.pdf`,
+          filename: `rentzi-booking-${booking.reference}.pdf`,
           content: generated.buffer,
         },
       ];
@@ -47,7 +47,7 @@ export async function sendBookingConfirmationEmail({
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
       <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">
-        FERNDRIVE
+        RENTZI
       </p>
       <h1 style="font-family:Georgia,serif;font-size:28px;margin:0 0 16px">
         Your booking is confirmed
@@ -86,7 +86,7 @@ export async function sendBookingConfirmationEmail({
     const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `FernDrive booking ${booking.reference} confirmed`,
+      subject: `Rentzi booking ${booking.reference} confirmed`,
       html,
       ...(attachments.length > 0 ? { attachments } : {}),
     });

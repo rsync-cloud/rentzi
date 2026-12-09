@@ -18,6 +18,7 @@ export async function generateBookingPdfBuffer(
       where: { id: bookingId },
       include: {
         vehicle: { include: { category: true } },
+        category: true,
         pickupLocation: true,
         returnLocation: true,
         items: { include: { extra: true } },
@@ -27,7 +28,7 @@ export async function generateBookingPdfBuffer(
     getBusinessInfo(),
   ]);
 
-  if (!booking || !booking.vehicle) return null;
+  if (!booking || (!booking.vehicle && !booking.category)) return null;
 
   const driver = (booking.driverJson ?? {}) as Record<string, string>;
   const customerName =
@@ -53,13 +54,21 @@ export async function generateBookingPdfBuffer(
       licenceCountry: driver.licenceCountry ?? booking.customer?.licenceCountry ?? null,
       licenceExpiry: driver.licenceExpiry ?? booking.customer?.licenceExpiry ?? null,
     },
-    vehicle: {
-      make: booking.vehicle.make,
-      model: booking.vehicle.model,
-      year: booking.vehicle.year,
-      rego: booking.vehicle.rego,
-      categoryName: booking.vehicle.category.name,
-    },
+    vehicle: booking.vehicle
+      ? {
+          make: booking.vehicle.make,
+          model: booking.vehicle.model,
+          year: booking.vehicle.year,
+          rego: booking.vehicle.rego,
+          categoryName: booking.vehicle.category.name,
+        }
+      : {
+          make: booking.category!.name,
+          model: "(Vehicle allocated prior to pickup)",
+          year: new Date().getFullYear(),
+          rego: "TBA",
+          categoryName: booking.category!.name,
+        },
     pickup: {
       dateLabel: fmtNZ(booking.pickupDate),
       timeLabel: fmtNZTime(booking.pickupDate),
@@ -94,9 +103,9 @@ export async function generateBookingPdfBuffer(
       amount: item.totalPrice,
     })),
     business: {
-      name: business.name || "FernDrive Limited NZ",
+      name: business.name || "Rentzi Limited NZ",
       gstNumber: business.gstNumber || null,
-      email: business.email || "hello@ferndrive.co.nz",
+      email: business.email || "hello@rentzi.co.nz",
       phone: business.phone || "",
     },
   };

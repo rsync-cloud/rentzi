@@ -44,13 +44,13 @@ export async function Header() {
         <Link
           href="/"
           className="group flex shrink-0 items-center gap-2.5"
-          aria-label="FernDrive home"
+          aria-label="Rentzi home"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-bush/20 bg-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
             <FernMark className="h-5 w-5 text-bush" />
           </span>
           <span className="font-display text-xl font-semibold tracking-tight text-ink">
-            FernDrive
+            Rentzi
           </span>
         </Link>
 

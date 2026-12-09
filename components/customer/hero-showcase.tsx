@@ -3,37 +3,48 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import type { HeroSpotlightItem } from "@/lib/data";
 import { formatNZD } from "@/lib/format";
 
-export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
+export type HeroCategorySlide = {
+  id: string;
+  name: string;
+  slug: string;
+  vehicleType: string;
+  seats: number;
+  transmission: string;
+  fuelType: string;
+  defaultDailyRate: number;
+  samplePhoto: string | null;
+  branchNames: string[];
+};
+
+export function HeroShowcase({ categories }: { categories: HeroCategorySlide[] }) {
+  const slides = categories.slice(0, 2);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (items.length <= 1 || paused) return;
+    if (slides.length <= 1 || paused) return;
     const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % items.length);
+      setIndex((prev) => (prev + 1) % slides.length);
     }, 4500);
     return () => clearInterval(timer);
-  }, [items.length, paused]);
+  }, [slides.length, paused]);
 
-  if (items.length === 0) {
+  if (slides.length === 0) {
     return (
       <div className="rounded-2xl border border-fog bg-white p-8 shadow-md">
         <p className="eyebrow text-bush">DIRECT NZ FLEET</p>
         <h2 className="mt-2 text-2xl text-ink">Ready when you land.</h2>
         <p className="mt-3 text-sm leading-relaxed text-stone">
-          Pick up in Auckland or Hamilton with transparent all-inclusive pricing,
-          three clear cover tiers, and zero surprise counter add-ons.
+          Pick up across New Zealand with transparent category rates and instant booking.
         </p>
       </div>
     );
   }
 
-  const current = items[index] ?? items[0];
-  const car = current.vehicle;
-  const href = `/fleet/${car.category.slug}/${car.slug}`;
+  const current = slides[index] ?? slides[0];
+  const bookHref = `/booking/new?categoryId=${encodeURIComponent(current.id)}`;
 
   return (
     <div
@@ -42,17 +53,15 @@ export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
       className="flex h-full flex-col justify-between rounded-2xl border border-fog bg-white p-3 shadow-lg"
     >
       <Link
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="group relative flex-1 block overflow-hidden rounded-xl bg-fog/40"
+        href={`/fleet/${current.slug}`}
+        className="group relative block flex-1 overflow-hidden rounded-xl bg-fog/40"
       >
         <div className="relative aspect-[16/11] h-full min-h-[250px] w-full overflow-hidden">
-          {car.photos[0] ? (
+          {current.samplePhoto ? (
             <Image
-              key={`${current.badge}-${car.id}`}
-              src={car.photos[0]}
-              alt={`${car.make} ${car.model}`}
+              key={current.id}
+              src={current.samplePhoto}
+              alt={current.name}
               fill
               priority
               sizes="(min-width: 1024px) 40vw, 100vw"
@@ -60,42 +69,33 @@ export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-stone">
-              Photo coming soon
+              {current.vehicleType}
             </div>
           )}
 
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
 
           <div className="absolute left-3.5 top-3.5 z-10 flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider shadow-xs transition-colors duration-300 ${
-                current.badge === "Highest rated"
-                  ? "bg-rust text-white"
-                  : "bg-bush text-bone"
-              }`}
-            >
-              {current.badge}
-              {current.badge === "Highest rated" && current.avgRating
-                ? ` - ${current.avgRating.toFixed(1)}★`
-                : ""}
+            <span className="rounded-full bg-bush px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-bone shadow-xs">
+              Featured {index + 1} of {slides.length}
             </span>
             <span className="rounded-full bg-bone/95 px-2.5 py-1 text-[11px] font-semibold text-ink">
-              {car.category.name}
+              {current.vehicleType}
             </span>
           </div>
 
           <div className="absolute inset-x-3.5 bottom-3.5 z-10 flex items-end justify-between gap-3 text-white">
             <div>
               <p className="text-xs text-white/85">
-                {car.location?.name ?? "New Zealand"} - {car.seats} seats - {car.transmission}
+                {current.seats} seats · {current.transmission} · {current.fuelType}
               </p>
               <p className="font-display text-xl font-semibold leading-tight">
-                {car.make} {car.model}
+                {current.name}
               </p>
             </div>
             <div className="shrink-0 rounded-xl bg-white/95 px-3 py-1.5 text-right text-ink backdrop-blur-xs">
               <p className="price-mono text-sm font-semibold text-rust">
-                {formatNZD(car.dailyRate)}
+                {formatNZD(current.defaultDailyRate)}
               </p>
               <p className="text-[10px] text-stone">per day</p>
             </div>
@@ -103,14 +103,13 @@ export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
         </div>
       </Link>
 
-      {/* Interactive Pills Switcher */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          {items.map((item, i) => {
+          {slides.map((cat, i) => {
             const active = i === index;
             return (
               <button
-                key={item.badge}
+                key={cat.id}
                 type="button"
                 onClick={() => {
                   setIndex(i);
@@ -122,19 +121,17 @@ export function HeroShowcase({ items }: { items: HeroSpotlightItem[] }) {
                     : "bg-bone text-stone hover:text-ink"
                 }`}
               >
-                {item.badge}
+                {cat.name}
               </button>
             );
           })}
         </div>
 
         <Link
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-rust hover:underline"
+          href={bookHref}
+          className="inline-flex items-center gap-1.5 rounded-full bg-rust px-4 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark"
         >
-          <span>Inspect vehicle</span>
+          <span>Book now</span>
         </Link>
       </div>
     </div>

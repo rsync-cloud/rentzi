@@ -1,13 +1,12 @@
-import { getBranchMeta } from "@/lib/location-links";
 import Link from "next/link";
+import Image from "next/image";
 import { SearchWidget } from "@/components/customer/search-widget";
 import { TrustBadges } from "@/components/customer/trust-badges";
-import { FeaturedFleetTabs } from "@/components/customer/featured-fleet-tabs";
 import { HeroShowcase } from "@/components/customer/hero-showcase";
 import { RoadDivider } from "@/components/motion/road-divider";
 import { SectionHeading } from "@/components/customer/section-heading";
 import { TowStrapTop } from "@/components/ui/tow-strap-top";
-import { getFeaturedVehicles, getHeroSpotlightVehicles, getLocations, getInsuranceTiers, getApprovedReviews } from "@/lib/data";
+import { getCatalogCategories, getLocations, getInsuranceTiers, getApprovedReviews } from "@/lib/data";
 import { getSearchTimeRange, getMaxBookingWindowDays, getFreeCancellationHours } from "@/lib/settings";
 import { getActiveOffers } from "@/lib/discounts";
 import { DiscountBanner } from "@/components/customer/discount-banner";
@@ -17,18 +16,31 @@ import { buildHomeJsonLd, buildFaqJsonLd } from "@/lib/seo";
 import { FadeIn } from "@/components/motion/fade-in";
 import { prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 const faqs = [
   { q: "How old do I need to be to hire a car?", a: "You must be at least 20 years old and hold a full, current driver licence from New Zealand or an accepted overseas country." },
-  { q: "Can I pick up in Auckland and return in Hamilton?", a: "Yes. One-way rentals between Auckland and Hamilton carry a flat $75 fee." },
+  { q: "Can I pick up in Auckland and return in Hamilton?", a: "Yes. One-way rentals between Auckland and Hamilton carry a flat $75 fee when eligible." },
   { q: "What is your cancellation policy?", a: "Free cancellation is available up to a set window before pickup, with partial refunds for later cancellations. See /cancellation-policy for the current terms." },
   { q: "Do you require a bond?", a: "A bond is required at pickup. The amount depends on your insurance tier - zero bond if you choose Full Cover." },
   { q: "Can I add an additional driver?", a: "Yes, for $10 per day. The second driver must be present at pickup with their licence." },
 ];
 
 export default async function HomePage() {
-  const [vehicles, spotlightItems, locations, tiers, timeRange, maxBookingWindowDays, reviews, reviewStats, freeCancelHours, activeOffers] = await Promise.all([
-    getFeaturedVehicles(6),
-    getHeroSpotlightVehicles(),
+  const [
+    categories,
+    locations,
+    tiers,
+    timeRange,
+    maxBookingWindowDays,
+    reviews,
+    reviewStats,
+    freeCancelHours,
+    activeOffers,
+    heroSetting,
+    featuredSetting,
+  ] = await Promise.all([
+    getCatalogCategories(),
     getLocations(),
     getInsuranceTiers(),
     getSearchTimeRange(),
@@ -46,7 +58,26 @@ export default async function HomePage() {
       })),
     getFreeCancellationHours(),
     getActiveOffers(),
+    prisma.setting.findUnique({ where: { key: "heroCategorySlugs" } }),
+    prisma.setting.findUnique({ where: { key: "featuredCategorySlugs" } }),
   ]);
+
+  const savedHeroSlugs = Array.isArray(heroSetting?.valueJson)
+    ? (heroSetting.valueJson as unknown[]).map(String).filter(Boolean).slice(0, 2)
+    : [];
+  const matchedHero = savedHeroSlugs
+    .map((slug) => categories.find((c) => c.slug === slug))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const heroCategories = matchedHero.length > 0 ? matchedHero : categories.slice(0, 2);
+
+  const savedFeaturedSlugs = Array.isArray(featuredSetting?.valueJson)
+    ? (featuredSetting.valueJson as unknown[]).map(String).filter(Boolean).slice(0, 5)
+    : [];
+  const matchedFeatured = savedFeaturedSlugs
+    .map((slug) => categories.find((c) => c.slug === slug))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const popularCategories =
+    matchedFeatured.length > 0 ? matchedFeatured.slice(0, 5) : categories.slice(0, 5);
 
   const homeJsonLd = await buildHomeJsonLd();
   const faqJsonLd = buildFaqJsonLd(faqs);
@@ -56,11 +87,9 @@ export default async function HomePage() {
       <JsonLd data={homeJsonLd} />
       <JsonLd data={faqJsonLd} />
 
-      {/* Asymmetric Split Hero with Left Search Console + Right Fleet Showcase (z-20 so calendar/time popovers float above sections below) */}
       <section className="paper-grain hero-mesh relative z-20 border-b border-fog">
         <div className="mx-auto max-w-[1200px] px-4 pt-9 pb-10 md:px-6 md:pt-12 md:pb-12">
           <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
-            {/* Left Search Column (aligned cleanly with right showcase) */}
             <div className="flex flex-col lg:col-span-7">
               <SearchWidget
                 heroMode
@@ -70,97 +99,204 @@ export default async function HomePage() {
               />
             </div>
 
-            {/* Right Interactive Fleet Showcase Deck */}
             <div className="flex flex-col lg:col-span-5">
-              <HeroShowcase items={spotlightItems} />
+              <HeroShowcase categories={heroCategories} />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Compact Animated Offers Strip - only render if there are active offers */}
-      {activeOffers.length > 0 && (
-        <section className="relative z-10 border-b border-fog bg-bone">
-          <div className="mx-auto max-w-[1200px] px-4 py-3.5 md:px-6">
-            <DiscountBanner context="home" />
-          </div>
-        </section>
-      )}
+      {/* Unified Auto-Applied Deals + Trust Badges Strip */}
+      <section className="relative z-10 border-b border-fog bg-white">
+        <div className="mx-auto max-w-[1200px] space-y-5 px-4 py-7 md:px-6">
+          {activeOffers.length > 0 && <DiscountBanner context="home" />}
+          <TrustBadges
+            embedded
+            freeCancelHours={freeCancelHours}
+            reviewStats={reviewStats}
+          />
+        </div>
+      </section>
 
-      <TrustBadges freeCancelHours={freeCancelHours} reviewStats={reviewStats} />
-
-      {/* Featured fleet with interactive category tabs */}
       <section className="border-b border-fog bg-bone">
         <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
-        <FadeIn>
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <SectionHeading
-              eyebrow="FEATURED FLEET"
-              title={<>Cars chosen for <em className="font-display italic">New Zealand roads</em>.</>}
-              underline
-            />
-            <Link
-              href="/fleet"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-fog bg-white px-4 py-2 text-sm font-semibold text-rust transition-colors hover:border-rust"
-            >
-              <span>View all vehicles</span>
-              <span aria-hidden="true">&rarr;</span>
-            </Link>
-          </div>
-          <FeaturedFleetTabs vehicles={vehicles} />
-        </FadeIn>
+          <FadeIn>
+            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <SectionHeading
+                eyebrow="FEATURED FLEET"
+                title={<>Popular <em className="font-display italic">vehicles</em>.</>}
+                underline
+              />
+              <Link
+                href="/fleet"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-fog bg-white px-4 py-2 text-sm font-semibold text-rust transition-colors hover:border-rust"
+              >
+                <span>View full fleet</span>
+                <span aria-hidden="true">&rarr;</span>
+              </Link>
+            </div>
+
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {popularCategories.map((cat) => (
+                <article
+                  key={cat.id}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-fog bg-white shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-stone/60 hover:shadow-md"
+                >
+                  <Link
+                    href={`/fleet/${cat.slug}`}
+                    className="relative block aspect-[16/10] w-full overflow-hidden border-b border-fog bg-bone"
+                  >
+                    {cat.samplePhoto ? (
+                      <Image
+                        src={cat.samplePhoto}
+                        alt={cat.name}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="object-cover transition-transform duration-300 hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xs font-medium text-stone">
+                        {cat.vehicleType}
+                      </div>
+                    )}
+                    <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink shadow-2xs">
+                      {cat.vehicleType}
+                    </span>
+                  </Link>
+
+                  <div className="flex flex-1 flex-col p-5">
+                    <Link
+                      href={`/fleet/${cat.slug}`}
+                      className="font-display text-lg font-semibold text-ink hover:text-rust"
+                    >
+                      {cat.name}
+                    </Link>
+                    <p className="mt-0.5 text-[11px] text-stone">Or similar in category</p>
+
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                      <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
+                        {cat.seats} seats
+                      </span>
+                      <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
+                        {cat.transmission}
+                      </span>
+                      <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
+                        {cat.fuelType}
+                      </span>
+                    </div>
+
+                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-fog pt-4">
+                      <p className="price-mono text-lg font-semibold text-ink">
+                        {formatNZD(cat.defaultDailyRate)}
+                        <span className="text-xs font-normal text-stone">/day</span>
+                      </p>
+                      <Link
+                        href={`/booking/new?categoryId=${encodeURIComponent(cat.id)}`}
+                        className="rounded-xl bg-rust px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-rust-dark"
+                      >
+                        Book now
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              ))}
+
+              {/* 6th Card: Interactive Crystal-Glass Explore Full Fleet Tile */}
+              <Link
+                href="/fleet"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-bush via-bush to-ink p-7 text-bone shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-rust/25 blur-2xl transition-transform duration-500 group-hover:scale-125"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-12 -left-12 h-40 w-40 rounded-full bg-white/10 blur-2xl transition-transform duration-500 group-hover:scale-125"
+                />
+
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-bone backdrop-blur-md">
+                      <span className="h-1.5 w-1.5 rounded-full bg-rust" />
+                      {categories.length} Active
+                    </span>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-base font-semibold text-white backdrop-blur-md transition-transform duration-300 group-hover:translate-x-1 group-hover:bg-rust">
+                      &rarr;
+                    </span>
+                  </div>
+
+                  <h3 className="mt-6 font-display text-2xl font-semibold leading-snug text-white">
+                    Explore full fleet
+                  </h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-bone/85">
+                    Compare hatchbacks, hybrids, 7-seat SUVs, MPVs, and minibuses with live specs and instant booking.
+                  </p>
+                </div>
+
+                <div className="relative z-10 mt-8 border-t border-white/15 pt-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-white/90">
+                      View full fleet
+                    </span>
+                    <span className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-ink transition-colors group-hover:bg-rust group-hover:text-white">
+                      Browse all &rarr;
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            </div>
+          </FadeIn>
         </div>
       </section>
 
       <RoadDivider />
 
-      {/* How it works - Aligned to Current 3-Step Booking Flow */}
       <section className="border-y border-fog bg-white">
         <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
-        <FadeIn>
-          <SectionHeading eyebrow="HOW IT WORKS" title="Three steps. That's it." underline />
-          <ol className="mt-12 grid gap-6 md:grid-cols-3">
-            {[
-              [
-                "01",
-                "Search & select your vehicle",
-                "Choose Auckland or Hamilton, set your pickup and return times, and compare live available cars with upfront total pricing.",
-              ],
-              [
-                "02",
-                "Tailor cover, extras & driver details",
-                "Pick your insurance tier, add extras or one-way drop-off, and fill in primary (and optional second) driver details.",
-              ],
-              [
-                "03",
-                "Review, accept & confirm",
-                "Check your itemised total, apply any promo code, accept the rental terms, and pay online or reserve with instant email confirmation.",
-              ],
-            ].map(([n, t, b]) => (
-              <li
-                key={n}
-                className="group relative rounded-2xl border border-fog bg-bone p-6 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-stone/50 hover:shadow-md"
-              >
-                <span className="price-mono inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rust/10 text-sm font-semibold text-rust transition-colors group-hover:bg-rust group-hover:text-white">
-                  {n}
-                </span>
-                <h3 className="mt-5 text-xl text-ink">{t}</h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-stone">{b}</p>
-              </li>
-            ))}
-          </ol>
-        </FadeIn>
+          <FadeIn>
+            <SectionHeading eyebrow="HOW IT WORKS" title="Three steps. That's it." underline />
+            <ol className="mt-12 grid gap-6 md:grid-cols-3">
+              {[
+                [
+                  "01",
+                  "Search & select your category",
+                  "Choose Auckland or Hamilton, set your pickup and return times, and compare active categories with upfront total pricing.",
+                ],
+                [
+                  "02",
+                  "Tailor cover, extras & driver details",
+                  "Pick your insurance tier, add extras or one-way drop-off, and fill in primary (and optional second) driver details.",
+                ],
+                [
+                  "03",
+                  "Review, accept & confirm",
+                  "Check your itemised total, apply any promo code, accept the rental terms, and pay online or reserve with instant email confirmation.",
+                ],
+              ].map(([n, t, b]) => (
+                <li
+                  key={n}
+                  className="group relative rounded-2xl border border-fog bg-bone p-6 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-stone/50 hover:shadow-md"
+                >
+                  <span className="price-mono inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rust/10 text-sm font-semibold text-rust transition-colors group-hover:bg-rust group-hover:text-white">
+                    {n}
+                  </span>
+                  <h3 className="mt-5 text-xl text-ink">{t}</h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-stone">{b}</p>
+                </li>
+              ))}
+            </ol>
+          </FadeIn>
         </div>
       </section>
 
-      {/* Why FernDrive - Asymmetric Bento Grid */}
+      {/* Why Rentzi - Asymmetric Bento Grid with Restored Animations */}
       <section className="border-b border-fog bg-bone">
         <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
           <FadeIn>
-            <SectionHeading eyebrow="WHY FERNDRIVE" title="Straightforward by design." underline />
+            <SectionHeading eyebrow="WHY RENTZI" title="Straightforward by design." underline />
             <div className="mt-12 grid gap-6 lg:grid-cols-12">
-              {/* Primary Bush Green Bento Card */}
-              <div className="flex flex-col justify-between rounded-2xl bg-bush p-8 text-bone shadow-sm lg:col-span-6 dark:bg-bush-dark">
+              <div className="flex flex-col justify-between rounded-2xl bg-bush p-8 text-bone shadow-sm lg:col-span-6">
                 <div>
                   <span className="inline-block rounded-full bg-bone/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-bone">
                     All-inclusive pricing
@@ -189,9 +325,8 @@ export default async function HomePage() {
                 </div>
               </div>
 
-              {/* Right Column Stacked Bento Cards */}
               <div className="grid gap-6 sm:grid-cols-2 lg:col-span-6">
-                {/* Interactive One-Way Route Card */}
+                {/* Interactive One-Way Route Card with Gliding Car Animation */}
                 <div className="group flex flex-col justify-between rounded-2xl border border-fog bg-white p-6 shadow-2xs transition-colors hover:border-stone/60">
                   <div>
                     <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-stone">
@@ -298,7 +433,7 @@ export default async function HomePage() {
                         </a>
                       </p>
                     )}
-                    <p className="mt-4 text-sm leading-relaxed text-stone">{l.shuttleInfo}</p>
+                    {l.shuttleInfo && <p className="mt-4 text-sm leading-relaxed text-stone">{l.shuttleInfo}</p>}
                   </div>
 
                   <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-fog pt-5">
@@ -310,7 +445,7 @@ export default async function HomePage() {
                     </Link>
                     <Link
                       href={`/locations/${l.name.toLowerCase()}`}
-                      className="text-xs font-semibold text-rust hover:underline"
+                      className="ml-auto text-xs font-semibold text-bush hover:underline"
                     >
                       Branch details &rarr;
                     </Link>
@@ -325,66 +460,66 @@ export default async function HomePage() {
       {/* Reviews */}
       <section className="border-b border-fog bg-bone">
         <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
-        <FadeIn>
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <SectionHeading eyebrow="REVIEWS" title="From people who drove with us." underline />
-            {reviewStats.count > 0 && (
-              <div className="inline-flex items-center gap-3 rounded-full border border-fog bg-white px-4 py-2 shadow-2xs">
-                <span className="text-rust" aria-hidden="true">★★★★★</span>
-                <span className="price-mono font-semibold text-ink">{reviewStats.avg.toFixed(1)}</span>
-                <span className="text-xs text-stone">
-                  from {reviewStats.count} review{reviewStats.count === 1 ? "" : "s"}
-                </span>
+          <FadeIn>
+            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <SectionHeading eyebrow="REVIEWS" title="From people who drove with us." underline />
+              {reviewStats.count > 0 && (
+                <div className="inline-flex items-center gap-3 rounded-full border border-fog bg-white px-4 py-2 shadow-2xs">
+                  <span className="text-rust" aria-hidden="true">★★★★★</span>
+                  <span className="price-mono font-semibold text-ink">{reviewStats.avg.toFixed(1)}</span>
+                  <span className="text-xs text-stone">
+                    from {reviewStats.count} review{reviewStats.count === 1 ? "" : "s"}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {reviews.length > 0 ? (
+              <div className="mt-12 grid gap-6 md:grid-cols-3">
+                {reviews.map((r) => (
+                  <blockquote key={r.id} className="flex flex-col rounded-2xl border border-fog bg-white p-6 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-rust">
+                        {"\u2605".repeat(r.rating)}
+                        {"\u2606".repeat(5 - r.rating)}
+                      </p>
+                      <span className="rounded-full bg-bone px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone">
+                        Verified Trip
+                      </span>
+                    </div>
+                    {r.title && <p className="mt-3 text-base font-semibold text-ink">{r.title}</p>}
+                    {r.body && <p className="mt-2 flex-1 text-sm leading-relaxed text-stone">{r.body}</p>}
+                    <footer className="mt-5 border-t border-fog/70 pt-3 text-xs text-stone">
+                      <span className="font-semibold text-ink">
+                        {r.customer.firstName} {r.customer.lastName?.[0] ?? ""}.
+                      </span>
+                      {r.vehicle ? ` - ${r.vehicle.make} ${r.vehicle.model}` : ""}
+                    </footer>
+                    {r.adminResponse && (
+                      <div className="mt-3 rounded-lg bg-bone p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-bush">Rentzi response</p>
+                        <p className="mt-1 text-xs text-stone">{r.adminResponse}</p>
+                      </div>
+                    )}
+                  </blockquote>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-12 rounded-2xl border border-fog bg-white p-8 text-center text-sm text-stone">
+                No reviews yet. Be the first to review a rental!
               </div>
             )}
-          </div>
 
-          {reviews.length > 0 ? (
-            <div className="mt-12 grid gap-6 md:grid-cols-3">
-              {reviews.map((r) => (
-                <blockquote key={r.id} className="flex flex-col rounded-2xl border border-fog bg-white p-6 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-rust">
-                      {"\u2605".repeat(r.rating)}
-                      {"\u2606".repeat(5 - r.rating)}
-                    </p>
-                    <span className="rounded-full bg-bone px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone">
-                      Verified Trip
-                    </span>
-                  </div>
-                  {r.title && <p className="mt-3 text-base font-semibold text-ink">{r.title}</p>}
-                  {r.body && <p className="mt-2 flex-1 text-sm leading-relaxed text-stone">{r.body}</p>}
-                  <footer className="mt-5 border-t border-fog/70 pt-3 text-xs text-stone">
-                    <span className="font-semibold text-ink">
-                      {r.customer.firstName} {r.customer.lastName?.[0] ?? ""}.
-                    </span>
-                    {r.vehicle ? ` - ${r.vehicle.make} ${r.vehicle.model}` : ""}
-                  </footer>
-                  {r.adminResponse && (
-                    <div className="mt-3 rounded-lg bg-bone p-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-bush">FernDrive response</p>
-                      <p className="mt-1 text-xs text-stone">{r.adminResponse}</p>
-                    </div>
-                  )}
-                </blockquote>
-              ))}
+            <div className="mt-8">
+              <Link href="/reviews" className="text-sm font-semibold text-rust hover:underline">
+                Read all reviews &rarr;
+              </Link>
             </div>
-          ) : (
-            <div className="mt-12 rounded-2xl border border-fog bg-white p-8 text-center text-sm text-stone">
-              No reviews yet. Be the first to review a rental!
-            </div>
-          )}
-
-          <div className="mt-8">
-            <Link href="/reviews" className="text-sm font-semibold text-rust hover:underline">
-              Read all reviews &rarr;
-            </Link>
-          </div>
-        </FadeIn>
+          </FadeIn>
         </div>
       </section>
 
-      {/* Insurance */}
+      {/* Insurance - Actual Tier Details */}
       <section className="border-t border-fog bg-white">
         <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
           <FadeIn>
@@ -437,7 +572,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* FAQ - Modern Card Accordions */}
+      {/* FAQ */}
       <section className="border-t border-fog bg-bone">
         <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-24">
           <FadeIn>
@@ -475,39 +610,37 @@ export default async function HomePage() {
       {/* Inquiry CTA */}
       <section className="border-t border-fog bg-white">
         <div className="mx-auto max-w-[1200px] px-4 py-16 md:px-6 md:py-20">
-        <FadeIn>
-          <div className="overflow-hidden rounded-3xl bg-bush px-8 py-14 text-bone shadow-lg md:px-14 md:py-20 dark:bg-white dark:text-ink">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-bone/80 dark:text-ink/70">
-              CAN&rsquo;T SEE WHAT YOU NEED?
-            </p>
-            <h2 className="mt-4 max-w-2xl">
-              People movers, utes, EVs, long-term - we source on request.
-            </h2>
-            <p className="mt-4 max-w-xl text-bone/90 dark:text-ink/80">
-              Leave your number and dates, and our Auckland or Hamilton desk will call you back within a few hours.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                href="/inquire"
-                className="inline-flex items-center gap-2 rounded-lg bg-bone px-6 py-3.5 text-sm font-semibold text-bush transition-opacity duration-200 hover:opacity-90 dark:bg-ink dark:text-bone"
-              >
-                <span>Make an inquiry</span>
-                <span aria-hidden="true">&rarr;</span>
-              </Link>
-              <Link
-                href="/quote"
-                className="inline-flex items-center gap-2 rounded-lg border border-bone/30 px-6 py-3.5 text-sm font-semibold text-bone transition-colors hover:bg-bone/10 dark:border-ink/25 dark:text-ink dark:hover:bg-ink/5"
-              >
-                Get an instant quote
-              </Link>
+          <FadeIn>
+            <div className="overflow-hidden rounded-3xl bg-bush px-8 py-14 text-bone shadow-lg md:px-14 md:py-20">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-bone/80">
+                CAN&rsquo;T SEE WHAT YOU NEED?
+              </p>
+              <h2 className="mt-4 max-w-2xl">
+                People movers, utes, EVs, long-term - we source on request.
+              </h2>
+              <p className="mt-4 max-w-xl text-bone/90">
+                Leave your number and dates, and our Auckland or Hamilton desk will call you back within a few hours.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  href="/inquire"
+                  className="inline-flex items-center gap-2 rounded-lg bg-bone px-6 py-3.5 text-sm font-semibold text-bush transition-opacity duration-200 hover:opacity-90"
+                >
+                  <span>Make an inquiry</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </Link>
+                <Link
+                  href="/quote"
+                  className="inline-flex items-center gap-2 rounded-lg border border-bone/30 px-6 py-3.5 text-sm font-semibold text-bone transition-colors hover:bg-bone/10"
+                >
+                  Get an instant quote
+                </Link>
+              </div>
             </div>
-          </div>
-        </FadeIn>
+          </FadeIn>
+          <TowStrapTop />
         </div>
       </section>
-
-      {/* Floating Tow-Strap Scroll-to-Top Button */}
-      <TowStrapTop />
     </>
   );
 }

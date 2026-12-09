@@ -1,7 +1,61 @@
 import { prisma } from "@/lib/prisma";
 
 export async function getCategories() {
-  return prisma.vehicleCategory.findMany({ orderBy: { name: "asc" } });
+  return prisma.vehicleCategory.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+}
+
+export async function getCatalogCategories() {
+  const categories = await prisma.vehicleCategory.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      vehicles: {
+        where: { archived: false, status: "Available" },
+        select: {
+          photos: true,
+          location: { select: { name: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+
+  return categories.map((cat) => {
+    const mergedImages = Array.from(
+      new Set(
+        [
+          cat.coverImage,
+          ...(cat.images ?? []),
+          ...cat.vehicles.flatMap((v) => v.photos ?? []),
+        ].filter((u): u is string => Boolean(u)),
+      ),
+    );
+    const samplePhoto = mergedImages[0] ?? null;
+    const branchNames = Array.from(
+      new Set(cat.vehicles.map((v) => v.location.name)),
+    ).sort();
+
+    return {
+      id: cat.id,
+      name: cat.name,
+      slug: cat.slug,
+      description: cat.description,
+      vehicleType: cat.vehicleType,
+      seats: cat.seats,
+      transmission: cat.transmission,
+      fuelType: cat.fuelType,
+      defaultDailyRate: cat.defaultDailyRate,
+      oneWayEligible: cat.oneWayEligible,
+      sortOrder: cat.sortOrder,
+      samplePhoto,
+        images: mergedImages,
+        branchNames,
+      fleetCount: cat.vehicles.length,
+    };
+  });
 }
 
 export async function getVehicles() {

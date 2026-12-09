@@ -151,7 +151,7 @@ export default async function ReviewsPage({
               )}
               {r.adminResponse && (
                 <div className="mt-4 rounded-2xl border-l-4 border-rust bg-bone/80 p-4 text-sm">
-                  <p className="eyebrow mb-1 text-rust">FERNDRIVE RESPONSE</p>
+                  <p className="eyebrow mb-1 text-rust">RENTZI RESPONSE</p>
                   <p className="whitespace-pre-wrap text-ink">{r.adminResponse}</p>
                 </div>
               )}

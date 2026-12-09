@@ -40,7 +40,7 @@ export default async function AucklandPage() {
   );
   const address = branchMeta.address;
   const phone = branchMeta.phone;
-  const email = business.email || "hello@ferndrive.co.nz";
+  const email = business.email || "hello@rentzi.co.nz";
   const telHref = branchMeta.telHref;
   const mapQuery = encodeURIComponent(address);
   const directions =
@@ -75,7 +75,7 @@ export default async function AucklandPage() {
 
       <div className="mt-8 overflow-hidden rounded-2xl border border-fog bg-white shadow-sm">
         <iframe
-          title="FernDrive Auckland location map"
+          title="Rentzi Auckland location map"
           src={`https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
           width="100%"
           height="420"

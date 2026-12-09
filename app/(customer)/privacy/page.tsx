@@ -24,7 +24,7 @@ const sections = [
   {
     num: "05",
     title: "Your rights",
-    body: 'Under the Privacy Act 2020 you have the right to access the personal information we hold about you, request a correction, or request deletion. Email privacy@ferndrive.co.nz with the subject line "Privacy request".',
+    body: 'Under the Privacy Act 2020 you have the right to access the personal information we hold about you, request a correction, or request deletion. Email privacy@rentzi.co.nz with the subject line "Privacy request".',
   },
   {
     num: "06",

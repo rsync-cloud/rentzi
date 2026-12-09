@@ -57,7 +57,7 @@ export default async function DocumentsPage() {
         <p className="mt-2 text-sm leading-relaxed text-stone">
           Upload clear photos of the front and back of your licence so our team
           can verify your details smoothly at pickup. Stored encrypted and
-          accessible only to authorised FernDrive staff.
+          accessible only to authorised Rentzi staff.
         </p>
       </header>
 

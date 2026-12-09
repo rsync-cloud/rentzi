@@ -124,7 +124,7 @@ export async function GET(req: NextRequest) {
     status: 200,
     headers: {
       "Content-Type": "application/vnd.ms-excel; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="ferndrive-customers.xls"',
+      "Content-Disposition": 'attachment; filename="rentzi-customers.xls"',
     },
   });
 }

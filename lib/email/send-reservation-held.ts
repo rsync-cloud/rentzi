@@ -1,12 +1,13 @@
 import { getResend, FROM_EMAIL } from "./resend";
-import type { Booking, Vehicle, Location } from "@prisma/client";
+import type { Booking, Vehicle, VehicleCategory, Location } from "@prisma/client";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { formatNZD } from "@/lib/format";
 import { generateBookingPdfBuffer } from "@/lib/pdf/generate-booking-pdf";
 
 type Data = {
   booking: Booking;
-  vehicle: Vehicle;
+  vehicle?: Vehicle | null;
+  category?: VehicleCategory | null;
   pickupLocation: Location;
   returnLocation: Location;
   expiresAtLabel: string;
@@ -15,6 +16,7 @@ type Data = {
 export async function sendReservationHeldEmail({
   booking,
   vehicle,
+  category,
   pickupLocation,
   returnLocation,
   expiresAtLabel,
@@ -28,13 +30,17 @@ export async function sendReservationHeldEmail({
     ? `${appUrl}/api/bookings/${booking.id}/pdf?token=${encodeURIComponent(booking.accessToken)}`
     : payUrl;
 
+  const modelLabel = vehicle
+    ? `${vehicle.make} ${vehicle.model}`
+    : (category?.name ?? "your selected vehicle category");
+
   let attachments: { filename: string; content: Buffer }[] = [];
   try {
     const generated = await generateBookingPdfBuffer(booking.id);
     if (generated) {
       attachments = [
         {
-          filename: `ferndrive-reservation-${booking.reference}.pdf`,
+          filename: `rentzi-reservation-${booking.reference}.pdf`,
           content: generated.buffer,
         },
       ];
@@ -45,11 +51,11 @@ export async function sendReservationHeldEmail({
 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
-      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">RENTZI</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">Your reservation is held</h1>
       <p style="color:#7A756C;line-height:1.6;margin:0 0 16px">
-        Hi ${booking.guestName ?? "there"} - thanks for your interest in the
-        <strong>${vehicle.make} ${vehicle.model}</strong>. We've logged your
+        Hi ${booking.guestName ?? "there"} - thanks for your interest in
+        <strong>${modelLabel}</strong>. We've logged your
         reservation request and attached your reservation summary PDF. Reference:
         <strong style="font-family:ui-monospace,monospace;color:#1C1B18">${booking.reference}</strong>.
       </p>
@@ -80,7 +86,7 @@ export async function sendReservationHeldEmail({
 
       <p style="color:#7A756C;font-size:13px;line-height:1.6">
         Your reservation is held until <strong>${expiresAtLabel}</strong>. After
-        that the vehicle may be offered to other customers.
+        that the spot may be offered to other customers.
       </p>
 
       <p style="color:#7A756C;font-size:12px;line-height:1.6;margin-top:24px">
@@ -93,7 +99,7 @@ export async function sendReservationHeldEmail({
     const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `Your FernDrive reservation - ${booking.reference}`,
+      subject: `Your Rentzi reservation - ${booking.reference}`,
       html,
       ...(attachments.length > 0 ? { attachments } : {}),
     });

@@ -11,7 +11,7 @@ export async function sendInquiryAutoReply(args: {
 }) {
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
-      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">RENTZI</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">We've got your inquiry</h1>
       <p style="color:#7A756C;line-height:1.6;margin:0 0 16px">
         Thanks ${args.fullName} - your request has landed and we'll call you back
@@ -42,7 +42,7 @@ export async function sendInquiryAutoReply(args: {
     const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to: args.email,
-      subject: "We've got your FernDrive inquiry",
+      subject: "We've got your Rentzi inquiry",
       html,
     });
     if (error) console.error("[email] Inquiry autoreply failed:", error);

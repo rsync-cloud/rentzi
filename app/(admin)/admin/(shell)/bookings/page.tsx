@@ -21,6 +21,7 @@ const STATUS_STYLES: Record<string, string> = {
   Returned: "bg-stone-100 text-stone-800 border border-stone-300",
   Closed: "bg-stone-100 text-stone-800 border border-stone-300",
   Cancelled: "bg-rose-100 text-rose-950 border border-rose-300",
+  refund_pending: "bg-emerald-100 text-emerald-950 border border-emerald-300",
 };
 
 function nzDateStartUtc(iso: string): Date {
@@ -71,7 +72,9 @@ export default async function BookingsListPage({
     ...(sp.status
       ? sp.status === "Overdue"
         ? { status: "Hired", returnDate: { lt: new Date() } }
-        : { status: sp.status }
+        : sp.status === "refund_pending"
+          ? { status: "Cancelled", paidAmount: { gt: 0 } }
+          : { status: sp.status }
       : {
           OR: [
             { status: { not: "Draft" } },
@@ -100,38 +103,111 @@ export default async function BookingsListPage({
       : {}),
   };
 
-  const [bookings, total] = await Promise.all([
-    prisma.booking.findMany({
-      where,
-      include: {
-        vehicle: true,
-        pickupLocation: true,
-        customer: { select: { firstName: true, lastName: true } },
-        refunds: { select: { amount: true } },
-      },
-      orderBy:
-        sort === "reference"
-          ? { reference: dir }
-          : sort === "customer"
-            ? { guestName: dir }
-            : sort === "vehicle"
-              ? { vehicle: { rego: dir } }
-              : sort === "pickup"
-                ? { pickupDate: dir }
-                : sort === "return"
-                  ? { returnDate: dir }
-                  : sort === "status"
-                    ? { status: dir }
-                    : sort === "total"
-                      ? { totalAmount: dir }
-                      : sort === "balance"
+  const bookingInclude = {
+    vehicle: true,
+    pickupLocation: true,
+    customer: { select: { firstName: true, lastName: true } },
+    refunds: { select: { amount: true } },
+  } as const;
+
+  const computeSortBalance = (b: {
+    status: string;
+    totalAmount: number;
+    paidAmount: number;
+    refunds: { amount: number }[];
+  }) => {
+    const refundedTotal = b.refunds.reduce((s, r) => s + r.amount, 0);
+    const refundable = b.paidAmount - refundedTotal;
+    if (b.status === "Cancelled" && refundable > 0) {
+      // Refunds are displayed as +$X.XX (credit owed back); sort negative vs due or by signed amount
+      return -refundable;
+    }
+    if (b.status !== "Cancelled" && b.status !== "Closed" && b.totalAmount > b.paidAmount) {
+      return b.totalAmount - b.paidAmount;
+    }
+    return 0;
+  };
+
+  let bookings;
+  let total;
+  let unallocatedCount;
+
+  if (sort === "balance") {
+    const [allMatching, unalloc] = await Promise.all([
+      prisma.booking.findMany({
+        where,
+        include: bookingInclude,
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.booking.count({
+        where: {
+          vehicleId: null,
+          status: { in: ["Reserved", "Confirmed"] },
+        },
+      }),
+    ]);
+    allMatching.sort((a, b) => {
+      const diff = computeSortBalance(a) - computeSortBalance(b);
+      if (diff !== 0) return dir === "asc" ? diff : -diff;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+    total = allMatching.length;
+    unallocatedCount = unalloc;
+    bookings = allMatching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  } else {
+    [bookings, total, unallocatedCount] = await Promise.all([
+      prisma.booking.findMany({
+        where,
+        include: bookingInclude,
+        orderBy:
+          sort === "reference"
+            ? { reference: dir }
+            : sort === "customer"
+              ? { guestName: dir }
+              : sort === "vehicle"
+                ? { vehicle: { rego: dir } }
+                : sort === "pickup"
+                  ? { pickupDate: dir }
+                  : sort === "return"
+                    ? { returnDate: dir }
+                    : sort === "status"
+                      ? { status: dir }
+                      : sort === "total"
                         ? { totalAmount: dir }
                         : { createdAt: dir },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-    prisma.booking.count({ where }),
-  ]);
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+      }),
+      prisma.booking.count({ where }),
+      prisma.booking.count({
+        where: {
+          vehicleId: null,
+          status: { in: ["Reserved", "Confirmed"] },
+        },
+      }),
+    ]);
+  }
+
+  if (sp.status === "refund_pending") {
+    const allCancelledWithPaid = await prisma.booking.findMany({
+      where,
+      include: bookingInclude,
+      orderBy: { createdAt: "desc" },
+    });
+    const pendingRefundRows = allCancelledWithPaid.filter((b) => {
+      const refundedTotal = b.refunds.reduce((s, r) => s + r.amount, 0);
+      return b.paidAmount - refundedTotal > 0;
+    });
+    total = pendingRefundRows.length;
+    if (sort === "balance") {
+      pendingRefundRows.sort((a, b) => {
+        const diff = computeSortBalance(a) - computeSortBalance(b);
+        if (diff !== 0) return dir === "asc" ? diff : -diff;
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      });
+    }
+    bookings = pendingRefundRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  }
 
   const now = new Date();
   const pageOverdueCount = bookings.filter(
@@ -205,11 +281,11 @@ export default async function BookingsListPage({
           All bookings
         </Link>
         <Link
-          href="/admin/bookings/unallocated"
-          className="rounded-full border border-fog bg-white px-4 py-1.5 text-xs font-semibold text-stone transition-colors hover:border-stone hover:text-ink"
-        >
-          Unallocated queue
-        </Link>
+            href="/admin/bookings/unallocated"
+            className="rounded-full border border-fog bg-white px-4 py-1.5 text-xs font-semibold text-stone transition-colors hover:border-stone hover:text-ink"
+          >
+            Unallocated ({unallocatedCount})
+          </Link>
       </div>
 
       <BookingsFilters locations={locations.map((l) => ({ id: l.id, name: l.name }))} />
@@ -441,7 +517,7 @@ export default async function BookingsListPage({
                           +{formatNZD(balanceAmount)}
                         </span>
                       )}
-                      {balanceKind === "none" && <span className="text-stone">-</span>}
+                      {balanceKind === "none" && <span className="font-medium text-ink">0</span>}
                     </td>
                     <td className="p-3 text-right">
                       <Link

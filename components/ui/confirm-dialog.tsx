@@ -47,10 +47,11 @@ export function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      className="m-auto w-full max-w-md rounded-sm border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+      className="m-auto w-full max-w-md rounded-3xl border border-fog bg-white p-6 text-left shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-2xs"
       aria-labelledby="confirm-dialog-title"
     >
-      <h2 id="confirm-dialog-title" className="font-display text-xl text-ink">
+      <p className="eyebrow text-bush">CONFIRM RESERVATION</p>
+      <h2 id="confirm-dialog-title" className="mt-1 font-display text-xl font-semibold text-ink">
         {title}
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-stone">{message}</p>
@@ -59,7 +60,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onCancel}
           disabled={pending}
-          className="rounded-sm border border-ink px-4 py-2 text-sm font-medium text-ink hover:bg-ink hover:text-bone disabled:opacity-40"
+          className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-fog/70 disabled:opacity-40"
         >
           {cancelLabel}
         </button>
@@ -67,7 +68,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           disabled={pending}
-          className="rounded-sm bg-bush px-4 py-2 text-sm font-medium text-bone hover:bg-bush/90 disabled:opacity-60"
+          className="rounded-full bg-bush px-5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-bush-dark disabled:opacity-60"
         >
           {pending ? "Working..." : confirmLabel}
         </button>

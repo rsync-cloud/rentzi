@@ -25,7 +25,7 @@ const items: Item[] = [
   { href: "/admin/pickups", label: "Day's Schedule", group: "Operations" },
 
   { href: "/admin/vehicles", label: "Vehicles", group: "Fleet" },
-  { href: "/admin/categories", label: "Category rates", group: "Fleet", roles: ["super_admin", "manager"] },
+  { href: "/admin/categories", label: "Category", group: "Fleet", roles: ["super_admin", "manager"] },
   { href: "/admin/extras", label: "Extras", group: "Fleet", roles: ["super_admin", "manager"] },
   { href: "/admin/maintenance", label: "Maintenance", group: "Fleet" },
 
@@ -57,7 +57,7 @@ export function Sidebar({ role }: { role: Role }) {
     <aside className="hidden w-64 shrink-0 border-r border-fog bg-white md:flex md:flex-col">
       <div className="flex h-16 items-center gap-2.5 border-b border-fog px-4">
         <FernMark className="h-6 w-6 text-bush" />
-        <span className="font-display text-lg font-semibold text-ink">FernDrive</span>
+        <span className="font-display text-lg font-semibold text-ink">Rentzi</span>
         <span className="ml-auto rounded-full border border-bush/30 bg-bush/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-bush">
           Admin
         </span>

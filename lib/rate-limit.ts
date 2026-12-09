@@ -27,7 +27,7 @@ export async function getClientIp(headers: HeadersLike): Promise<string> {
  * Rotate the salt only if you want to reset all counters.
  */
 function hashKey(identifier: string): string {
-  const salt = process.env.RATE_LIMIT_SALT ?? "ferndrive-rate-limit-salt-v1";
+  const salt = process.env.RATE_LIMIT_SALT ?? "rentzi-rate-limit-salt-v1";
   return createHash("sha256").update(salt + ":" + identifier).digest("hex");
 }
 

@@ -47,6 +47,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
       where: { id },
       include: {
         vehicle: { include: { category: true } },
+        category: true,
         pickupLocation: true,
         returnLocation: true,
       },
@@ -55,7 +56,12 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
   ]);
   if (!booking) redirect("/booking/expired");
 
-  const contactEmail = business.email || "hello@ferndrive.co.nz";
+  const effectiveCategory = booking.category ?? booking.vehicle?.category ?? null;
+  const vehicleDisplay = booking.vehicle
+    ? `${booking.vehicle.make} ${booking.vehicle.model}`
+    : (effectiveCategory?.name ?? "Category booking");
+
+  const contactEmail = business.email || "hello@rentzi.co.nz";
   const contactPhone = business.phone || DEFAULT_PHONE;
   const telHref = `tel:${contactPhone.replace(/\s+/g, "")}`;
 
@@ -120,15 +126,13 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
 
           <dl className="mt-6 grid gap-4 rounded-xl border border-fog bg-bone/60 p-5 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-xs text-stone">Vehicle</dt>
-              <dd className="mt-0.5 font-semibold text-ink">
-                {booking.vehicle?.make} {booking.vehicle?.model}
-              </dd>
+              <dt className="text-xs text-stone">Category / Vehicle</dt>
+              <dd className="mt-0.5 font-semibold text-ink">{vehicleDisplay}</dd>
             </div>
             <div>
               <dt className="text-xs text-stone">Category</dt>
               <dd className="mt-0.5 font-semibold text-ink">
-                {booking.vehicle?.category.name}
+                {effectiveCategory?.name ?? "Standard"}
               </dd>
             </div>
             <div>
@@ -225,15 +229,13 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
 
         <dl className="mt-6 grid gap-4 rounded-xl border border-fog bg-bone/60 p-5 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-xs text-stone">Vehicle</dt>
-            <dd className="mt-0.5 font-semibold text-ink">
-              {booking.vehicle?.make} {booking.vehicle?.model}
-            </dd>
+            <dt className="text-xs text-stone">Category / Vehicle</dt>
+            <dd className="mt-0.5 font-semibold text-ink">{vehicleDisplay}</dd>
           </div>
           <div>
             <dt className="text-xs text-stone">Category</dt>
             <dd className="mt-0.5 font-semibold text-ink">
-              {booking.vehicle?.category.name}
+              {effectiveCategory?.name ?? "Standard"}
             </dd>
           </div>
           <div>
@@ -303,7 +305,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
           <WhatsAppShare
             bookingId={booking.id}
             reference={booking.reference}
-            vehicleName={`${booking.vehicle?.make ?? ""} ${booking.vehicle?.model ?? ""}`.trim()}
+            vehicleName={vehicleDisplay}
             pickupDateStr={fmtNZ(booking.pickupDate)}
             returnDateStr={fmtNZ(booking.returnDate)}
           />

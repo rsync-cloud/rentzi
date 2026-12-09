@@ -116,7 +116,7 @@ export function InsuranceForm({
               router.push(`/booking/${bookingId}/details`);
             });
           }} disabled={pending || saving} className="rounded-full bg-rust px-6 py-2.5 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-60">
-            {pending ? "Saving..." : "Save and continue"}
+            {pending ? "Saving..." : "Continue"}
           </button>
         </div>
       )}

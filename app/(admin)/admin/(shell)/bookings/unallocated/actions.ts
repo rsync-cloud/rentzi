@@ -9,7 +9,7 @@ import { getBookingBufferMinutes } from "@/lib/settings";
 export async function allocateVehicle(
   bookingId: string,
   vehicleId: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; crossCategory: boolean } | { ok: false; error: string }> {
   const auth = await requireWrite();
   if (!auth.ok) return { ok: false, error: "Unauthorized." };
 
@@ -19,9 +19,28 @@ export async function allocateVehicle(
     return { ok: false, error: `Cannot allocate a ${booking.status} booking.` };
   }
 
-  const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
+  const vehicle = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    include: { category: true },
+  });
   if (!vehicle) return { ok: false, error: "Vehicle not found." };
-  if (vehicle.archived) return { ok: false, error: "Vehicle is archived." };
+  if (vehicle.archived || vehicle.status === "Retired") {
+    return { ok: false, error: "Vehicle is archived or retired." };
+  }
+
+  const blockConflict = await prisma.vehicleBlock.findFirst({
+    where: {
+      vehicleId,
+      AND: [
+        { startDate: { lt: booking.returnDate } },
+        { endDate: { gt: booking.pickupDate } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (blockConflict) {
+    return { ok: false, error: "Vehicle has an active maintenance/block during these dates." };
+  }
 
   const bufferMs = (await getBookingBufferMinutes()) * 60_000;
   const expandedPickup = new Date(booking.pickupDate.getTime() - bufferMs);
@@ -40,8 +59,13 @@ export async function allocateVehicle(
     select: { reference: true },
   });
   if (conflict) {
-    return { ok: false, error: `Conflict with ${conflict.reference} (includes ${bufferMs / 60_000}min buffer).` };
+    return {
+      ok: false,
+      error: `Conflict with ${conflict.reference} (includes ${bufferMs / 60_000}min buffer).`,
+    };
   }
+
+  const crossCategory = vehicle.categoryId !== booking.categoryId;
 
   await prisma.booking.update({
     where: { id: bookingId },
@@ -53,12 +77,18 @@ export async function allocateVehicle(
     action: "booking.allocate",
     entity: "Booking",
     entityId: bookingId,
-    before: { vehicleId: booking.vehicleId },
-    after: { vehicleId },
+    before: { vehicleId: booking.vehicleId, categoryId: booking.categoryId },
+    after: {
+      vehicleId,
+      allocatedVehicleCategoryId: vehicle.categoryId,
+      allocatedVehicleCategoryName: vehicle.category.name,
+      crossCategory,
+    },
   });
 
   revalidatePath("/admin/bookings/unallocated");
+  revalidatePath(`/admin/bookings/${bookingId}`);
   revalidatePath("/admin/bookings");
   revalidatePath("/admin/calendar");
-  return { ok: true };
+  return { ok: true, crossCategory };
 }

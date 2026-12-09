@@ -104,7 +104,7 @@ export async function rescheduleBooking(args: {
         vehicle: full.vehicle,
         oldPickup,
         oldReturn,
-        reason: args.reason || "Rescheduled by FernDrive staff",
+        reason: args.reason || "Rescheduled by Rentzi staff",
       });
     }
   } catch (e) {

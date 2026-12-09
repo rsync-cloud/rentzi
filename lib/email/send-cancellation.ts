@@ -6,13 +6,15 @@ import { fmtNZ } from "@/lib/nz-time";
 export async function sendCancellationEmail({
   booking,
   vehicle,
+  category,
   pickupLocation,
   refundAmount,
   refundPercent,
   refundStatus = "auto_processed",
 }: {
   booking: Booking;
-  vehicle: Vehicle & { category: VehicleCategory; location: Location };
+  vehicle?: (Vehicle & { category?: VehicleCategory | null; location?: Location | null }) | null;
+  category?: VehicleCategory | null;
   pickupLocation: Location;
   returnLocation: Location;
   refundAmount: number;
@@ -21,6 +23,10 @@ export async function sendCancellationEmail({
 }) {
   const to = booking.guestEmail;
   if (!to) return;
+
+  const vehicleLabel = vehicle
+    ? `${vehicle.make} ${vehicle.model} (${vehicle.rego})`
+    : (category?.name ?? "Category booking");
 
   let refundLine = `<p style="color:#7A756C;font-size:13px">No refund applies for this cancellation window.</p>`;
   if (refundAmount > 0) {
@@ -41,7 +47,7 @@ export async function sendCancellationEmail({
 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
-      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">RENTZI</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">Booking cancelled</h1>
       <p style="color:#7A756C;line-height:1.6">
         Hi ${booking.guestName ?? "there"} - your booking
@@ -50,8 +56,8 @@ export async function sendCancellationEmail({
       </p>
 
       <table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #D6D2C7;margin-top:16px">
-        <tr><td style="padding:10px;color:#7A756C;font-size:13px;border-bottom:1px solid #D6D2C7">Vehicle</td>
-            <td style="padding:10px;text-align:right">${vehicle.make} ${vehicle.model} (${vehicle.rego})</td></tr>
+        <tr><td style="padding:10px;color:#7A756C;font-size:13px;border-bottom:1px solid #D6D2C7">Category / Vehicle</td>
+            <td style="padding:10px;text-align:right">${vehicleLabel}</td></tr>
         <tr><td style="padding:10px;color:#7A756C;font-size:13px;border-bottom:1px solid #D6D2C7">Pickup</td>
             <td style="padding:10px;text-align:right">${fmtNZ(booking.pickupDate)} - ${pickupLocation.name}</td></tr>
       </table>
@@ -68,7 +74,7 @@ export async function sendCancellationEmail({
     const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `FernDrive booking ${booking.reference} cancelled`,
+      subject: `Rentzi booking ${booking.reference} cancelled`,
       html,
     });
     if (error) console.error("[email] Cancellation send failed:", error);

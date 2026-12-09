@@ -28,7 +28,7 @@ export default async function PasswordPage({
         </h1>
         <p className="mt-2 text-sm text-stone">
           {isFirst
-            ? "You were invited to FernDrive. Set a password to continue."
+            ? "You were invited to Rentzi. Set a password to continue."
             : "Choose a strong password of at least 12 characters."}
         </p>
       </header>

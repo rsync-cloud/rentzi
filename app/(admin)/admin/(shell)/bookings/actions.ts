@@ -762,7 +762,7 @@ export async function sendBookingDocumentEmail(
 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
-      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">RENTZI</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 14px">${docLabel} - ${booking.reference}</h1>
       <p style="color:#7A756C;line-height:1.6;margin:0 0 18px">
         Hi ${booking.guestName ?? "there"}, please find your <strong>${docLabel}</strong> attached as a PDF for booking reference
@@ -782,13 +782,13 @@ export async function sendBookingDocumentEmail(
   const { error } = await getResend().emails.send({
     from: FROM_EMAIL,
     to: recipientEmail,
-    subject: `FernDrive ${docLabel} - ${booking.reference}`,
+    subject: `Rentzi ${docLabel} - ${booking.reference}`,
     html,
     ...(pdfBuffer
       ? {
           attachments: [
             {
-              filename: `ferndrive-${docType}-${booking.reference}.pdf`,
+              filename: `rentzi-${docType}-${booking.reference}.pdf`,
               content: pdfBuffer,
             },
           ],

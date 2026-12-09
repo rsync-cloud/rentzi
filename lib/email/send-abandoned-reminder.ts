@@ -18,12 +18,12 @@ export async function sendAbandonedReminderEmail({
   if (!to) return;
 
   const subject = isFinal
-    ? `Final reminder: your FernDrive booking ${booking.reference}`
-    : `Did you forget to finish your FernDrive booking?`;
+    ? `Final reminder: your Rentzi booking ${booking.reference}`
+    : `Did you forget to finish your Rentzi booking?`;
 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
-      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">FERNDRIVE</p>
+      <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#B8542A;margin:0 0 8px">RENTZI</p>
       <h1 style="font-family:Georgia,serif;font-size:26px;margin:0 0 16px">
         ${isFinal ? "Last chance to finish your booking" : "You didn't finish your booking"}
       </h1>

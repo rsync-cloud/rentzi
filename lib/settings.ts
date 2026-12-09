@@ -208,10 +208,10 @@ export type SmsSettings = {
 };
 
 const SMS_DEFAULT_PICKUP_TEMPLATE =
-  "FernDrive: {vehicle} pickup tomorrow at {pickupTime}, {pickupLocation}. Ref {reference}. Questions? {phone}";
+  "Rentzi: {vehicle} pickup tomorrow at {pickupTime}, {pickupLocation}. Ref {reference}. Questions? {phone}";
 
 const SMS_DEFAULT_RETURN_TEMPLATE =
-  "FernDrive: {vehicle} due back {returnDate} at {returnTime}, {returnLocation}. Running late? {phone}";
+  "Rentzi: {vehicle} due back {returnDate} at {returnTime}, {returnLocation}. Running late? {phone}";
 
 export const getSmsSettings = unstable_cache(
   async (): Promise<SmsSettings> => {

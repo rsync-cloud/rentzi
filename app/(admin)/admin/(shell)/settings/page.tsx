@@ -27,6 +27,7 @@ import { OperationalSettingsForm } from "@/components/admin/operational-settings
 import { BusinessInfoForm } from "@/components/admin/business-info-form";
 import { PolicySettingsForm } from "@/components/admin/policy-settings-form";
 import { SmsSettingsForm } from "@/components/admin/sms-settings-form";
+import { HeroSettingsForm } from "@/components/admin/hero-settings-form";
 import { SettingsTabs } from "@/components/admin/settings-tabs";
 
 export const metadata = { title: "Business settings · Admin" };
@@ -65,6 +66,9 @@ export default async function SettingsPage() {
     smsSettings,
     reservationSettings,
     cancellationRefundSettings,
+    heroSetting,
+    featuredSetting,
+    activeHeroCategories,
   ] = await Promise.all([
     prisma.setting.findUnique({ where: { key: "businessHours" } }),
     prisma.setting.findUnique({ where: { key: "outOfHoursFee" } }),
@@ -87,6 +91,13 @@ export default async function SettingsPage() {
     getSmsSettings(),
     getReservationSettings(),
     getCancellationRefundSettings(),
+    prisma.setting.findUnique({ where: { key: "heroCategorySlugs" } }),
+    prisma.setting.findUnique({ where: { key: "featuredCategorySlugs" } }),
+    prisma.vehicleCategory.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, slug: true, vehicleType: true },
+    }),
   ]);
 
   const businessHoursJson = (hours?.valueJson ?? {}) as Record<string, unknown>;
@@ -120,6 +131,14 @@ export default async function SettingsPage() {
   const smsParts: string[] = [];
   if (smsSettings.pickupEnabled) smsParts.push(`Pickup ${smsSettings.pickupHoursBefore}h`);
   if (smsSettings.returnEnabled) smsParts.push(`Return ${smsSettings.returnHoursBefore}h`);
+  const savedHeroSlugs = Array.isArray(heroSetting?.valueJson)
+    ? (heroSetting.valueJson as unknown[]).map(String).filter(Boolean).slice(0, 2)
+    : [];
+  const savedFeaturedSlugs = Array.isArray(featuredSetting?.valueJson)
+    ? (featuredSetting.valueJson as unknown[]).map(String).filter(Boolean).slice(0, 5)
+    : [];
+  const heroSummary = `Hero ${savedHeroSlugs.length || 2}/2 · Featured ${savedFeaturedSlugs.length || 5}/5`;
+
   const smsSummary = smsParts.length > 0
     ? smsParts.join(" · ")
     : "All SMS off";
@@ -147,6 +166,7 @@ export default async function SettingsPage() {
           businessInfo: businessInfoSummary,
           policy: policySummary,
           sms: smsSummary,
+          heroshot: heroSummary,
         }}
         discounts={
           <>
@@ -300,6 +320,14 @@ export default async function SettingsPage() {
                     ],
               quoteValidityDays,
             }}
+          />
+        }
+        heroshot={
+          <HeroSettingsForm
+            key={`hero-${savedHeroSlugs.join(",")}-${savedFeaturedSlugs.join(",")}`}
+            activeCategories={activeHeroCategories}
+            initialHeroSlugs={savedHeroSlugs}
+            initialFeaturedSlugs={savedFeaturedSlugs}
           />
         }
         sms={

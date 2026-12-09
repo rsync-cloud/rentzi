@@ -36,7 +36,7 @@ export function ExtrasForm({
 }) {
   const router = useRouter();
   const visibleExtras = extras.filter(
-    (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup / drop-off",
+    (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup / drop-off" && e.name !== "After-hours pickup",
   );
   const [sel, setSel] = useState<Record<string, number>>(
     Object.fromEntries(initial.map((i) => [i.extraId, i.quantity])),
@@ -223,7 +223,7 @@ export function ExtrasForm({
             disabled={pending || saving}
             className="rounded-xl bg-rust px-5 py-2.5 text-sm font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
           >
-            {pending ? "Saving..." : "Save and continue"}
+            {pending ? "Saving..." : "Continue"}
           </button>
         </div>
       )}

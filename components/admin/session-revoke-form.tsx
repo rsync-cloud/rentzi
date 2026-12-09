@@ -34,7 +34,7 @@ export function SessionRevokeForm() {
         try {
           const supabase = createClient();
           await supabase.auth.signOut();
-          sessionStorage.removeItem("__ferndrive_last_activity");
+          sessionStorage.removeItem("__rentzi_last_activity");
         } catch {}
         router.push("/admin/login");
         router.refresh();

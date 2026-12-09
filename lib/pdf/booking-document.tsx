@@ -19,9 +19,10 @@ export type BookingPdfData = {
     licenceExpiry?: string | null;
   };
   vehicle: {
+    isAllocated?: boolean;
     make: string;
     model: string;
-    year: number;
+    year: number | null;
     rego: string;
     categoryName: string;
   };
@@ -61,6 +62,22 @@ export type BookingPdfData = {
     phone: string;
   };
 };
+
+function formatPdfPaymentLabel(paidAmount: number, totalAmount: number, rawStatus: string): string {
+  if (totalAmount > 0 && paidAmount >= totalAmount) {
+    return "Paid Full";
+  }
+  if (paidAmount > 0 && paidAmount < totalAmount) {
+    if (Math.abs(paidAmount * 2 - totalAmount) <= 1) {
+      return "Paid Half";
+    }
+    return "Partially Paid";
+  }
+  if (paidAmount <= 0 && rawStatus === "unpaid") {
+    return "Unpaid";
+  }
+  return rawStatus.replace(/_/g, " ");
+}
 
 function money(cents: number): string {
   return (
@@ -121,8 +138,8 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
 
   return (
     <Document
-      title={`FernDrive ${isReservedHold ? "Reservation" : "Booking"} ${data.reference}`}
-      author={data.business.name || "FernDrive"}
+      title={`Rentzi ${isReservedHold ? "Reservation" : "Booking"} ${data.reference}`}
+      author={data.business.name || "Rentzi"}
     >
       <Page size="A4" style={sharedStyles.page}>
         <PdfLetterhead
@@ -166,9 +183,12 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
           </View>
 
           <View style={sharedStyles.colHalf}>
-            <Text style={sharedStyles.sectionEyebrow}>ALLOCATED VEHICLE</Text>
+            <Text style={sharedStyles.sectionEyebrow}>
+              {data.vehicle.isAllocated === false ? "BOOKED VEHICLE CATEGORY" : "ALLOCATED VEHICLE"}
+            </Text>
             <Text style={{ fontFamily: "Times-Bold", fontSize: 12, marginBottom: 3 }}>
-              {data.vehicle.make} {data.vehicle.model} ({data.vehicle.year})
+              {data.vehicle.make} {data.vehicle.model}
+              {data.vehicle.year ? ` (${data.vehicle.year})` : ""}
             </Text>
             <Text style={{ fontFamily: "Courier-Bold", fontSize: 9.5, color: PDF_COLORS.bush }}>
               Rego: {data.vehicle.rego}
@@ -235,7 +255,7 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
           <View style={[sharedStyles.card, { backgroundColor: PDF_COLORS.bushLight, borderColor: PDF_COLORS.bush }]}>
             <Text style={[sharedStyles.sectionEyebrow, { color: PDF_COLORS.bush }]}>PAYMENT RECEIPT RECORD</Text>
             <Text style={{ fontSize: 8.5, color: PDF_COLORS.ink, lineHeight: 1.45 }}>
-              Amount settled to date: {money(data.pricing.paidAmount)} (Payment status: {data.pricing.paymentStatus.replace(/_/g, " ")}) · Remaining balance: {money(balanceDue)}.
+              Amount settled to date: {money(data.pricing.paidAmount)} (Payment status: {formatPdfPaymentLabel(data.pricing.paidAmount, data.pricing.totalAmount, data.pricing.paymentStatus)}) · Remaining balance: {money(balanceDue)}.
             </Text>
           </View>
         )}
@@ -324,7 +344,7 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
 
           <View style={[sharedStyles.tableRow, { backgroundColor: PDF_COLORS.bushLight }]}>
             <Text style={{ fontFamily: "Helvetica-Bold", color: PDF_COLORS.bush }}>
-              Amount Paid ({data.pricing.paymentStatus.replace(/_/g, " ")})
+              Amount Paid ({formatPdfPaymentLabel(data.pricing.paidAmount, data.pricing.totalAmount, data.pricing.paymentStatus)})
             </Text>
             <Text style={{ fontFamily: "Courier-Bold", color: PDF_COLORS.bush }}>
               {money(data.pricing.paidAmount)}

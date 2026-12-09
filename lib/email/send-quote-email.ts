@@ -18,13 +18,13 @@ export async function sendQuoteEmail(args: {
   const html = `
     <div style="font-family:system-ui,-apple-system,sans-serif;max-width:620px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
       <div style="border-bottom:2px solid #2A4D3A;padding-bottom:14px;margin-bottom:20px">
-        <p style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#B8542A;margin:0 0 4px;font-weight:600">FERNDRIVE · NEW ZEALAND VEHICLE RENTAL</p>
+        <p style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#B8542A;margin:0 0 4px;font-weight:600">RENTZI · NEW ZEALAND VEHICLE RENTAL</p>
         <h1 style="font-family:Georgia,serif;font-size:26px;margin:0;color:#1C1B18">Your Rental Quote (${args.reference})</h1>
       </div>
 
       <p style="color:#4F4B43;line-height:1.65;margin:0 0 18px;font-size:14px">
         Hi ${args.fullName},<br/>
-        Thank you for requesting an estimate with FernDrive. Please find your itemized rental quote for a <strong>${args.categoryName}</strong> (${args.days} day${args.days === 1 ? "" : "s"}) attached as a PDF.
+        Thank you for requesting an estimate with Rentzi. Please find your itemized rental quote for a <strong>${args.categoryName}</strong> (${args.days} day${args.days === 1 ? "" : "s"}) attached as a PDF.
       </p>
 
       <table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #D6D2C7;margin:18px 0">
@@ -62,11 +62,11 @@ export async function sendQuoteEmail(args: {
     const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to: args.email,
-      subject: `FernDrive Quote ${args.reference} - ${args.categoryName} (${args.totalLabel})`,
+      subject: `Rentzi Quote ${args.reference} - ${args.categoryName} (${args.totalLabel})`,
       html,
       attachments: [
         {
-          filename: `ferndrive-quote-${args.reference}.pdf`,
+          filename: `rentzi-quote-${args.reference}.pdf`,
           content: args.pdfBuffer,
         },
       ],

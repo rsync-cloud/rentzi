@@ -58,8 +58,8 @@ export async function GET(
     }
 
     const prefix = docType === "confirmation"
-      ? (result.status === "Reserved" ? "ferndrive-reservation" : "ferndrive-booking")
-      : `ferndrive-${docType}`;
+      ? (result.status === "Reserved" ? "rentzi-reservation" : "rentzi-booking")
+      : `rentzi-${docType}`;
     return new NextResponse(new Uint8Array(result.buffer), {
       headers: {
         "content-type": "application/pdf",

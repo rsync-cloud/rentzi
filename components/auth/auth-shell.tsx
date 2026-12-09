@@ -21,7 +21,7 @@ export function AuthShell({
           <FernMark className="h-5 w-5" />
         </span>
         <Link href="/" className="font-display text-xl font-semibold text-ink">
-          FernDrive
+          Rentzi
         </Link>
       </div>
       <div className="rounded-2xl border border-fog bg-white p-6 shadow-sm md:p-8">

@@ -40,43 +40,58 @@ export function CancelForm({
     });
   }
 
+  const ctaLabel =
+    refundAmount > 0
+      ? `Cancel booking & refund ${formatNZD(refundAmount)}`
+      : "Confirm booking cancellation";
+
   return (
     <>
       <form onSubmit={openDialog} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium text-stone">
-            Reason (optional)
-          </label>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="cancel-reason" className="text-xs font-semibold text-ink">
+              Reason for cancelling <span className="font-normal text-stone">(optional)</span>
+            </label>
+            <span className="text-[11px] text-stone">{reason.length}/300</span>
+          </div>
           <textarea
+            id="cancel-reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            rows={2}
+            rows={3}
             maxLength={300}
-            placeholder="Helps us improve - no reason is required."
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm"
+            placeholder="Let us know why your plans changed — helps us improve."
+            className="w-full rounded-2xl border border-fog bg-bone/70 px-4 py-3 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
           />
         </div>
 
         {error && (
-          <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
+          <p className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-900">
             {error}
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded-sm border border-error bg-error/5 px-5 py-2.5 text-sm font-medium text-error hover:bg-error hover:text-white disabled:opacity-60"
-        >
-          {pending ? "Cancelling..." : `Cancel booking and refund ${formatNZD(refundAmount)}`}
-        </button>
+        <div className="pt-1">
+          <button
+            type="submit"
+            disabled={pending}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-rose-600 px-6 py-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rose-700 disabled:opacity-60 sm:w-auto"
+          >
+            <span>{pending ? "Cancelling booking..." : ctaLabel}</span>
+          </button>
+        </div>
       </form>
 
       <ConfirmDialog
         open={dialogOpen}
         title="Cancel this booking?"
-        message={`We'll refund ${formatNZD(refundAmount)} to your original payment method. This cannot be undone.`}
-        confirmLabel={`Cancel booking and refund ${formatNZD(refundAmount)}`}
+        message={
+          refundAmount > 0
+            ? `We will cancel your reservation and refund ${formatNZD(refundAmount)} to your original payment method. This action cannot be undone.`
+            : "We will cancel this reservation immediately. No refund applies under the current cancellation window, and this action cannot be undone."
+        }
+        confirmLabel={ctaLabel}
         cancelLabel="Keep booking"
         onConfirm={doCancel}
         onCancel={() => setDialogOpen(false)}

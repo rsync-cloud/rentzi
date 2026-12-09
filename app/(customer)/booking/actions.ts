@@ -26,7 +26,8 @@ function makeReference(): string {
 }
 
 export async function createDraftBooking(input: {
-  vehicleId: string;
+  categoryId?: string;
+  vehicleId?: string;
   pickupLocationName: string;
   returnLocationName: string;
   pickupDate: string;
@@ -34,54 +35,52 @@ export async function createDraftBooking(input: {
   returnDate: string;
   returnTime: string;
 }): Promise<{ ok: true; id: string; accessToken: string } | { ok: false; error: string }> {
-  const vehicle = await prisma.vehicle.findUnique({
-    where: { id: input.vehicleId },
-    include: { location: true, category: true },
-  });
-  if (!vehicle) return { ok: false, error: "Vehicle not found." };
-  if (vehicle.archived || vehicle.status !== "Available") return { ok: false, error: "Vehicle not available." };
+  let categoryId = input.categoryId?.trim() || "";
+  let vehicleId: string | null = null;
+  let vehicleDailyRate: number | null = null;
+  let vehicleOneWay: boolean | null = null;
 
-  const pickupLocation = await prisma.location.findFirst({ where: { name: input.pickupLocationName, active: true } });
-  const returnLocation = await prisma.location.findFirst({ where: { name: input.returnLocationName, active: true } });
-  if (!pickupLocation || !returnLocation) return { ok: false, error: "Location not found." };
+  if (input.vehicleId) {
+    const vehicle = await prisma.vehicle.findUnique({
+      where: { id: input.vehicleId },
+      include: { category: true },
+    });
+    if (!vehicle) return { ok: false, error: "Vehicle not found." };
+    if (vehicle.archived || vehicle.status !== "Available") {
+      return { ok: false, error: "Vehicle not available." };
+    }
+    categoryId = categoryId || vehicle.categoryId;
+    vehicleId = vehicle.id;
+    vehicleDailyRate = vehicle.dailyRate;
+    vehicleOneWay = vehicle.oneWayEligible;
+  }
+
+  if (!categoryId) return { ok: false, error: "Category not found." };
+
+  const category = await prisma.vehicleCategory.findUnique({
+    where: { id: categoryId },
+  });
+  if (!category || !category.active) {
+    return { ok: false, error: "Selected category is not currently active." };
+  }
+
+  const pickupLocation = await prisma.location.findFirst({
+    where: { name: input.pickupLocationName, active: true },
+  });
+  const returnLocation = await prisma.location.findFirst({
+    where: { name: input.returnLocationName, active: true },
+  });
+  if (!pickupLocation || !returnLocation) {
+    return { ok: false, error: "Location not found." };
+  }
 
   const pickupAt = nzDateTimeToUtc(input.pickupDate, input.pickupTime);
   const returnAt = nzDateTimeToUtc(input.returnDate, input.returnTime);
-  if (returnAt <= pickupAt) return { ok: false, error: "Return must be after pickup." };
+  if (returnAt <= pickupAt) {
+    return { ok: false, error: "Return must be after pickup." };
+  }
 
   const now = new Date();
-
-  // Availability check AT DRAFT CREATION - catch conflicts earlier than payment
-  const { findBookingConflict } = await import("@/lib/booking-conflicts");
-  const conflict = await findBookingConflict({
-    vehicleId: vehicle.id,
-    pickupAt,
-    returnAt,
-  });
-  if (conflict && !conflict.isExpiredDraft) {
-    console.warn(
-      "[createDraftBooking] active conflict:",
-      conflict.reference,
-      "vehicle=", vehicle.id,
-      "pickup=", pickupAt.toISOString(),
-      "return=", returnAt.toISOString(),
-    );
-    return {
-      ok: false,
-      error: "This vehicle was just booked. Try different dates, or choose another vehicle.",
-    };
-  }
-  if (conflict && conflict.isExpiredDraft) {
-    console.warn(
-      "[createDraftBooking] ignoring expired draft (not blocking):",
-      conflict.reference,
-      "vehicle=", vehicle.id,
-      "pickup=", pickupAt.toISOString(),
-      "return=", returnAt.toISOString(),
-    );
-  }
-
-  // Server-side: pickup must be in the future with a lead-time buffer
   const minPickup = new Date(now.getTime() + 15 * 60_000);
   if (pickupAt < minPickup) {
     return {
@@ -90,7 +89,6 @@ export async function createDraftBooking(input: {
     };
   }
 
-  // Server-side: max booking window
   const maxWindowDays = await getMaxBookingWindowDays();
   const maxPickup = new Date(now.getTime() + maxWindowDays * 86_400_000);
   if (pickupAt > maxPickup) {
@@ -100,14 +98,19 @@ export async function createDraftBooking(input: {
     };
   }
 
-  // Default new drafts to the popular ("Full Cover") tier so the price
-  // shown on Step 1 matches the auto-selected cover card. Client's ask.
   const popularTier = await prisma.insuranceTier.findFirst({
     where: { popular: true, active: true },
   });
 
+  const dailyRate = vehicleDailyRate ?? category.defaultDailyRate;
+  const oneWayEligible = vehicleOneWay ?? category.oneWayEligible;
+
   const pricing = await computePricing({
-    vehicle: { dailyRate: vehicle.dailyRate, oneWayEligible: vehicle.oneWayEligible },
+    vehicle: {
+      dailyRate,
+      oneWayEligible,
+      categorySlug: category.slug,
+    },
     pickupDate: pickupAt,
     returnDate: returnAt,
     pickupLocationId: pickupLocation.id,
@@ -133,8 +136,8 @@ export async function createDraftBooking(input: {
   const booking = await prisma.booking.create({
     data: {
       reference,
-      vehicleId: vehicle.id,
-      categoryId: vehicle.categoryId,
+      vehicleId,
+      categoryId: category.id,
       pickupLocationId: pickupLocation.id,
       returnLocationId: returnLocation.id,
       pickupDate: pickupAt,
@@ -170,11 +173,12 @@ async function reloadWithPricing(bookingId: string, overrides?: {
     where: { id: bookingId },
     include: {
       vehicle: { include: { category: true } },
+      category: true,
       pickupLocation: true,
       returnLocation: true,
     },
   });
-  if (!booking || !booking.vehicle) return null;
+  if (!booking || (!booking.vehicle && !booking.category)) return null;
 
   const currentExtras = overrides?.extras ?? (
     await prisma.bookingItem.findMany({ where: { bookingId: booking.id } })
@@ -195,9 +199,9 @@ async function reloadWithPricing(bookingId: string, overrides?: {
 
   const pricing = await computePricing({
     vehicle: {
-      dailyRate: booking.vehicle.dailyRate,
-      oneWayEligible: booking.vehicle.oneWayEligible,
-      categorySlug: booking.vehicle.category.slug,
+      dailyRate: booking.vehicle?.dailyRate ?? booking.category!.defaultDailyRate,
+      oneWayEligible: booking.vehicle?.oneWayEligible ?? booking.category!.oneWayEligible,
+      categorySlug: booking.vehicle?.category.slug ?? booking.category!.slug,
     },
     pickupDate: booking.pickupDate,
     returnDate: booking.returnDate,
@@ -591,12 +595,14 @@ export async function createOrRetrievePaymentIntent(
   // engine, otherwise expired drafts falsely block payment.
   if (access.vehicleId) {
     const { findBookingConflict } = await import("@/lib/booking-conflicts");
-    const conflict = await findBookingConflict({
-      vehicleId: access.vehicleId,
-      pickupAt: access.pickupDate,
-      returnAt: access.returnDate,
-      excludeBookingId: bookingId,
-    });
+    const conflict = access.vehicleId
+    ? await findBookingConflict({
+        vehicleId: access.vehicleId,
+        pickupAt: access.pickupDate,
+        returnAt: access.returnDate,
+        excludeBookingId: bookingId,
+      })
+    : null;
     if (conflict && !conflict.isExpiredDraft) {
       // Check if this is the customer's own booking
       const conflictingBooking = await prisma.booking.findFirst({
@@ -637,7 +643,7 @@ export async function createOrRetrievePaymentIntent(
           ok: false,
           error:
             "A payment was already made for a different amount. " +
-            "Please contact us at hello@ferndrive.co.nz so we can sort it out.",
+            "Please contact us at hello@rentzi.co.nz so we can sort it out.",
         };
       }
 
@@ -675,7 +681,7 @@ export async function createOrRetrievePaymentIntent(
       reference: access.reference,
       paymentMode: mode,
     },
-    description: `FernDrive booking ${access.reference}${mode === "deposit" ? " (deposit)" : ""}`,
+    description: `Rentzi booking ${access.reference}${mode === "deposit" ? " (deposit)" : ""}`,
     receipt_email: access.guestEmail ?? undefined,
   },
     { idempotencyKey: `pi_${access.id}_${mode}_${randomUUID()}` }
@@ -771,7 +777,7 @@ export async function finalizeBooking(
   if (!isFullPayment && !isDepositPayment) {
     return {
       ok: false,
-      error: "Payment amount doesn't match the booking. Please contact us at hello@ferndrive.co.nz.",
+      error: "Payment amount doesn't match the booking. Please contact us at hello@rentzi.co.nz.",
     };
   }
   const paymentMode = pi.metadata?.paymentMode ?? (isFullPayment ? "full" : "deposit");
@@ -823,19 +829,6 @@ export async function finalizeBooking(
           ],
         }
       : { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } };
-    const overlap = await tx.booking.findFirst({
-      where: {
-        id: { not: bookingId },
-        vehicleId: access.vehicleId,
-        AND: [
-          { pickupDate: { lt: expandedReturn } },
-          { returnDate: { gt: expandedPickup } },
-          statusFilter,
-        ],
-      },
-    });
-    if (overlap) return { conflict: true, kind: "booking", reference: overlap.reference };
-
     // Promo limit re-check with row lock. Resolves by CODE STRING (not the
     // FK promoCodeId) because the customer flow writes the string onto
     // Booking.promoCode and does not persist the FK.
@@ -860,13 +853,18 @@ export async function finalizeBooking(
         method: pi.payment_method_types?.[0] ?? "card",
       },
     });
+    const targetBooking = await tx.booking.findUnique({
+      where: { id: bookingId },
+      select: { totalAmount: true },
+    });
+    const isFull = targetBooking ? pi.amount >= targetBooking.totalAmount : true;
     await tx.booking.update({
       where: { id: bookingId },
       data: {
         status: "Confirmed",
         paidAmount: pi.amount,
-        paymentStatus: "paid_full",
-        depositPaidAmount: 0,
+        paymentStatus: isFull ? "paid_full" : "deposit_paid",
+        depositPaidAmount: isFull ? 0 : pi.amount,
         expiresAt: null,
         accessTokenExpiresAt: null,
       },
@@ -875,18 +873,6 @@ export async function finalizeBooking(
   });
 
   if (txResult.conflict) {
-    if (txResult.kind === "booking") {
-      try {
-        await stripe.refunds.create({ payment_intent: pi.id });
-      } catch (e) {
-        console.error("[finalize] auto-refund failed for conflict:", e);
-      }
-      return {
-        ok: false,
-        error: "Sorry - that vehicle was just booked by someone else. A refund has been issued to your card.",
-      };
-    }
-
     // Promo race lost - refund + cancel + notify
     const { handlePromoRaceRefund } = await import("@/lib/booking-promo-race");
     await handlePromoRaceRefund({
@@ -963,9 +949,9 @@ export async function updateBookingRentalDetails(
 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { vehicle: true },
+    include: { vehicle: true, category: true },
   });
-  if (!booking || !booking.vehicle || !booking.vehicleId) {
+  if (!booking || (!booking.vehicle && !booking.category)) {
     return { ok: false, error: "Booking not found." };
   }
 
@@ -999,17 +985,19 @@ export async function updateBookingRentalDetails(
 
   // Check conflicts for this vehicle excluding the current booking draft
   const { findBookingConflict } = await import("@/lib/booking-conflicts");
-  const conflict = await findBookingConflict({
-    vehicleId: booking.vehicleId,
-    pickupAt,
-    returnAt,
-    excludeBookingId: bookingId,
-  });
-  if (conflict && !conflict.isExpiredDraft) {
-    return {
-      ok: false,
-      error: `${booking.vehicle.make} ${booking.vehicle.model} is already booked during those dates/times. Please choose different dates or times.`,
-    };
+  if (booking.vehicleId && booking.vehicle) {
+    const conflict = await findBookingConflict({
+      vehicleId: booking.vehicleId,
+      pickupAt,
+      returnAt,
+      excludeBookingId: bookingId,
+    });
+    if (conflict && !conflict.isExpiredDraft) {
+      return {
+        ok: false,
+        error: `${booking.vehicle.make} ${booking.vehicle.model} is already booked during those dates/times. Please choose different dates or times.`,
+      };
+    }
   }
 
   const prevState = {
@@ -1071,12 +1059,13 @@ export async function updateReturnLocation(
 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { vehicle: true, pickupLocation: true, returnLocation: true },
+    include: { vehicle: true, category: true, pickupLocation: true, returnLocation: true },
   });
-  if (!booking || !booking.vehicle) {
+  if (!booking || (!booking.vehicle && !booking.category)) {
     return { ok: false, error: "Booking not found." };
   }
-  if (!booking.vehicle.oneWayEligible && isOneWay) {
+  const oneWayAllowed = booking.vehicle?.oneWayEligible ?? booking.category?.oneWayEligible ?? false;
+  if (!oneWayAllowed && isOneWay) {
     return { ok: false, error: "This vehicle is not eligible for one-way rental." };
   }
 
@@ -1169,7 +1158,7 @@ export async function sendResumeLink(bookingId: string): Promise<{ ok: true } | 
     await getResend().emails.send({
       from: FROM_EMAIL,
       to: access.guestEmail,
-      subject: `Resume your FernDrive booking (${access.reference})`,
+      subject: `Resume your Rentzi booking (${access.reference})`,
       html: `<p>Pick up where you left off:</p><p><a href="${resumeUrl}">${resumeUrl}</a></p><p>Link expires in 24 hours.</p>`,
     });
     return { ok: true };
@@ -1199,17 +1188,27 @@ export async function cancelBooking(
   if (hoursUntilPickup < 0) {
     return {
       ok: false,
-      error: "Pickup time has already passed. Please contact us at hello@ferndrive.co.nz.",
+      error: "Pickup time has already passed. Please contact us at hello@rentzi.co.nz.",
     };
   }
 
   const policy = await getCancellationPolicy();
   const sorted = [...policy.tiers].sort((a, b) => b.minHoursBefore - a.minHoursBefore);
-  const tier = sorted.find((t) => hoursUntilPickup >= t.minHoursBefore);
-
-  if (!tier) {
-    return { ok: false, error: "No cancellation policy tier applies. Contact us." };
-  }
+  const matchedTier = sorted.find((t) => hoursUntilPickup >= t.minHoursBefore);
+  const lowestTier = sorted[sorted.length - 1];
+  const tier =
+    matchedTier ??
+    (lowestTier
+      ? {
+          minHoursBefore: 0,
+          refundPercent: 0,
+          label: `Under ${lowestTier.minHoursBefore}h before pickup`,
+        }
+      : {
+          minHoursBefore: 0,
+          refundPercent: 0,
+          label: "Standard notice window",
+        });
 
   const refundAmount = Math.round((access.paidAmount * tier.refundPercent) / 100);
 
@@ -1326,6 +1325,7 @@ export async function cancelBooking(
 
 export async function reserveBooking(
   bookingId: string,
+  notes?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const access = await requireBookingAccess(bookingId);
   if (!access) return { ok: false, error: "Access expired." };
@@ -1349,7 +1349,6 @@ export async function reserveBooking(
     };
   }
   if (!access.vehicleId) {
-    return { ok: false, error: "No vehicle assigned to this booking." };
   }
 
   if (access.paymentIntentId) {
@@ -1365,12 +1364,14 @@ export async function reserveBooking(
   }
 
   const { findBookingConflict } = await import("@/lib/booking-conflicts");
-  const conflict = await findBookingConflict({
-    vehicleId: access.vehicleId,
+  const conflict = access.vehicleId
+    ? await findBookingConflict({
+        vehicleId: access.vehicleId,
     pickupAt: access.pickupDate,
     returnAt: access.returnDate,
     excludeBookingId: bookingId,
-  });
+        })
+    : null;
   if (conflict && !conflict.isExpiredDraft) {
     const conflictingBooking = await prisma.booking.findFirst({
       where: { reference: conflict.reference },
@@ -1397,6 +1398,7 @@ export async function reserveBooking(
     where: { id: bookingId },
     data: {
       status: "Reserved",
+      ...(notes !== undefined ? { customerNotes: notes.trim() || null } : {}),
       paymentStatus: "unpaid",
       paymentDueAt,
       expiresAt: null,

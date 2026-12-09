@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DatePicker } from "@/components/customer/date-picker";
+import { CustomDropdown } from "@/components/customer/custom-dropdown";
 import {
   updateDriverDetails,
   setSecondDriver,
@@ -118,6 +119,7 @@ export function DriverForm({
   const [showSecond, setShowSecond] = useState(!!initial.driver2);
   const [smsOptIn, setSmsOptIn] = useState(initial.smsOptIn ?? false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
   const mergedDriver: Record<string, string> = {};
@@ -147,8 +149,10 @@ export function DriverForm({
 
   const [d1Dob, setD1Dob] = useState(d.dob ?? "");
   const [d1Expiry, setD1Expiry] = useState(d.licenceExpiry ?? "");
+  const [d1LicenceClass, setD1LicenceClass] = useState(d.licenceClass ?? "");
   const [d2Dob, setD2Dob] = useState(d2.dob ?? "");
   const [d2Expiry, setD2Expiry] = useState(d2.licenceExpiry ?? "");
+  const [d2LicenceClass, setD2LicenceClass] = useState(d2.licenceClass ?? "");
 
   const maxDob = maxDob20YearsAgo();
   const minExpiry = tomorrowLocal();
@@ -219,7 +223,7 @@ export function DriverForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-6">
+    <form noValidate onSubmit={submit} className="space-y-6">
       <fieldset className="rounded-2xl border border-fog bg-bone/35 p-5 sm:p-6">
         <legend className="rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-ink">
           Primary driver
@@ -269,19 +273,19 @@ export function DriverForm({
             maxLength={50}
           />
 
-          <label className="block">
+          <div>
             <span className="mb-1.5 block text-xs font-medium text-stone">Licence class</span>
-            <select
+            <CustomDropdown
               name="d1_licenceClass"
-              defaultValue={d.licenceClass ?? ""}
-              className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
-            >
-              <option value="">(not specified)</option>
-              {LICENCE_CLASSES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
+              ariaLabel="Primary driver licence class"
+              value={d1LicenceClass}
+              onChange={setD1LicenceClass}
+              options={[
+                { value: "", label: "(not specified)" },
+                ...LICENCE_CLASSES.map((c) => ({ value: c, label: c })),
+              ]}
+            />
+          </div>
 
           <div>
             <span className="mb-1.5 block text-xs font-medium text-stone">
@@ -382,19 +386,19 @@ export function DriverForm({
               maxLength={50}
             />
 
-            <label className="block">
+            <div>
               <span className="mb-1.5 block text-xs font-medium text-stone">Licence class</span>
-              <select
+              <CustomDropdown
                 name="d2_licenceClass"
-                defaultValue={d2.licenceClass ?? ""}
-                className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
-              >
-                <option value="">(not specified)</option>
-                {LICENCE_CLASSES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
+                ariaLabel="Second driver licence class"
+                value={d2LicenceClass}
+                onChange={setD2LicenceClass}
+                options={[
+                  { value: "", label: "(not specified)" },
+                  ...LICENCE_CLASSES.map((c) => ({ value: c, label: c })),
+                ]}
+              />
+            </div>
 
             <div>
               <span className="mb-1.5 block text-xs font-medium text-stone">
@@ -419,14 +423,28 @@ export function DriverForm({
         </fieldset>
       )}
 
-      {error && <CuteErrorBanner message={error} />}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-2xl border-2 border-rust/40 bg-gradient-to-r from-rust/10 via-amber-500/10 to-bush/10 px-4 py-3.5 text-sm font-medium text-ink shadow-2xs"
+        >
+          <p className="font-semibold text-rust">{error}</p>
+          {Object.values(fieldErrors).length > 0 && (
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-stone">
+              {Object.values(fieldErrors).map((msg) => (
+                <li key={msg}>{msg}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <button
         type="submit"
         disabled={pending}
-        className="rounded-xl bg-rust px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rust-dark disabled:opacity-60"
+        className="rounded-full bg-rust px-6 py-2.5 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-60"
       >
-        {pending ? "Saving..." : "Save and continue"}
+        {pending ? "Saving..." : "Continue"}
       </button>
     </form>
   );

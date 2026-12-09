@@ -9,7 +9,7 @@ const COMMON = new Set([
   "dragon123456", "football1234", "baseball1234", "sunshine1234",
   "princess1234", "trustno1", "starwars123", "whatever1234",
   "zaq12wsx", "1qaz2wsx3edc", "qazwsxedc123", "abc123456789",
-  "123456789abc", "ferndrive", "ferndrive123",
+  "123456789abc", "rentzi", "rentzi123",
 ]);
 
 export function scoreStrength(pw: string): {

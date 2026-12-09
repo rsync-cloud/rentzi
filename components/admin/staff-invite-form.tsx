@@ -95,7 +95,7 @@ export function StaffInviteForm() {
           name="email"
           type="email"
           required
-          placeholder="colleague@ferndrive.co.nz"
+          placeholder="colleague@rentzi.co.nz"
           className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
         />
       </div>

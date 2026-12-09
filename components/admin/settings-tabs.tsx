@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-type Tab = "discounts" | "hours" | "operational" | "businessInfo" | "policy" | "sms";
+type Tab = "discounts" | "hours" | "operational" | "businessInfo" | "policy" | "sms" | "heroshot";
 
 export function SettingsTabs({
   discounts,
@@ -11,6 +11,7 @@ export function SettingsTabs({
   businessInfo,
   policy,
   sms,
+  heroshot,
   summary,
 }: {
   discounts: React.ReactNode;
@@ -19,6 +20,7 @@ export function SettingsTabs({
   businessInfo: React.ReactNode;
   policy: React.ReactNode;
   sms: React.ReactNode;
+  heroshot: React.ReactNode;
   summary: {
     discounts: string;
     businessHours: string;
@@ -26,6 +28,7 @@ export function SettingsTabs({
     businessInfo: string;
     policy: string;
     sms: string;
+    heroshot: string;
   };
 }) {
   const [tab, setTab] = useState<Tab>("discounts");
@@ -37,6 +40,7 @@ export function SettingsTabs({
     { id: "businessInfo", label: "Business info", summary: summary.businessInfo },
     { id: "policy", label: "Policies", summary: summary.policy },
     { id: "sms", label: "SMS", summary: summary.sms },
+    { id: "heroshot", label: "Featured", summary: summary.heroshot },
   ];
 
   return (
@@ -79,6 +83,7 @@ export function SettingsTabs({
         {tab === "businessInfo" && <div>{businessInfo}</div>}
         {tab === "policy" && <div>{policy}</div>}
         {tab === "sms" && <div>{sms}</div>}
+        {tab === "heroshot" && <div>{heroshot}</div>}
       </div>
     </div>
   );

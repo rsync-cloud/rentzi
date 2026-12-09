@@ -8,18 +8,27 @@ export async function getBookingPricingForDisplay(
     where: { id: bookingId },
     include: {
       vehicle: { include: { category: true } },
+      category: true,
       pickupLocation: true,
       returnLocation: true,
       items: true,
     },
   });
-  if (!booking || !booking.vehicle) return null;
+  if (!booking) return null;
+
+  const category = booking.category ?? booking.vehicle?.category ?? null;
+  const dailyRate =
+    category && category.defaultDailyRate > 0
+      ? category.defaultDailyRate
+      : (booking.vehicle?.dailyRate ?? 0);
+  const oneWayEligible =
+    category?.oneWayEligible ?? booking.vehicle?.oneWayEligible ?? true;
 
   return computePricing({
     vehicle: {
-      dailyRate: booking.vehicle.dailyRate,
-      oneWayEligible: booking.vehicle.oneWayEligible,
-      categorySlug: booking.vehicle.category.slug,
+      dailyRate,
+      oneWayEligible,
+      categorySlug: category?.slug,
     },
     pickupDate: booking.pickupDate,
     returnDate: booking.returnDate,

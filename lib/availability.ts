@@ -18,7 +18,6 @@ export type AvailableVehicle = Vehicle & {
 
 export type UnavailableVehicle = {
   vehicle: AvailableVehicle;
-  // Single conflicting booking that blocks this vehicle for the window
   conflictingFrom: Date;
   conflictingTo: Date;
 };
@@ -27,6 +26,42 @@ export type AvailabilityResult = {
   available: AvailableVehicle[];
   unavailable: UnavailableVehicle[];
 };
+
+export type AvailableCategorySlot = {
+  category: VehicleCategory;
+  location: Location;
+  totalFleetCount: number;
+  bookedCount: number;
+  availableCount: number;
+  effectiveDailyRate: number;
+  oneWayEligible: boolean;
+  samplePhoto: string | null;
+};
+
+export type CategoryAvailabilityResult = {
+  available: AvailableCategorySlot[];
+  unavailable: AvailableCategorySlot[];
+};
+
+export async function buildActiveBookingStatusFilter(now: Date) {
+  const { strictReservationMode } = await getReservationSettings();
+  if (strictReservationMode) {
+    return {
+      OR: [
+        { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
+        {
+          status: "Reserved",
+          OR: [
+            { expiresAt: { gt: now } },
+            { paymentDueAt: { gt: now } },
+            { expiresAt: null, paymentDueAt: null },
+          ],
+        },
+      ],
+    };
+  }
+  return { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } };
+}
 
 export async function findAvailableVehicles(sp: SearchParams): Promise<AvailabilityResult> {
   const empty: AvailabilityResult = { available: [], unavailable: [] };
@@ -56,23 +91,7 @@ export async function findAvailableVehicles(sp: SearchParams): Promise<Availabil
   const bufferMs = (await getBookingBufferMinutes()) * 60_000;
   const expandedPickup = new Date(pickupAt.getTime() - bufferMs);
   const expandedReturn = new Date(returnAt.getTime() + bufferMs);
-  const { strictReservationMode } = await getReservationSettings();
-
-  const statusFilter = strictReservationMode
-    ? {
-        OR: [
-          { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
-          {
-            status: "Reserved",
-            OR: [
-              { expiresAt: { gt: now } },
-              { paymentDueAt: { gt: now } },
-              { expiresAt: null, paymentDueAt: null },
-            ],
-          },
-        ],
-      }
-    : { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } };
+  const statusFilter = await buildActiveBookingStatusFilter(now);
 
   const overlappingBookings = await prisma.booking.findMany({
     where: {
@@ -86,7 +105,6 @@ export async function findAvailableVehicles(sp: SearchParams): Promise<Availabil
     select: { vehicleId: true, pickupDate: true, returnDate: true },
   });
 
-  // Map vehicle -> first conflicting booking (for display)
   const conflictMap = new Map<string, { from: Date; to: Date }>();
   for (const b of overlappingBookings) {
     if (!b.vehicleId) continue;
@@ -95,9 +113,6 @@ export async function findAvailableVehicles(sp: SearchParams): Promise<Availabil
     }
   }
 
-  // Maintenance blocks also make a vehicle unavailable - but we don't surface
-  // these to customers (internal maintenance is not their concern). We just
-  // hide them from both lists.
   const overlappingBlocks = await prisma.vehicleBlock.findMany({
     where: {
       vehicleId: { in: ids },
@@ -114,7 +129,7 @@ export async function findAvailableVehicles(sp: SearchParams): Promise<Availabil
   const unavailable: UnavailableVehicle[] = [];
 
   for (const vehicle of candidates) {
-    if (blockedIds.has(vehicle.id)) continue; // maintenance - hidden entirely
+    if (blockedIds.has(vehicle.id)) continue;
     const conflict = conflictMap.get(vehicle.id);
     if (conflict) {
       unavailable.push({
@@ -128,4 +143,134 @@ export async function findAvailableVehicles(sp: SearchParams): Promise<Availabil
   }
 
   return { available, unavailable };
+}
+
+// Active categories remain bookable even when 0 physical cars are currently free at
+// the selected branch so staff can arrange/allocate a vehicle in /admin/bookings/unallocated.
+// Only categories with active = false are excluded from customer search/booking.
+export async function findAvailableCategories(
+  sp: SearchParams,
+): Promise<CategoryAvailabilityResult> {
+  const empty: CategoryAvailabilityResult = { available: [], unavailable: [] };
+
+  const pickupAt = nzDateTimeToUtc(sp.pickupDate, sp.pickupTime);
+  const returnAt = nzDateTimeToUtc(sp.returnDate, sp.returnTime);
+  if (returnAt <= pickupAt) return empty;
+
+  const location = await prisma.location.findFirst({
+    where: { name: sp.pickupLocationName, active: true },
+  });
+  if (!location) return empty;
+
+  const [categories, branchVehicles] = await Promise.all([
+    prisma.vehicleCategory.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
+    prisma.vehicle.findMany({
+      where: {
+        locationId: location.id,
+        archived: false,
+        status: "Available",
+      },
+      select: {
+        id: true,
+        categoryId: true,
+        dailyRate: true,
+        oneWayEligible: true,
+        photos: true,
+      },
+    }),
+  ]);
+
+  if (categories.length === 0) return empty;
+
+  const vehicleIds = branchVehicles.map((v) => v.id);
+  const now = new Date();
+  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
+  const expandedPickup = new Date(pickupAt.getTime() - bufferMs);
+  const expandedReturn = new Date(returnAt.getTime() + bufferMs);
+  const statusFilter = await buildActiveBookingStatusFilter(now);
+
+  const [overlappingBlocks, overlappingCategoryBookings] = await Promise.all([
+    vehicleIds.length > 0
+      ? prisma.vehicleBlock.findMany({
+          where: {
+            vehicleId: { in: vehicleIds },
+            AND: [
+              { startDate: { lt: returnAt } },
+              { endDate: { gt: pickupAt } },
+            ],
+          },
+          select: { vehicleId: true },
+        })
+      : Promise.resolve([]),
+    prisma.booking.findMany({
+      where: {
+        pickupLocationId: location.id,
+        categoryId: { in: categories.map((c) => c.id) },
+        AND: [
+          { pickupDate: { lt: expandedReturn } },
+          { returnDate: { gt: expandedPickup } },
+          statusFilter,
+        ],
+      },
+      select: { id: true, categoryId: true, vehicleId: true },
+    }),
+  ]);
+
+  const blockedVehicleIds = new Set(overlappingBlocks.map((b) => b.vehicleId));
+
+  const eligibleVehiclesByCategory = new Map<string, typeof branchVehicles>();
+  for (const v of branchVehicles) {
+    if (blockedVehicleIds.has(v.id)) continue;
+    const list = eligibleVehiclesByCategory.get(v.categoryId) ?? [];
+    list.push(v);
+    eligibleVehiclesByCategory.set(v.categoryId, list);
+  }
+
+  const bookingCountByCategory = new Map<string, number>();
+  for (const b of overlappingCategoryBookings) {
+    bookingCountByCategory.set(b.categoryId, (bookingCountByCategory.get(b.categoryId) ?? 0) + 1);
+  }
+
+  const available: AvailableCategorySlot[] = [];
+
+  for (const category of categories) {
+    const pool = eligibleVehiclesByCategory.get(category.id) ?? [];
+    const totalFleetCount = pool.length;
+    const bookedCount = bookingCountByCategory.get(category.id) ?? 0;
+    const availableCount = Math.max(0, totalFleetCount - bookedCount);
+
+    const minVehicleRate =
+      pool.length > 0 ? Math.min(...pool.map((v) => v.dailyRate)) : null;
+    const effectiveDailyRate =
+      category.defaultDailyRate > 0
+        ? category.defaultDailyRate
+        : (minVehicleRate ?? 0);
+
+    const oneWayEligible =
+      pool.length > 0
+        ? pool.some((v) => v.oneWayEligible) || category.oneWayEligible
+        : category.oneWayEligible;
+
+    const samplePhoto =
+      category.coverImage ||
+      category.images[0] ||
+      pool.find((v) => v.photos.length > 0)?.photos[0] ||
+      null;
+
+    available.push({
+      category,
+      location,
+      totalFleetCount,
+      bookedCount,
+      availableCount,
+      effectiveDailyRate,
+      oneWayEligible,
+      samplePhoto,
+    });
+  }
+
+  return { available, unavailable: [] };
 }

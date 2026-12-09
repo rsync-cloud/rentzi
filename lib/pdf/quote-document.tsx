@@ -56,7 +56,7 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
   const gstRate = deriveGstRate(data.gstAmount, data.totalAmount);
 
   return (
-    <Document title={`FernDrive Quote ${data.reference}`} author={data.business.name || "FernDrive"}>
+    <Document title={`Rentzi Quote ${data.reference}`} author={data.business.name || "Rentzi"}>
       <Page size="A4" style={sharedStyles.page}>
         <PdfLetterhead
           businessName={data.business.name}

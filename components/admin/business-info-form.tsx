@@ -101,7 +101,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
                 setName(e.target.value);
               }}
               maxLength={120}
-              placeholder="FernDrive Limited"
+              placeholder="Rentzi Limited"
               className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink"
             />
           </div>
@@ -151,7 +151,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
                   setEmail(e.target.value);
                 }}
                 maxLength={254}
-                placeholder="hello@ferndrive.co.nz"
+                placeholder="hello@rentzi.co.nz"
                 className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink"
               />
               <p className="mt-1 text-[11px] text-stone">Displayed publicly on the contact page.</p>
@@ -184,7 +184,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
                 setOwnerEmail(e.target.value);
               }}
               maxLength={254}
-              placeholder="owner@ferndrive.co.nz"
+              placeholder="owner@rentzi.co.nz"
               className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink"
             />
             <p className="mt-1 text-[11px] text-stone">

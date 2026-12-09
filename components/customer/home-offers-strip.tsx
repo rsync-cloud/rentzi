@@ -38,7 +38,7 @@ export function HomeOffersStrip({ offers }: { offers: ActiveOffer[] }) {
     <div
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="flex flex-col gap-3 rounded-2xl border border-fog bg-white px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between md:px-5"
+      className="flex flex-col gap-3 rounded-2xl border border-fog bg-bone/70 px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between md:px-5"
     >
       {/* Left: Pulsing tag + active deal */}
       <div className="flex min-w-0 items-center gap-3">
@@ -74,9 +74,7 @@ export function HomeOffersStrip({ offers }: { offers: ActiveOffer[] }) {
                 setPaused(false);
               }}
               className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
-                active
-                  ? "bg-ink text-bone"
-                  : "bg-bone text-stone hover:text-ink"
+                active ? "bg-bush text-bone shadow-2xs" : "border border-bush/20 bg-bush/10 text-bush hover:bg-bush/20"
               }`}
             >
               {KIND_LABEL[offer.kind]}

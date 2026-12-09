@@ -98,12 +98,32 @@ model VehicleCategory {
   name             String   @unique
   slug             String   @unique
   description      String?
-  defaultDailyRate Int      @default(0)
+  vehicleType      String   @default("Sedan") // Hatchback | Sedan | SUV | MPV | Minibus | Cargo Van
+  seats            Int      @default(5)
+  doors            Int      @default(4)
+  luggageBags      Int      @default(2)
+  transmission     String   @default("Automatic") // Automatic | Manual
+  fuelType         String   @default("Petrol") // Petrol | Hybrid | Diesel | EV
+  driveType        String?  @default("2WD") // 2WD | 4WD | AWD
+  defaultDailyRate Int      @default(0) // NZD cents
+  weekendRate      Int?
+  weeklyRate       Int?
+  monthlyRate      Int?
+  deposit          Int      @default(0)
+  oneWayEligible   Boolean  @default(true)
+  features         String[] @default([])
+  images           String[] @default([])
+  coverImage       String?
+  active           Boolean  @default(true)
+  sortOrder        Int      @default(0)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   vehicles Vehicle[]
   bookings Booking[]
+
+  @@index([active, sortOrder])
+  @@index([vehicleType, seats, transmission, fuelType])
 }
 
 model Vehicle {

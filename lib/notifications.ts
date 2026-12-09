@@ -92,7 +92,7 @@ export async function notifyStaff(args: NotifyArgs): Promise<void> {
         const html = `
           <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;background:#F7F4EE;padding:32px;color:#1C1B18">
             <p style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:${isPriority ? "#A93628" : "#B8542A"};margin:0 0 8px">
-              ${isPriority ? "PRIORITY" : "FERNDRIVE ADMIN"}
+              ${isPriority ? "PRIORITY" : "RENTZI ADMIN"}
             </p>
             <h1 style="font-family:Georgia,serif;font-size:22px;margin:0 0 12px">${args.title}</h1>
             ${args.body ? `<p style="color:#7A756C;line-height:1.6;margin:0 0 16px;white-space:pre-wrap">${args.body}</p>` : ""}

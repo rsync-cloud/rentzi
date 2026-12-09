@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireBookingAccess } from "@/lib/booking-access";
 import { formatNZD, formatGstRate } from "@/lib/format";
-import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
+import { fmtNZ } from "@/lib/nz-time";
 import { ReceiptPrintButton } from "@/components/booking/receipt-print-button";
 import { getBusinessInfoCached } from "@/lib/settings";
 import { FernMark } from "@/components/brand/fern-mark";
@@ -43,13 +43,15 @@ export default async function ReceiptPage({
     where: { id },
     include: {
       vehicle: { include: { category: true } },
+      category: true,
       pickupLocation: true,
       returnLocation: true,
       payments: true,
     },
   });
-  if (!booking || !booking.vehicle) notFound();
+  if (!booking) notFound();
 
+  const effectiveCategory = booking.category ?? booking.vehicle?.category ?? null;
   const business = await getBusinessInfoCached();
 
   const driver = (booking.driverJson ?? {}) as Record<string, string>;
@@ -103,14 +105,14 @@ export default async function ReceiptPage({
         <div className="flex flex-wrap items-center gap-3">
           <a
             href={`/api/bookings/${booking.id}/pdf${sp.token ? `?token=${encodeURIComponent(sp.token)}` : ""}`}
-            className="rounded-xl bg-bush px-4 py-2 text-xs font-semibold text-bone hover:bg-bush/90"
+            className="inline-flex h-10 items-center justify-center rounded-xl px-4 text-xs font-semibold transition-colors whitespace-nowrap bg-bush text-bone hover:bg-bush/90"
           >
             Download Official PDF
           </a>
           <ReceiptPrintButton />
           <Link
             href={`/booking/${booking.id}/confirmation`}
-            className="rounded-xl border border-fog bg-white px-4 py-2 text-xs font-semibold text-ink hover:border-stone"
+            className="inline-flex h-10 items-center justify-center rounded-xl px-4 text-xs font-semibold transition-colors whitespace-nowrap border border-fog bg-white text-ink hover:border-stone"
           >
             &larr; Back to confirmation
           </Link>
@@ -121,7 +123,6 @@ export default async function ReceiptPage({
       </div>
 
       <article className="overflow-hidden rounded-2xl border border-fog bg-white shadow-md print:rounded-none print:border-0 print:shadow-none">
-        {/* Top Brand & Receipt Header */}
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-fog bg-bone/50 px-6 py-6 sm:px-8 print:bg-white">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-bush text-bone print:border print:border-fog">
@@ -129,7 +130,7 @@ export default async function ReceiptPage({
             </span>
             <div>
               <h1 className="font-display text-2xl font-semibold text-ink">
-                {business.name || "FernDrive Limited NZ"}
+                {business.name || "Rentzi Limited NZ"}
               </h1>
               <p className="mt-0.5 text-xs text-stone">New Zealand vehicle rental</p>
               {business.gstNumber && (
@@ -152,7 +153,6 @@ export default async function ReceiptPage({
         </header>
 
         <div className="space-y-6 px-6 py-6 sm:px-8">
-          {/* Driver & Vehicle */}
           <section className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-fog/80 bg-bone/35 p-4">
               <p className="eyebrow">PRIMARY DRIVER</p>
@@ -175,26 +175,26 @@ export default async function ReceiptPage({
             </div>
 
             <div className="rounded-xl border border-fog/80 bg-bone/35 p-4">
-              <p className="eyebrow">VEHICLE</p>
+              <p className="eyebrow">CATEGORY & VEHICLE</p>
               <p className="mt-1.5 text-sm font-semibold text-ink">
-                {booking.vehicle.make} {booking.vehicle.model}{" "}
-                <span className="font-normal text-stone">{booking.vehicle.year}</span>
+                {booking.vehicle
+                  ? `${booking.vehicle.make} ${booking.vehicle.model} ${booking.vehicle.year}`
+                  : (effectiveCategory?.name ?? "Category booking")}
               </p>
               <p className="price-mono mt-1 text-xs font-medium text-stone">
-                Rego: <strong className="text-ink">{booking.vehicle.rego}</strong> &middot;{" "}
-                {booking.vehicle.category.name}
+                {booking.vehicle ? `Rego: ${booking.vehicle.rego} · ` : ""}
+                {effectiveCategory?.name ?? "Standard"}
               </p>
             </div>
           </section>
 
-          {/* Pickup & Return */}
           <section className="grid gap-4 border-t border-fog pt-6 sm:grid-cols-2">
             <div className="rounded-xl border border-fog/80 bg-bone/35 p-4">
               <p className="eyebrow">PICKUP</p>
               <p className="mt-1.5 text-sm font-semibold text-ink">
                 {fmtNZ(booking.pickupDate)}{" "}
                 <span className="price-mono font-normal text-stone">
-                  at {fmtNZTime(booking.pickupDate)}
+                  at {booking.pickupTime}
                 </span>
               </p>
               <p className="mt-1 text-xs font-medium text-bush">
@@ -212,7 +212,7 @@ export default async function ReceiptPage({
               <p className="mt-1.5 text-sm font-semibold text-ink">
                 {fmtNZ(booking.returnDate)}{" "}
                 <span className="price-mono font-normal text-stone">
-                  at {fmtNZTime(booking.returnDate)}
+                  at {booking.returnTime}
                 </span>
               </p>
               <p className="mt-1 text-xs font-medium text-bush">
@@ -226,7 +226,6 @@ export default async function ReceiptPage({
             </div>
           </section>
 
-          {/* Charges Table */}
           <section className="border-t border-fog pt-6">
             <p className="eyebrow mb-3">ITEMIZED CHARGES</p>
             <div className="overflow-x-auto rounded-xl border border-fog">
@@ -301,11 +300,11 @@ export default async function ReceiptPage({
             </p>
             <p className="mt-1.5">
               Rental terms and cancellation policy apply. Details at{" "}
-              {process.env.NEXT_PUBLIC_APP_URL ?? "ferndrive.co.nz"}/terms.
+              {process.env.NEXT_PUBLIC_APP_URL ?? "rentzi.co.nz"}/terms.
             </p>
             {(business.email || business.phone) && (
               <p className="mt-2 font-medium text-ink">
-                {business.name || "FernDrive Limited NZ"}
+                {business.name || "Rentzi Limited NZ"}
                 {business.email ? ` · ${business.email}` : ""}
                 {business.phone ? ` · ${business.phone}` : ""}
               </p>

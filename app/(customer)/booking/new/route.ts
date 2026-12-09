@@ -7,50 +7,85 @@ import { nzDateTimeToUtc } from "@/lib/nz-time";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function defaultNzDates() {
+  const nzNow = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "Pacific/Auckland" }),
+  );
+  const pickup = new Date(nzNow);
+  pickup.setDate(pickup.getDate() + 1);
+  const ret = new Date(pickup);
+  ret.setDate(ret.getDate() + 1);
+
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  return {
+    pickupDate: fmt(pickup),
+    pickupTime: "09:00",
+    returnDate: fmt(ret),
+    returnTime: "09:00",
+  };
+}
+
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const sp = url.searchParams;
 
-  const required = [
-    "vehicleId",
-    "pickupLocationName",
-    "returnLocationName",
-    "pickupDate",
-    "pickupTime",
-    "returnDate",
-    "returnTime",
-  ] as const;
+  const rawCategoryId = sp.get("categoryId")?.trim() || "";
+  const rawVehicleId = sp.get("vehicleId")?.trim() || "";
 
-  const missing = required.filter((k) => !sp.get(k));
-  if (missing.length > 0) {
+  if (!rawCategoryId && !rawVehicleId) {
     return NextResponse.redirect(
-      new URL(`/search?error=${encodeURIComponent(`Missing: ${missing.join(", ")}`)}`, url.origin),
+      new URL(`/search?error=${encodeURIComponent("Missing: categoryId")}`, url.origin),
     );
   }
 
-  const vehicleId = sp.get("vehicleId")!;
-  const pickupLocationName = sp.get("pickupLocationName")!;
-  const returnLocationName = sp.get("returnLocationName")!;
-  const pickupDate = sp.get("pickupDate")!;
-  const pickupTime = sp.get("pickupTime")!;
-  const returnDate = sp.get("returnDate")!;
-  const returnTime = sp.get("returnTime")!;
+  let resolvedCategoryId = rawCategoryId;
+  let vehicleDefaultLocation: string | null = null;
+  if (rawVehicleId) {
+    const v = await prisma.vehicle.findUnique({
+      where: { id: rawVehicleId },
+      select: { categoryId: true, location: { select: { name: true } } },
+    });
+    if (!resolvedCategoryId) resolvedCategoryId = v?.categoryId ?? "";
+    vehicleDefaultLocation = v?.location?.name ?? null;
+  }
 
-  // Resume-own-draft: if this browser holds an active draft for the same
-  // vehicle + dates, redirect into it instead of creating a duplicate.
+  let pickupLocationName = sp.get("pickupLocationName")?.trim() || "";
+  if (!pickupLocationName) {
+    if (vehicleDefaultLocation) {
+      pickupLocationName = vehicleDefaultLocation;
+    } else {
+      const firstBranch = await prisma.location.findFirst({
+        where: { active: true },
+        orderBy: { name: "asc" },
+        select: { name: true },
+      });
+      pickupLocationName = firstBranch?.name ?? "Auckland";
+    }
+  }
+  const returnLocationName =
+    sp.get("returnLocationName")?.trim() || pickupLocationName;
+
+  const defaults = defaultNzDates();
+  const pickupDate = sp.get("pickupDate")?.trim() || defaults.pickupDate;
+  const pickupTime = sp.get("pickupTime")?.trim() || defaults.pickupTime;
+  const returnDate = sp.get("returnDate")?.trim() || defaults.returnDate;
+  const returnTime = sp.get("returnTime")?.trim() || defaults.returnTime;
+
   const existingDraftIds = request.cookies
     .getAll()
     .filter((c) => c.name.startsWith("bk_"))
     .map((c) => c.name.slice(3));
 
-  if (existingDraftIds.length > 0) {
+  if (existingDraftIds.length > 0 && resolvedCategoryId) {
     try {
       const pickupAt = nzDateTimeToUtc(pickupDate, pickupTime);
       const returnAt = nzDateTimeToUtc(returnDate, returnTime);
       const existing = await prisma.booking.findFirst({
         where: {
           id: { in: existingDraftIds },
-          vehicleId,
+          categoryId: resolvedCategoryId,
           status: "Draft",
           pickupDate: pickupAt,
           returnDate: returnAt,
@@ -60,7 +95,9 @@ export async function GET(request: NextRequest) {
         select: { id: true, accessToken: true },
       });
       if (existing && existing.accessToken) {
-        const redirect = NextResponse.redirect(new URL(`/booking/${existing.id}`, url.origin));
+        const redirect = NextResponse.redirect(
+          new URL(`/booking/${existing.id}`, url.origin),
+        );
         redirect.cookies.set(
           bookingCookieName(existing.id),
           existing.accessToken,
@@ -69,12 +106,13 @@ export async function GET(request: NextRequest) {
         return redirect;
       }
     } catch {
-      // Fall through to fresh draft on any lookup error
+      // Fall through to fresh draft
     }
   }
 
   const res = await createDraftBooking({
-    vehicleId,
+    categoryId: resolvedCategoryId,
+    vehicleId: rawVehicleId || undefined,
     pickupLocationName,
     returnLocationName,
     pickupDate,
@@ -84,24 +122,15 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
-    // Availability conflicts are handled silently: the customer is redirected
-    // to the search results where the vehicle will appear under "Booked on
-    // your dates" with an "Ask about similar" CTA. No error banner needed.
-    // Other errors (missing fields, invalid dates) still surface.
-    const isAvailabilityConflict =
-      res.error.startsWith("This vehicle was just booked") ||
-      res.error.startsWith("This vehicle is currently on hold");
-
     const qs = new URLSearchParams({
       pickupLocation: pickupLocationName,
+      returnLocation: returnLocationName,
       pickupDate,
       pickupTime,
       returnDate,
       returnTime,
+      error: res.error,
     });
-    if (!isAvailabilityConflict) {
-      qs.set("error", res.error);
-    }
     return NextResponse.redirect(new URL(`/search?${qs.toString()}`, url.origin));
   }
 

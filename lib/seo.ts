@@ -2,7 +2,7 @@ import { getBusinessInfo } from "@/lib/settings";
 import { getBranchMeta, DEFAULT_PHONE } from "@/lib/location-links";
 
 function getBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "https://ferndrive.co.nz";
+  return process.env.NEXT_PUBLIC_APP_URL ?? "https://rentzi.co.nz";
 }
 
 async function getOrgInfo() {
@@ -11,7 +11,7 @@ async function getOrgInfo() {
   return {
     "@type": "Organization" as const,
     "@id": `${baseUrl}/#organization`,
-    name: b.name || "FernDrive",
+    name: b.name || "Rentzi",
     url: baseUrl,
     email: b.email || undefined,
     telephone: b.phone || DEFAULT_PHONE,
@@ -33,7 +33,7 @@ export async function buildHomeJsonLd(): Promise<Record<string, unknown>> {
         "@type": "WebSite",
         "@id": `${baseUrl}/#website`,
         url: baseUrl,
-        name: "FernDrive",
+        name: "Rentzi",
         publisher: { "@id": `${baseUrl}/#organization` },
         inLanguage: "en-NZ",
       },
@@ -116,7 +116,7 @@ export function buildVehicleJsonLd(
       availability: "https://schema.org/InStock",
       seller: {
         "@type": "Organization",
-        name: "FernDrive",
+        name: "Rentzi",
         email: businessEmail || undefined,
       },
     },
@@ -183,7 +183,7 @@ export async function buildLocationsJsonLd(
         return {
           "@type": "AutoRental",
           "@id": `${baseUrl}/locations/${l.name.toLowerCase()}#autorental`,
-          name: `FernDrive ${l.name}`,
+          name: `Rentzi ${l.name}`,
           url: `${baseUrl}/locations/${l.name.toLowerCase()}`,
           hasMap: meta.mapUrl || undefined,
           image: `${baseUrl}/opengraph-image`,

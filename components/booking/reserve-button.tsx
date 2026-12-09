@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { reserveBooking } from "@/app/(customer)/booking/actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-export function ReserveButton({ bookingId }: { bookingId: string }) {
+export function ReserveButton({ bookingId, notes }: { bookingId: string; notes?: string }) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +19,7 @@ export function ReserveButton({ bookingId }: { bookingId: string }) {
   function doReserve() {
     setError(null);
     startTransition(async () => {
-      const res = await reserveBooking(bookingId);
+      const res = await reserveBooking(bookingId, notes);
       if (!res.ok) {
         setError(res.error);
         setDialogOpen(false);
@@ -36,13 +36,11 @@ export function ReserveButton({ bookingId }: { bookingId: string }) {
         type="button"
         onClick={openDialog}
         disabled={pending}
-        className="w-full rounded-sm bg-bush px-5 py-3 text-base font-medium text-bone transition-colors hover:bg-bush/90 disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-bush px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-bush-dark disabled:opacity-60 sm:w-auto"
       >
-        {pending ? "Reserving..." : "Reserve now - pay later"}
+        <span>{pending ? "Reserving..." : "Reserve now - pay later"}</span>
+        <span aria-hidden="true">&rarr;</span>
       </button>
-      <p className="mt-2 text-center text-xs text-stone">
-        We&apos;ll hold the vehicle and call you within 24 hours to confirm.
-      </p>
       {error && (
         <p className="mt-3 rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
           {error}

@@ -1,0 +1,27 @@
+-- AlterTable
+ALTER TABLE "VehicleCategory"
+  ADD COLUMN IF NOT EXISTS "vehicleType" TEXT NOT NULL DEFAULT 'Sedan',
+  ADD COLUMN IF NOT EXISTS "seats" INTEGER NOT NULL DEFAULT 5,
+  ADD COLUMN IF NOT EXISTS "doors" INTEGER NOT NULL DEFAULT 4,
+  ADD COLUMN IF NOT EXISTS "luggageBags" INTEGER NOT NULL DEFAULT 2,
+  ADD COLUMN IF NOT EXISTS "transmission" TEXT NOT NULL DEFAULT 'Automatic',
+  ADD COLUMN IF NOT EXISTS "fuelType" TEXT NOT NULL DEFAULT 'Petrol',
+  ADD COLUMN IF NOT EXISTS "driveType" TEXT DEFAULT '2WD',
+  ADD COLUMN IF NOT EXISTS "weekendRate" INTEGER,
+  ADD COLUMN IF NOT EXISTS "weeklyRate" INTEGER,
+  ADD COLUMN IF NOT EXISTS "monthlyRate" INTEGER,
+  ADD COLUMN IF NOT EXISTS "deposit" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "oneWayEligible" BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS "features" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN IF NOT EXISTS "images" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN IF NOT EXISTS "coverImage" TEXT,
+  ADD COLUMN IF NOT EXISTS "active" BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS "sortOrder" INTEGER NOT NULL DEFAULT 0;
+
+-- CreateIndex
+CREATE INDEX IF NOT EXISTS "VehicleCategory_active_sortOrder_idx"
+  ON "VehicleCategory"("active", "sortOrder");
+
+-- CreateIndex
+CREATE INDEX IF NOT EXISTS "VehicleCategory_vehicleType_seats_transmission_fuelType_idx"
+  ON "VehicleCategory"("vehicleType", "seats", "transmission", "fuelType");

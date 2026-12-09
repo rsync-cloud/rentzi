@@ -30,7 +30,7 @@ export async function sendContactStaff({
       </div>
 
       <p style="margin-top:24px">
-        <a href="https://admin.ferndrive.co.nz/admin/inquiries"
+        <a href="https://admin.rentzi.co.nz/admin/inquiries"
            style="display:inline-block;background:#B8542A;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;font-weight:500">
           View in admin
         </a>

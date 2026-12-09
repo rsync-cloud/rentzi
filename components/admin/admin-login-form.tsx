@@ -39,7 +39,7 @@ export function AdminLoginForm() {
       <div className="border-b border-fog pb-5">
         <p className="eyebrow text-rust">STAFF PORTAL</p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
-          Sign in to FernDrive Admin
+          Sign in to Rentzi Admin
         </h1>
         <p className="mt-1 text-xs text-stone">
           Authorized staff accounts only. Fleet, bookings, and settings are audit-logged.
@@ -66,7 +66,7 @@ export function AdminLoginForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="staff@ferndrive.co.nz"
+            placeholder="staff@rentzi.co.nz"
             autoComplete="email"
             disabled={pending}
             className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25 disabled:opacity-60"
