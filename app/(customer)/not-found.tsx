@@ -4,7 +4,7 @@ export const metadata = { title: "Not found" };
 
 export default function CustomerNotFound() {
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-20 md:px-6 md:py-32">
+    <div className="mx-auto max-w-[1520px] px-4 py-20 md:px-6 md:py-32">
       <div className="mx-auto max-w-2xl">
         <p className="eyebrow text-rust">404 · OFF THE MAP</p>
         <h1 className="mt-4 font-display text-3xl leading-tight text-ink md:text-5xl">

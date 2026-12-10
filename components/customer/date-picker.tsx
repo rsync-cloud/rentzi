@@ -1,104 +1,162 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
-function parseISO(s: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  const [y, m, d] = s.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  if (
-    dt.getUTCFullYear() !== y ||
-    dt.getUTCMonth() !== m - 1 ||
-    dt.getUTCDate() !== d
-  ) {
-    return null;
-  }
-  return dt;
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+function parseIso(iso?: string): { year: number; month: number; day: number } | null {
+  if (!iso) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const maxDay = daysInMonth(year, month);
+  if (day > maxDay) return null;
+  return { year, month, day };
 }
 
-function formatISO(d: Date): string {
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(
-    d.getUTCDate(),
-  ).padStart(2, "0")}`;
+function toIso(year: number, month: number, day: number): string {
+  const mm = String(month).padStart(2, "0");
+  const dd = String(day).padStart(2, "0");
+  return `${year}-${mm}-${dd}`;
 }
 
-function addDaysISO(iso: string, days: number): string {
-  const dt = parseISO(iso);
-  if (!dt) return iso;
-  dt.setUTCDate(dt.getUTCDate() + days);
-  return formatISO(dt);
+function getTodayIso(): string {
+  const now = new Date();
+  return toIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-function diffDays(startIso: string, endIso: string): number | null {
-  const a = parseISO(startIso);
-  const b = parseISO(endIso);
-  if (!a || !b) return null;
-  const diff = Math.round((b.getTime() - a.getTime()) / 86_400_000);
-  return diff >= 0 ? diff : null;
-}
-
-function formatDisplay(iso: string): string {
-  const d = parseISO(iso);
-  if (!d) return "";
-  return d.toLocaleDateString("en-NZ", {
+function formatDisplayDate(iso?: string, placeholder = "Select date"): string {
+  const p = parseIso(iso);
+  if (!p) return placeholder;
+  const dt = new Date(Date.UTC(p.year, p.month - 1, p.day));
+  return new Intl.DateTimeFormat("en-NZ", {
     timeZone: "UTC",
-    weekday: "short",
     day: "numeric",
     month: "short",
-  });
-}
-
-function todayNz(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Pacific/Auckland",
     year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  }).format(dt);
 }
 
-function monthYearLabel(year: number, month: number): string {
-  return new Date(Date.UTC(year, month, 1)).toLocaleDateString("en-NZ", {
-    timeZone: "UTC",
-    month: "long",
-    year: "numeric",
-  });
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function buildMonthGrid(year: number, month: number): Date[] {
-  const first = new Date(Date.UTC(year, month, 1));
-  const startDow = first.getUTCDay();
-  const mondayOffset = (startDow + 6) % 7;
-  const start = new Date(Date.UTC(year, month, 1 - mondayOffset));
-  const days: Date[] = [];
-  for (let i = 0; i < 42; i++) {
-    days.push(
-      new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + i)),
-    );
+function mondayOffset(year: number, month: number): number {
+  const dow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  return (dow + 6) % 7;
+}
+
+function CalendarHeader({
+  viewYear,
+  viewMonth,
+  minIso,
+  maxIso,
+  onChangeMonth,
+}: {
+  viewYear: number;
+  viewMonth: number;
+  minIso?: string;
+  maxIso?: string;
+  onChangeMonth: (year: number, month: number) => void;
+}) {
+  function isMonthDisabled(y: number, m: number): boolean {
+    const lastDayIso = toIso(y, m, daysInMonth(y, m));
+    const firstDayIso = toIso(y, m, 1);
+    if (minIso && lastDayIso < minIso) return true;
+    if (maxIso && firstDayIso > maxIso) return true;
+    return false;
   }
-  return days;
+
+  function stepMonth(delta: number) {
+    let m = viewMonth + delta;
+    let y = viewYear;
+    while (m < 1) {
+      m += 12;
+      y -= 1;
+    }
+    while (m > 12) {
+      m -= 12;
+      y += 1;
+    }
+    if (!isMonthDisabled(y, m)) {
+      onChangeMonth(y, m);
+    }
+  }
+
+  const canPrev = !isMonthDisabled(
+    viewMonth === 1 ? viewYear - 1 : viewYear,
+    viewMonth === 1 ? 12 : viewMonth - 1,
+  );
+  const canNext = !isMonthDisabled(
+    viewMonth === 12 ? viewYear + 1 : viewYear,
+    viewMonth === 12 ? 1 : viewMonth + 1,
+  );
+
+  return (
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <button
+        type="button"
+        disabled={!canPrev}
+        onClick={() => stepMonth(-1)}
+        aria-label="Previous month"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#0F1217]/15 bg-bone text-sm font-bold text-[#0F1217] transition-colors hover:bg-[#0F1217] hover:text-[#46D60C] disabled:opacity-35 dark:border-white/15 dark:bg-[#1E2430] dark:text-white dark:hover:bg-[#46D60C] dark:hover:text-[#0F1217]"
+      >
+        &lsaquo;
+      </button>
+
+      <span className="text-xs font-bold tracking-wide text-[#0F1217] dark:text-white">
+        {MONTHS[viewMonth - 1]} {viewYear}
+      </span>
+
+      <button
+        type="button"
+        disabled={!canNext}
+        onClick={() => stepMonth(1)}
+        aria-label="Next month"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#0F1217]/15 bg-bone text-sm font-bold text-[#0F1217] transition-colors hover:bg-[#0F1217] hover:text-[#46D60C] disabled:opacity-35 dark:border-white/15 dark:bg-[#1E2430] dark:text-white dark:hover:bg-[#46D60C] dark:hover:text-[#0F1217]"
+      >
+        &rsaquo;
+      </button>
+    </div>
+  );
 }
 
 export function DatePicker({
+  id,
   value,
   onChange,
   min,
   max,
-  id,
-  ariaLabel,
+  ariaLabel = "Date",
   placeholder = "Select date",
   fallbackViewIso,
   rangeStartIso,
   mode = "pickup",
   align = "left",
 }: {
+  id?: string;
   value: string;
-  onChange: (v: string) => void;
+  onChange: (iso: string) => void;
   min?: string;
   max?: string;
-  id?: string;
-  ariaLabel: string;
+  ariaLabel?: string;
   placeholder?: string;
   fallbackViewIso?: string;
   rangeStartIso?: string;
@@ -106,271 +164,195 @@ export function DatePicker({
   align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const [view, setView] = useState<{ year: number; month: number }>(() => {
-    const base = value
-      ? parseISO(value)
-      : fallbackViewIso
-        ? parseISO(fallbackViewIso)
-        : parseISO(todayNz());
-    if (base) return { year: base.getUTCFullYear(), month: base.getUTCMonth() };
-    const now = new Date();
-    return { year: now.getUTCFullYear(), month: now.getUTCMonth() };
-  });
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const popRef = useRef<HTMLDivElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  const parsed = parseIso(value);
+  const anchor =
+    parsed ??
+    parseIso(fallbackViewIso) ??
+    (mode === "dob" ? { year: 1995, month: 1, day: 1 } : parseIso(min) ?? { year: 2026, month: 12, day: 11 });
+  const [viewYear, setViewYear] = useState(anchor.year);
+  const [viewMonth, setViewMonth] = useState(anchor.month);
+
+  useEffect(() => {
+    const viewAnchor = parseIso(value) ?? parseIso(fallbackViewIso);
+    if (viewAnchor) {
+      setViewYear(viewAnchor.year);
+      setViewMonth(viewAnchor.month);
+    }
+  }, [value, fallbackViewIso]);
 
   useEffect(() => {
     if (!open) return;
     function onDown(e: MouseEvent) {
-      const t = e.target as Node;
-      if (popRef.current?.contains(t)) return;
-      if (triggerRef.current?.contains(t)) return;
-      setOpen(false);
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
-        triggerRef.current?.focus();
       }
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const base = value
-      ? parseISO(value)
-      : fallbackViewIso
-        ? parseISO(fallbackViewIso)
-        : parseISO(todayNz());
-    if (base) setView({ year: base.getUTCFullYear(), month: base.getUTCMonth() });
-  }, [open, value, fallbackViewIso]);
+  const cells = useMemo(() => {
+    const offset = mondayOffset(viewYear, viewMonth);
+    const total = daysInMonth(viewYear, viewMonth);
+    const out: Array<{ iso: string | null; day: number | null }> = [];
+    for (let i = 0; i < offset; i++) out.push({ iso: null, day: null });
+    for (let d = 1; d <= total; d++) out.push({ iso: toIso(viewYear, viewMonth, d), day: d });
+    return out;
+  }, [viewYear, viewMonth]);
 
-  const todayIso = todayNz();
-  const grid = useMemo(
-    () => buildMonthGrid(view.year, view.month),
-    [view.year, view.month],
-  );
-
-  function isDisabled(dayIso: string): boolean {
-    if (min && dayIso < min) return true;
-    if (max && dayIso > max) return true;
+  function isDisabled(iso: string): boolean {
+    if (min && iso < min) return true;
+    if (max && iso > max) return true;
     return false;
   }
 
-  function isOtherMonth(d: Date): boolean {
-    return d.getUTCMonth() !== view.month;
+  const todayIso = getTodayIso();
+  const canSelectToday = !isDisabled(todayIso);
+
+  function handleSelectToday() {
+    const todayParsed = parseIso(todayIso);
+    if (todayParsed) {
+      setViewYear(todayParsed.year);
+      setViewMonth(todayParsed.month);
+    }
+    if (canSelectToday) {
+      onChange(todayIso);
+      setOpen(false);
+    }
   }
-
-  function selectDay(dayIso: string) {
-    if (isDisabled(dayIso)) return;
-    onChange(dayIso);
-    setOpen(false);
-    triggerRef.current?.focus();
-  }
-
-  const minParsed = min ? parseISO(min) : null;
-  const canPrevMonth =
-    !minParsed ||
-    view.year > minParsed.getUTCFullYear() ||
-    (view.year === minParsed.getUTCFullYear() && view.month > minParsed.getUTCMonth());
-
-  function prevMonth() {
-    if (!canPrevMonth) return;
-    setView((v) => {
-      const m = v.month - 1;
-      if (m < 0) return { year: v.year - 1, month: 11 };
-      return { year: v.year, month: m };
-    });
-  }
-
-  function nextMonth() {
-    setView((v) => {
-      const m = v.month + 1;
-      if (m > 11) return { year: v.year + 1, month: 0 };
-      return { year: v.year, month: m };
-    });
-  }
-
-  const canPickToday = !isDisabled(todayIso);
-
-  const tripDays =
-    mode === "return" && rangeStartIso && value ? diffDays(rangeStartIso, value) : null;
 
   return (
-    <div className="relative w-full min-w-0">
+    <div ref={wrapRef} className="relative w-full min-w-0">
       <button
-        ref={triggerRef}
         id={id}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
-        onClick={() => setOpen((v) => !v)}
-        className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-rust/30 ${
+        onClick={() => setOpen((o) => !o)}
+        className={`flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-[13px] transition-all focus:outline-none focus:ring-2 focus:ring-[#0F1217]/30 dark:focus:ring-[#46D60C]/40 ${
           open
-            ? "border-rust bg-white shadow-xs"
-            : "border-fog bg-bone hover:border-stone/60"
+            ? "border-[#0F1217] bg-white shadow-md dark:border-[#46D60C] dark:bg-[#1E2430]"
+            : "border-[#0F1217]/15 bg-white/95 hover:border-[#0F1217] hover:bg-white dark:border-white/15 dark:bg-[#181D26]/95 dark:hover:border-[#46D60C]/60 dark:hover:bg-[#1E2430]"
         }`}
       >
-        <span className={value ? "font-medium text-ink" : "text-stone"}>
-          {value ? formatDisplay(value) : placeholder}
+        <span
+          className={`price-mono truncate font-semibold ${
+            value ? "text-[#0F1217] dark:text-white" : "font-sans font-normal text-stone dark:text-slate-300"
+          }`}
+        >
+          {formatDisplayDate(value, placeholder)}
         </span>
         <svg
-          viewBox="0 0 24 24"
+          viewBox="0 0 20 20"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.6"
-          className={`h-4 w-4 shrink-0 transition-colors ${value ? "text-rust" : "text-stone"}`}
+          strokeWidth="1.7"
+          className="h-4 w-4 shrink-0 text-[#0F1217]/75 dark:text-slate-200"
           aria-hidden="true"
         >
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"
+            d="M6.75 3v2.25M13.25 3v2.25M3.75 7.75h12.5M4.5 5.25h11a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5h-11a1.5 1.5 0 01-1.5-1.5v-9a1.5 1.5 0 011.5-1.5z"
           />
         </svg>
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            ref={popRef}
-            role="dialog"
-            aria-label={ariaLabel}
-            initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: 4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
-            className={`absolute top-full z-50 mt-2 w-[296px] rounded-2xl border border-fog bg-white p-3.5 shadow-xl ${
-              align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
-            }`}
-          >
-            {/* Header with Today Button */}
-            <div className="mb-3 flex items-center justify-between gap-2 border-b border-fog/80 pb-2.5">
-              {canPickToday ? (
+      {open && (
+        <div
+          role="dialog"
+          aria-label={ariaLabel}
+          className={`absolute top-full z-[60] mt-2 w-[292px] rounded-2xl border border-[#0F1217]/15 bg-white p-3.5 shadow-2xl dark:border-white/15 dark:bg-[#151A22] ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          <CalendarHeader
+            viewYear={viewYear}
+            viewMonth={viewMonth}
+            minIso={min}
+            maxIso={max}
+            onChangeMonth={(y, m) => {
+              setViewYear(y);
+              setViewMonth(m);
+            }}
+          />
+
+          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-stone dark:text-slate-300">
+            {WEEKDAYS.map((w) => (
+              <div key={w} className="py-1">
+                {w}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-1 grid grid-cols-7 gap-1 text-center text-xs">
+            {cells.map((cell, i) => {
+              if (!cell.iso || cell.day === null) {
+                return <div key={`empty-${i}`} className="h-8" />;
+              }
+              const disabled = isDisabled(cell.iso);
+              const selected = value === cell.iso;
+              const isToday = cell.iso === todayIso;
+              const inRange =
+                mode === "return" && rangeStartIso && value && cell.iso > rangeStartIso && cell.iso < value;
+
+              return (
                 <button
+                  key={cell.iso}
                   type="button"
-                  onClick={() => selectDay(todayIso)}
-                  className={`rounded-full px-3 py-0.5 text-[11px] font-semibold transition-colors ${
-                    value === todayIso
-                      ? "bg-rust text-white"
-                      : "bg-bone text-ink hover:bg-bush hover:text-bone"
+                  disabled={disabled}
+                  onClick={() => {
+                    onChange(cell.iso!);
+                    setOpen(false);
+                  }}
+                  className={`price-mono h-8 rounded-lg font-semibold transition-colors ${
+                    disabled
+                      ? "cursor-not-allowed text-[#0F1217]/25 line-through dark:text-white/20"
+                      : selected
+                        ? "bg-[#0F1217] font-bold text-[#46D60C] dark:bg-[#46D60C] dark:text-[#0F1217]"
+                        : inRange
+                          ? "bg-[#46D60C]/35 text-[#0F1217] dark:bg-[#46D60C]/25 dark:text-[#46D60C]"
+                          : isToday
+                            ? "ring-1 ring-[#0F1217]/40 text-[#0F1217] hover:bg-bone dark:ring-[#46D60C]/50 dark:text-white dark:hover:bg-[#232A38]"
+                            : "text-[#0F1217] hover:bg-bone dark:text-slate-100 dark:hover:bg-[#232A38]"
                   }`}
                 >
-                  Today
+                  {cell.day}
                 </button>
-              ) : (
-                <span className="text-[11px] text-stone">Select date</span>
-              )}
-              {tripDays !== null && tripDays > 0 && (
-                <span className="price-mono shrink-0 rounded-full bg-bush/10 px-2 py-0.5 text-[10px] font-semibold text-bush">
-                  {tripDays}d
-                </span>
-              )}
-            </div>
+              );
+            })}
+          </div>
 
-            {/* Month Navigation */}
-            <div className="mb-2.5 flex items-center justify-between px-0.5">
-              <button
-                type="button"
-                onClick={prevMonth}
-                disabled={!canPrevMonth}
-                aria-label="Previous month"
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-fog text-ink transition-colors hover:border-stone disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10 12L6 8l4-4" />
-                </svg>
-              </button>
-              <p className="font-display text-sm font-semibold text-ink">
-                {monthYearLabel(view.year, view.month)}
-              </p>
-              <button
-                type="button"
-                onClick={nextMonth}
-                aria-label="Next month"
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-fog text-ink transition-colors hover:border-stone"
-              >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 4l4 4-4 4" />
-                </svg>
-              </button>
-            </div>
+          <div className="mt-3 flex items-center justify-between border-t border-[#0F1217]/10 pt-2.5 dark:border-white/10">
+            <button
+              type="button"
+              disabled={!canSelectToday}
+              onClick={handleSelectToday}
+              className="inline-flex h-7 items-center rounded-lg bg-[#0F1217] px-3 text-[11px] font-bold text-[#46D60C] transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#46D60C] dark:text-[#0F1217] dark:hover:bg-[#5ae820]"
+            >
+              Today
+            </button>
 
-            {/* Weekday Header */}
-            <div className="grid grid-cols-7 text-center text-[10px] font-semibold uppercase tracking-wider text-stone">
-              {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
-                <div key={d} className="py-1">
-                  {d}
-                </div>
-              ))}
-            </div>
-
-            {/* Calendar Grid */}
-            <div className="mt-0.5 grid grid-cols-7 gap-y-0.5 text-center tabular-nums">
-              {grid.map((d, i) => {
-                const iso = formatISO(d);
-                const disabled = isDisabled(iso);
-                const other = isOtherMonth(d);
-                const selected = iso === value;
-                const isStart = Boolean(rangeStartIso && iso === rangeStartIso);
-                const inRange = Boolean(
-                  rangeStartIso &&
-                    value &&
-                    iso > rangeStartIso &&
-                    iso < value,
-                );
-                const isToday = iso === todayIso;
-
-                return (
-                  <div
-                    key={i}
-                    className={`flex items-center justify-center py-0.5 ${
-                      inRange ? "bg-rust/10" : ""
-                    } ${isStart && value && value > rangeStartIso! ? "rounded-l-full bg-rust/10" : ""} ${
-                      selected && rangeStartIso && value > rangeStartIso ? "rounded-r-full bg-rust/10" : ""
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => selectDay(iso)}
-                      aria-label={d.toLocaleDateString("en-NZ", {
-                        timeZone: "UTC",
-                        dateStyle: "full",
-                      })}
-                      aria-pressed={selected}
-                      className={[
-                        "flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all",
-                        selected && "bg-rust font-semibold text-white shadow-xs",
-                        !selected && isStart && "bg-bush font-semibold text-bone",
-                        !selected && !isStart && isToday && "border border-rust font-semibold text-rust",
-                        !selected && !isStart && !isToday && !other && !disabled && "text-ink hover:bg-bone",
-                        other && !selected && !isStart && "text-stone/40",
-                        disabled && "cursor-not-allowed text-stone/25 line-through",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {d.getUTCDate()}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="inline-flex h-7 items-center rounded-lg px-2.5 text-[11px] font-semibold text-stone transition-colors hover:bg-bone hover:text-[#0F1217] dark:text-slate-300 dark:hover:bg-[#232A38] dark:hover:text-white"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,16 +6,33 @@ import { prisma } from "@/lib/prisma";
 import { getBusinessInfoCached } from "@/lib/settings";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { MobileNav } from "@/components/customer/mobile-nav";
-import { HeaderNav, HeaderScrollProgress } from "@/components/customer/header-nav";
+import { HeaderNav, HeaderScrollProgress, type NavItem } from "@/components/customer/header-nav";
 
-const nav = [
+const nav: NavItem[] = [
   { href: "/", label: "Home" },
   { href: "/fleet", label: "Fleet" },
   { href: "/quote", label: "Quote" },
-  { href: "/inquire", label: "Inquire" },
+  {
+    href: "/locations",
+    label: "Locations",
+    children: [
+      { href: "/locations/auckland", label: "Auckland Branch" },
+      { href: "/locations/hamilton", label: "Hamilton Branch" },
+    ],
+  },
+  { href: "/blog", label: "Blog" },
+  { href: "/contact", label: "Contact Us" },
+];
+
+const mobileNavItems = [
+  { href: "/", label: "Home" },
+  { href: "/fleet", label: "Fleet" },
+  { href: "/quote", label: "Quote" },
   { href: "/locations", label: "Locations" },
-  { href: "/insurance", label: "Insurance" },
-  { href: "/faq", label: "FAQ" },
+  { href: "/locations/auckland", label: "Auckland Branch" },
+  { href: "/locations/hamilton", label: "Hamilton Branch" },
+  { href: "/blog", label: "Blog" },
+  { href: "/contact", label: "Contact Us" },
 ];
 
 export async function Header() {
@@ -38,18 +55,18 @@ export async function Header() {
   const telHref = `tel:${displayPhone.replace(/\s+/g, "")}`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-fog bg-bone/90 backdrop-blur-md">
-      <div className="mx-auto flex h-[68px] max-w-[1200px] items-center justify-between gap-3 px-4 md:px-6">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0F1217]/95 text-[#F3F6FA] backdrop-blur-md">
+      <div className="mx-auto flex h-[68px] max-w-[1520px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-12">
         {/* Brand Mark */}
         <Link
           href="/"
           className="group flex shrink-0 items-center gap-2.5"
           aria-label="Rentzi home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-bush/20 bg-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
-            <FernMark className="h-5 w-5 text-bush" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#46D60C]/15 ring-1 ring-[#46D60C]/45 transition-transform duration-200 group-hover:scale-105">
+            <FernMark className="h-5 w-5 text-[#46D60C]" />
           </span>
-          <span className="font-display text-xl font-semibold tracking-tight text-ink">
+          <span className="font-display text-xl font-bold tracking-tight text-white">
             Rentzi
           </span>
         </Link>
@@ -62,7 +79,7 @@ export async function Header() {
           {displayPhone && telHref && (
             <a
               href={telHref}
-              className="hidden items-center gap-1.5 rounded-full border border-fog bg-white/80 px-3 py-1.5 text-xs font-medium text-stone transition-colors hover:border-stone/60 hover:text-ink xl:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-[#46D60C]/50 hover:text-[#46D60C] xl:inline-flex"
             >
               <span aria-hidden="true">📞</span>
               <span>{displayPhone}</span>
@@ -76,21 +93,21 @@ export async function Header() {
           {isStaff ? (
             <Link
               href="/admin"
-              className="hidden rounded-lg border border-bush bg-white px-3.5 py-2 text-xs font-semibold text-bush transition-colors duration-200 hover:bg-bush hover:text-bone md:inline-block lg:text-sm"
+              className="hidden h-9 items-center rounded-full border border-[#46D60C]/50 bg-[#46D60C]/10 px-4 text-xs font-bold text-[#46D60C] transition-colors duration-200 hover:bg-[#46D60C] hover:text-[#0F1217] md:inline-flex"
             >
               Admin portal
             </Link>
           ) : user ? (
             <Link
               href="/account"
-              className="hidden rounded-lg border border-ink bg-white px-3.5 py-2 text-xs font-semibold text-ink transition-colors duration-200 hover:bg-ink hover:text-bone md:inline-block lg:text-sm"
+              className="hidden h-9 items-center rounded-full border border-white/20 bg-white/[0.06] px-4 text-xs font-bold text-white transition-colors duration-200 hover:border-[#46D60C] hover:text-[#46D60C] md:inline-flex"
             >
               My account
             </Link>
           ) : (
             <Link
               href="/login"
-              className="hidden rounded-lg px-3 py-2 text-xs font-semibold text-stone transition-colors hover:text-ink md:inline-block lg:text-sm"
+              className="hidden h-9 items-center rounded-full px-3.5 text-xs font-bold text-slate-200 transition-colors hover:bg-white/10 hover:text-[#46D60C] md:inline-flex"
             >
               Sign in
             </Link>
@@ -98,14 +115,14 @@ export async function Header() {
 
           <Link
             href="/search"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-rust px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all duration-200 hover:bg-rust-dark lg:text-sm"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#46D60C] px-4 text-xs font-bold text-[#0F1217] shadow-xs transition-all duration-200 hover:bg-[#5ae820]"
           >
             <span>Book now</span>
             <span aria-hidden="true">&rarr;</span>
           </Link>
 
           <MobileNav
-            navItems={nav}
+            navItems={mobileNavItems}
             isSignedIn={!!user}
             isStaff={isStaff}
             phone={displayPhone}

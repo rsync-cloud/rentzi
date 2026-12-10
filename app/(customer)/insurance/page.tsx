@@ -8,7 +8,7 @@ export default async function InsurancePage() {
   const tiers = await getInsuranceTiers();
 
   return (
-    <article className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <article className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <div>
         <p className="eyebrow">COVER &amp; EXCESS</p>
         <h1 className="mt-2 text-ink">Three tiers. Pick one.</h1>

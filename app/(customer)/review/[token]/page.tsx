@@ -59,7 +59,7 @@ export default async function PublicReviewPage({
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12 md:px-6 md:py-16">
+    <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <p className="eyebrow">REVIEW</p>
       <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">
         How was the {booking.vehicle ? `${booking.vehicle.make} ${booking.vehicle.model}` : "rental"}?

@@ -74,7 +74,7 @@ export function CustomDropdown({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all focus:outline-none focus:ring-2 ${
+        className={`flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs font-semibold transition-all focus:outline-none focus:ring-2 ${
           hasError
             ? "border-error bg-bone/70 focus:border-error focus:ring-error/25"
             : open
@@ -114,7 +114,7 @@ export function CustomDropdown({
         <ul
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute top-full left-0 z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-xl border border-fog bg-white p-1.5 shadow-xl"
+          className="absolute top-full left-0 z-[60] mt-2 max-h-60 w-full overflow-y-auto rounded-2xl border border-[#B9F12F]/40 bg-[#0B3048] p-1.5 text-[#F2F0EA] shadow-2xl"
         >
           {options.map((opt) => {
             const selected = opt.value === value;
@@ -127,8 +127,8 @@ export function CustomDropdown({
                   onClick={() => handleSelect(opt.value)}
                   className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
                     selected
-                      ? "bg-bush font-semibold text-bone"
-                      : "text-ink hover:bg-bone"
+                      ? "bg-[#B9F12F] font-bold text-[#0B3048]"
+                      : "text-[#F2F0EA] hover:bg-white/10 hover:text-[#B9F12F]"
                   }`}
                 >
                   <span>{opt.label}</span>

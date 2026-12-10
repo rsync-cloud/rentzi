@@ -15,7 +15,7 @@ export default async function AccountLayout({
 
   return (
     <>
-      <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
+      <div className="mx-auto max-w-[1520px] px-4 py-10 md:px-6 md:py-14">
         <div className="grid gap-8 md:grid-cols-[240px_1fr] md:items-start">
           <aside className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">
             <p className="eyebrow text-bush">YOUR ACCOUNT</p>

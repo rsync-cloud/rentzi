@@ -70,6 +70,7 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
 }
 
 const nextConfig: NextConfig = {
+  webpack: (config) => { config.cache = false; return config; },
   // PDFKit loads its own font files at runtime, not via require().
   // Serverless tracing drops non-JS files, so we mark pdfkit as external
   // and explicitly trace the font metrics. See:

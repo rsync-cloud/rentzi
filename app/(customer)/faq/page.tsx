@@ -47,7 +47,7 @@ const faqs = [
 
 export default function FaqPage() {
   return (
-    <article className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <article className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="eyebrow">HELP CENTRE</p>

@@ -7,7 +7,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { getBusinessInfo } from "@/lib/settings";
 import { fmtNZ } from "@/lib/nz-time";
 import { formatNZD } from "@/lib/format";
-import { generateQuotePdf } from "@/lib/pdf/generate-quote-pdf";
+
 import { sendQuoteEmail } from "@/lib/email/send-quote-email";
 import { prettyCategory } from "@/lib/admin/quotes-data";
 import type { QuoteData } from "@/lib/pdf/quote-document";
@@ -57,7 +57,7 @@ export async function resendQuoteEmail(
 
   let pdfBuffer: Buffer;
   try {
-    pdfBuffer = await generateQuotePdf(pdfData);
+    pdfBuffer = await (await import("@/lib/pdf/generate-quote-pdf")).generateQuotePdf(pdfData);
   } catch (e) {
     console.error("[quotes/resend] PDF generation failed:", e);
     return { ok: false, error: "Failed to generate PDF. Please try again." };

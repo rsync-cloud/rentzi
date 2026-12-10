@@ -62,3 +62,4 @@ prisma/create-test-staff.ts
 
 .open-next/
 .dev.vars
+.wrangler/

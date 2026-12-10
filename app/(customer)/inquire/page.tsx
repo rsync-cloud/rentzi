@@ -39,7 +39,7 @@ export default async function InquirePage({
   ]);
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <div className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-6">
           <p className="eyebrow">BESPOKE INQUIRY</p>

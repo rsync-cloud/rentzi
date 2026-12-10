@@ -7,7 +7,6 @@ export function ThemeToggle() {
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
 
-  // Prevent hydration mismatch - render placeholder until client mounts
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -17,7 +16,7 @@ export function ThemeToggle() {
       <button
         type="button"
         aria-label="Toggle theme"
-        className="flex h-9 w-9 items-center justify-center rounded-sm border border-fog text-stone"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200"
       >
         <span className="h-4 w-4" />
       </button>
@@ -31,16 +30,16 @@ export function ThemeToggle() {
       type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className="flex h-9 w-9 items-center justify-center rounded-sm border border-fog text-stone transition-colors hover:border-stone hover:text-ink"
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-[#F2F0EA] transition-colors hover:border-[#B9F12F]/60 hover:text-[#B9F12F]"
     >
       {isDark ? (
-        // Sun icon (switch to light)
         <svg
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
-          className="h-4 w-4"
+          strokeWidth="1.75"
+          className="h-4 w-4 text-[#B9F12F]"
           aria-hidden="true"
         >
           <circle cx="12" cy="12" r="4" />
@@ -50,13 +49,12 @@ export function ThemeToggle() {
           />
         </svg>
       ) : (
-        // Moon icon (switch to dark)
         <svg
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
-          className="h-4 w-4"
+          strokeWidth="1.75"
+          className="h-4 w-4 text-[#F2F0EA]"
           aria-hidden="true"
         >
           <path

@@ -117,7 +117,7 @@ export default async function BookingStep1({
       : "/fleet";
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
+    <div className="mx-auto max-w-[1520px] px-4 py-10 md:px-6 md:py-14">
       <ProgressBar current={1} />
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div className="space-y-8">

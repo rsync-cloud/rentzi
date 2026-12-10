@@ -15,7 +15,7 @@ export default async function ContactPage() {
   ]);
 
   return (
-    <article className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <article className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <header className="mb-10">
         <p className="eyebrow">CONTACT</p>
         <h1 className="mt-2 text-ink">Get in touch.</h1>

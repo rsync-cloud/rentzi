@@ -63,7 +63,7 @@ export default async function BookingStep3({
 
   if (!mode || !termsAccepted) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
+      <div className="mx-auto max-w-[1520px] px-4 py-10 md:px-6 md:py-14">
         <ProgressBar current={3} />
         <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
           <div className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
@@ -109,7 +109,7 @@ export default async function BookingStep3({
   const pi = await createOrRetrievePaymentIntent(id, mode);
   if (!pi.ok) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-16 md:px-6">
+      <div className="mx-auto max-w-[1520px] px-4 py-16 md:px-6">
         <p className="rounded-xl border border-error/40 bg-error/10 px-4 py-3 text-sm font-medium text-error">
           {pi.error}
         </p>
@@ -130,7 +130,7 @@ export default async function BookingStep3({
   const balanceLater = mode === "deposit" ? booking.totalAmount - depositAmount : 0;
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
+    <div className="mx-auto max-w-[1520px] px-4 py-10 md:px-6 md:py-14">
       <ProgressBar current={3} />
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div>

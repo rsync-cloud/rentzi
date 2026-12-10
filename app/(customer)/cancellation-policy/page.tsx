@@ -14,7 +14,7 @@ export default async function CancellationPage() {
   ]);
 
   return (
-    <article className="mx-auto max-w-[960px] px-4 py-12 md:px-6 md:py-16">
+    <article className="mx-auto max-w-[960px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <header className="rounded-2xl border border-fog bg-white p-6 shadow-2xs sm:p-8">
         <p className="eyebrow">CANCELLATION</p>
         <h1 className="mt-2 text-ink">Cancellation policy.</h1>

@@ -3,7 +3,7 @@ import { VehicleCardSkeleton } from "@/components/customer/vehicle-card-skeleton
 
 export default function FleetLoading() {
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <div className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <header className="mb-10 space-y-3">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-9 w-2/3 max-w-md" />

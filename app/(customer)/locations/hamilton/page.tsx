@@ -48,7 +48,7 @@ export default async function HamiltonPage() {
     `https://www.google.com/maps/dir/?api=1&destination=${mapQuery}`;
 
   return (
-    <article className="mx-auto max-w-[1200px] px-4 py-12 md:px-6 md:py-16">
+    <article className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
