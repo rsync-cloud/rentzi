@@ -1,9 +1,9 @@
-import { renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "@/lib/prisma";
 import { getBusinessInfo } from "@/lib/settings";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { computeDays } from "@/lib/pricing";
-import { BookingDocument, type BookingPdfData, type BookingPdfDocType } from "./booking-document";
+import type { BookingPdfData, BookingPdfDocType } from "./booking-document";
+import { renderBookingPdfBuffer } from "./render-booking-pdf-buffer";
 
 export async function generateBookingPdfBuffer(
   bookingId: string,
@@ -110,6 +110,6 @@ export async function generateBookingPdfBuffer(
     },
   };
 
-  const buffer = await renderToBuffer(<BookingDocument data={data} />);
+  const buffer = renderBookingPdfBuffer(data);
   return { buffer, reference: booking.reference, status: booking.status };
 }

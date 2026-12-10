@@ -1,75 +1,117 @@
-import { PrismaClient, Prisma } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
+type RequestDbSession = {
+  client: PrismaClient;
+  pool: Pool;
 };
 
-function isConnectionError(e: unknown): boolean {
-  if (!(e instanceof Error)) return false;
-  const msg = e.message.toLowerCase();
-  return (
-    msg.includes("can't reach database") ||
-    msg.includes("connection terminated") ||
-    msg.includes("connection closed") ||
-    msg.includes("econnrefused") ||
-    msg.includes("etimedout") ||
-    msg.includes("timeout exceeded when trying to connect") ||
-    msg.includes("timed out fetching a new connection")
-  );
-}
+type CloudflareRequestCtx = {
+  waitUntil?: (promise: Promise<unknown>) => void;
+};
 
-async function withRetry<T>(fn: () => Promise<T>, attempts = 2): Promise<T> {
-  let lastErr: unknown;
-  for (let i = 0; i < attempts; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      lastErr = e;
-      if (!isConnectionError(e) || i === attempts - 1) throw e;
-      // Re-resolves DNS on the next attempt - bypasses a bad round-robin IP
-      await new Promise((r) => setTimeout(r, 500 * Math.pow(2, i)));
-    }
+const globalForPrisma = globalThis as unknown as {
+  __rentziDevPrisma?: PrismaClient;
+  __rentziRequestDbSessions?: WeakMap<object, RequestDbSession>;
+};
+
+const requestSessions =
+  globalForPrisma.__rentziRequestDbSessions ??
+  (globalForPrisma.__rentziRequestDbSessions = new WeakMap<object, RequestDbSession>());
+
+function resolveDatabaseUrl(): string {
+  try {
+    const cf = getCloudflareContext() as unknown as {
+      env?: { HYPERDRIVE?: { connectionString?: string }; DATABASE_URL?: string };
+    };
+    const url =
+      cf?.env?.HYPERDRIVE?.connectionString ||
+      cf?.env?.DATABASE_URL ||
+      process.env.DATABASE_URL;
+    if (url) return url;
+  } catch {
+    // Outside Cloudflare request context (e.g., Next.js build or CLI)
   }
-  throw lastErr;
+
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is not configured.");
+  }
+  return process.env.DATABASE_URL;
 }
 
-function createPrismaClient(): PrismaClient {
+function createPrismaInstance(
+  connectionString: string,
+  singleConnection: boolean,
+): {
+  client: PrismaClient;
+  pool: Pool;
+} {
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    connectionTimeoutMillis: 15_000,   // allow cold remote TLS handshake without premature timeout
-    idleTimeoutMillis: 20_000,
-    max: 10,                           // handle parallel homepage/booking RSC queries cleanly
-    keepAlive: true,
+    connectionString,
+    max: singleConnection ? 1 : 10,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: singleConnection ? 1_500 : 20_000,
+    keepAlive: !singleConnection,
     allowExitOnIdle: true,
   });
 
   const adapter = new PrismaPg(pool);
-
-  // Wrap the client in a proxy that retries connection failures.
-  // Prisma 7 client methods are enumerable - we intercept $query/$execute and
-  // the model delegates by wrapping `$extends`. The simplest safe approach is
-  // an extended client with a query middleware.
   const client = new PrismaClient({
     adapter,
-    log:
-      process.env.NODE_ENV === "development"
-        ? ["error", "warn"]
-        : ["error"],
+    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
-  return client.$extends({
-    query: {
-      $allModels: {
-        async $allOperations({ args, query }) {
-          return withRetry(() => query(args));
-        },
-      },
-    },
-  }) as unknown as PrismaClient;
+  return { client, pool };
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+function getRequestContext(): { ctx?: CloudflareRequestCtx } | null {
+  try {
+    const cf = getCloudflareContext() as unknown as { ctx?: CloudflareRequestCtx };
+    return cf?.ctx ? { ctx: cf.ctx } : null;
+  } catch {
+    return null;
+  }
+}
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+function getPrismaClient(): PrismaClient {
+  const isWorkerRuntime =
+    typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+
+  // Local Node.js development: reuse a single client/pool across hot reloads
+  if (!isWorkerRuntime && process.env.NODE_ENV === "development") {
+    if (!globalForPrisma.__rentziDevPrisma) {
+      const url = resolveDatabaseUrl();
+      globalForPrisma.__rentziDevPrisma = createPrismaInstance(url, false).client;
+    }
+    return globalForPrisma.__rentziDevPrisma;
+  }
+
+  // Cloudflare Worker request: reuse one single-connection client per request ExecutionContext
+  const cfCtx = getRequestContext()?.ctx;
+  if (cfCtx) {
+    const key = cfCtx as object;
+    const existing = requestSessions.get(key);
+    if (existing) {
+      return existing.client;
+    }
+
+    const url = resolveDatabaseUrl();
+    const created = createPrismaInstance(url, true);
+    requestSessions.set(key, created);
+    return created.client;
+  }
+
+  // Fallback outside request/dev context (e.g., static build generation)
+  const url = resolveDatabaseUrl();
+  return createPrismaInstance(url, true).client;
+}
+
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop, receiver) {
+    const activeClient = getPrismaClient();
+    const value = Reflect.get(activeClient, prop, receiver);
+    return typeof value === "function" ? value.bind(activeClient) : value;
+  },
+}) as PrismaClient;

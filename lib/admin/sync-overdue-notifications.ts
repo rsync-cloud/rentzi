@@ -1,7 +1,15 @@
 import { prisma } from "@/lib/prisma";
 
+const lastSyncByUser = new Map<string, number>();
+const SYNC_COOLDOWN_MS = 3 * 60 * 1000;
+
 export async function syncOverdueNotificationsForUser(userId: string): Promise<void> {
-  const now = new Date();
+  const nowMs = Date.now();
+  const prev = lastSyncByUser.get(userId) ?? 0;
+  if (nowMs - prev < SYNC_COOLDOWN_MS) return;
+  lastSyncByUser.set(userId, nowMs);
+
+  const now = new Date(nowMs);
   const overdueBookings = await prisma.booking.findMany({
     where: {
       status: { in: ["Hired", "Overdue"] },

@@ -14,7 +14,7 @@ export async function GET() {
           { next: { revalidate: 900 } },
         );
         if (!res.ok) return null;
-        const json = await res.json();
+        const json = (await res.json()) as { current?: { temperature_2m?: number; weather_code?: number } };
         const temp = json?.current?.temperature_2m;
         const code = json?.current?.weather_code;
         if (typeof temp === "number" && typeof code === "number") {
