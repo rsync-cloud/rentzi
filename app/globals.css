@@ -1,31 +1,29 @@
 @import "tailwindcss";
 
 /* Tailwind v4 defaults dark: to prefers-color-scheme. Override so
-   dark: variants only fire when next-themes sets the .dark class.
-   Without this, users whose OS is in dark mode see dark: classes
-   fire even when the site is in light mode. */
+   dark: variants only fire when next-themes sets the .dark class. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-ink: #1c1b18;
-  --color-bone: #f7f4ee;
+  --color-ink: #0f1217;
+  --color-bone: #f6f7f9;
   --color-white: #ffffff;
-  --color-fog: #d6d2c7;
-  --color-stone: #6b6660;
-  --color-bush: #2a4d3a;
-  --color-bush-dark: #1a3526;
-  --color-rust: #a54b26;
-  --color-rust-dark: #963e1c;
-  --color-sage: #8fa898;
-  --color-clay: #c9a18a;
-  --color-success: #4a7c59;
-  --color-warning: #c9871f;
-  --color-error: #a93628;
-  --color-info: #3d5a80;
+  --color-fog: #e3e6ec;
+  --color-stone: #5c6472;
+  --color-bush: #114b38;
+  --color-bush-dark: #0b3527;
+  --color-rust: #d94e28;
+  --color-rust-dark: #bc3d1b;
+  --color-sage: #7ea394;
+  --color-clay: #d4a38f;
+  --color-success: #198754;
+  --color-warning: #d98218;
+  --color-error: #c93326;
+  --color-info: #2b6cb0;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
   --font-display: var(--font-fraunces);
   --font-sans: var(--font-instrument-sans);
@@ -34,21 +32,21 @@
 
 @layer base {
   :root {
-    --ink: #1c1b18;
-    --bone: #f7f4ee;
+    --ink: #0f1217;
+    --bone: #f6f7f9;
     --white: #ffffff;
-    --fog: #d6d2c7;
-    --stone: #6b6660;
-    --bush: #2a4d3a;
-    --bush-dark: #1a3526;
-    --rust: #b8542a;
-    --rust-dark: #963e1c;
-    --sage: #8fa898;
-    --clay: #c9a18a;
-    --success: #4a7c59;
-    --warning: #c9871f;
-    --error: #a93628;
-    --info: #3d5a80;
+    --fog: #e3e6ec;
+    --stone: #5c6472;
+    --bush: #114b38;
+    --bush-dark: #0b3527;
+    --rust: #d94e28;
+    --rust-dark: #bc3d1b;
+    --sage: #7ea394;
+    --clay: #d4a38f;
+    --success: #198754;
+    --warning: #d98218;
+    --error: #c93326;
+    --info: #2b6cb0;
     --font-display: var(--font-fraunces);
     --font-sans: var(--font-instrument-sans);
     --font-mono: var(--font-jetbrains-mono);
@@ -72,13 +70,13 @@
   h1, h2, h3 {
     font-family: var(--font-display);
     font-weight: 600;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
   }
 
-  h1 { font-size: clamp(2rem, 4vw, 3.5rem); }
-  h2 { font-size: clamp(1.625rem, 3vw, 2.5rem); line-height: 1.15; }
-  h3 { font-size: clamp(1.25rem, 2vw, 1.75rem); }
+  h1 { font-size: clamp(2.15rem, 4.4vw, 3.75rem); }
+  h2 { font-size: clamp(1.65rem, 3vw, 2.5rem); line-height: 1.14; }
+  h3 { font-size: clamp(1.2rem, 2vw, 1.65rem); }
 
   a { color: inherit; text-decoration: none; }
 
@@ -98,103 +96,83 @@
 }
 
 /* ── Dark mode overrides ── */
-/* Only the semantic tokens are overridden. Brand identity (bush green,
-   rust accent, Fraunces serif, Instrument Sans) is preserved - this is
-   Rentzi at night, not a different brand. */
+.dark {
+  --color-ink: #f3f5f8;
+  --color-bone: #0c0e12;
+  --color-white: #151921;
+  --color-fog: #262c38;
+  --color-stone: #9aa3b2;
+  --color-bush: #2f8566;
+  --color-bush-dark: #22664e;
+  --color-rust: #f0653e;
+  --color-rust-dark: #d94e28;
+  --color-sage: #8fb8a8;
+  --color-clay: #d9b2a1;
+  --color-success: #48bb78;
+  --color-warning: #ecc94b;
+  --color-error: #fc8181;
+  --color-info: #63b3ed;
 
-   .dark {
-    --color-ink: #f5f1e9;      /* warm ivory (was warm black) */
-    --color-bone: #16130f;     /* warm near-black (was warm off-white) */
-    --color-white: #23201a;    /* elevated card surface */
-    --color-fog: #3f3b34;      /* border */
-    --color-stone: #a8a297;    /* muted text */
-    --color-bush: #4a7c59;     /* brighter bush for visibility on dark */
-    --color-bush-dark: #3a6650;
-    --color-rust: #e88356;     /* brighter rust for text contrast on dark */
-    --color-rust-dark: #d4663a;
-    --color-sage: #a4b8ab;
-    --color-clay: #d9b89f;
-    --color-success: #78b99a;
-    --color-warning: #e6b56b;
-    --color-error: #e48b8b;
-    --color-info: #7da1c4;
+  --ink: #f3f5f8;
+  --bone: #0c0e12;
+  --white: #151921;
+  --fog: #262c38;
+  --stone: #9aa3b2;
+  --bush: #2f8566;
+  --bush-dark: #22664e;
+  --rust: #f0653e;
+  --rust-dark: #d94e28;
+  --sage: #8fb8a8;
+  --clay: #d9b2a1;
+  --success: #48bb78;
+  --warning: #ecc94b;
+  --error: #fc8181;
+  --info: #63b3ed;
+}
 
-    /* :root variable mirrors — these are used by some components */
-    --ink: #f5f1e9;
-    --bone: #16130f;
-    --white: #23201a;
-    --fog: #3f3b34;
-    --stone: #a8a297;
-    --bush: #4a7c59;
-    --bush-dark: #3a6650;
-    --rust: #e88356;
-    --rust-dark: #d4663a;
-    --sage: #a4b8ab;
-    --clay: #d9b89f;
-    --success: #78b99a;
-    --warning: #e6b56b;
-    --error: #e48b8b;
-    --info: #7da1c4;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    transition: background-color 220ms cubic-bezier(.2, .7, .2, 1),
+                color 220ms cubic-bezier(.2, .7, .2, 1);
   }
-
-  /* Background and text color transition (subtle, respects reduced-motion) */
-  @media (prefers-reduced-motion: no-preference) {
-    html {
-      transition: background-color 220ms cubic-bezier(.2, .7, .2, 1),
-                  color 220ms cubic-bezier(.2, .7, .2, 1);
-    }
-  }
+}
 
 @layer utilities {
   .eyebrow {
     font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--rust-dark);
+    letter-spacing: 0.1em;
+    color: var(--rust);
   }
 
   .price-mono {
     font-family: var(--font-mono);
-    font-weight: 500;
+    font-weight: 600;
   }
 
+  /* Clean modern surface without speckled dot texture */
   .paper-grain {
     position: relative;
-    isolation: isolate;
-  }
-  .paper-grain::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    opacity: 0.04;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 180px 180px;
-    pointer-events: none;
   }
 }
 
 @media print {
   header, footer, .print\:hidden { display: none !important; }
-  body { background: #FFFFFF !important; color: #1C1B18 !important; }
+  body { background: #FFFFFF !important; color: #0F1217 !important; }
   .print\:max-w-none { max-width: none !important; }
   .print\:p-0 { padding: 0 !important; }
   .print\:rounded-none { border-radius: 0 !important; }
   .print\:border-0 { border: 0 !important; }
 }
 
-
 /* === Select arrow (global inset) === */
-/* Native select arrow sits flush against the right border in Chrome/Safari.
-   Replace with a custom inset arrow, theme-aware. Applies to every non-multiple
-   <select> across customer + admin. */
 select:not([multiple]):not([size]) {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%236B6660' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%235C6472' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
   background-position: right 0.75rem center;
   background-repeat: no-repeat;
   background-size: 12px 8px;
@@ -202,39 +180,30 @@ select:not([multiple]):not([size]) {
 }
 
 .dark select:not([multiple]):not([size]) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23A8A297' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%239AA3B2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
 }
 
-
-/* === C6: Accessibility & mobile foundations === */
-
-/* Universal focus ring - consistent, high-contrast, visible on every
-   interactive element. Individual components can override but nothing
-   should end up with no visible focus. */
+/* === Accessibility & mobile foundations === */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-rust);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-/* Dark mode: rust sits on dark bone, use the brighter variant */
 .dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline-color: #E88356;
+  outline-color: #f0653e;
 }
 
-/* Remove the outline for mouse focus (focus-visible only shows keyboard) */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
   outline: none;
 }
 
-/* Smooth scrolling - only if the user hasn't asked for reduced motion */
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
   }
 }
 
-/* Skip link target - hidden until focused */
 .sr-skip:focus,
 .sr-skip:focus-visible {
   position: fixed;
@@ -249,13 +218,12 @@ select:not([multiple]):not([size]) {
   clip: auto;
   white-space: normal;
   background: var(--color-ink);
-  color: var(--color-bone);
-  border-radius: 4px;
+  color: var(--color-white);
+  border-radius: 8px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
-/* Prevent iOS auto-zoom on input focus - font-size must be >= 16px on mobile */
 @media (max-width: 767px) {
   input,
   select,
@@ -264,38 +232,25 @@ select:not([multiple]):not([size]) {
   }
 }
 
-/* Minimum tap target - applies to compact icon buttons and inline actions
-   where the visual box is smaller than 44x44 */
 :where(button, a[role="button"], [role="button"]) {
   min-height: 40px;
 }
 
-/* Never cause horizontal scroll on small screens - safegaurd */
 html,
 body {
   overflow-x: hidden;
 }
 
-/* Disabled states - cursor feedback + reduce opacity uniformly */
 button:disabled,
 [aria-disabled="true"] {
   cursor: not-allowed;
 }
 
-
-/* === C6: Fun mode - car cursor === */
-/* Opt-in via footer toggle. Off by default. Interactive elements keep the
-   standard pointer (hand) so hover feedback is preserved. Text inputs,
-   selection, and admin pages are unaffected. */
-
-/* Car silhouette, side profile facing right. 32x32 viewBox, hotspot at
-   front-center for a natural "leading" position. Dark ink body with
-   rust accent stripe. */
+/* === Fun mode - car cursor === */
 .fun-mode-car-cursor {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M2 22 L3 17 L8 15 L13 11 L22 11 L26 15 L30 17 L30 22 L27 22 A3 3 0 0 0 21 22 L11 22 A3 3 0 0 0 5 22 Z' fill='%231C1B18' stroke='%23B8542A' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M13 15 L18 15' stroke='%23B8542A' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='22' r='2.2' fill='%231C1B18' stroke='%23B8542A' stroke-width='1'/%3E%3Ccircle cx='24' cy='22' r='2.2' fill='%231C1B18' stroke='%23B8542A' stroke-width='1'/%3E%3C/svg%3E") 16 20, auto;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M2 22 L3 17 L8 15 L13 11 L22 11 L26 15 L30 17 L30 22 L27 22 A3 3 0 0 0 21 22 L11 22 A3 3 0 0 0 5 22 Z' fill='%230F1217' stroke='%23D94E28' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M13 15 L18 15' stroke='%23D94E28' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='22' r='2.2' fill='%230F1217' stroke='%23D94E28' stroke-width='1'/%3E%3Ccircle cx='24' cy='22' r='2.2' fill='%230F1217' stroke='%23D94E28' stroke-width='1'/%3E%3C/svg%3E") 16 20, auto;
 }
 
-/* Interactive elements keep a working cursor - hand pointer */
 .fun-mode-car-cursor a,
 .fun-mode-car-cursor button,
 .fun-mode-car-cursor [role="button"],
@@ -306,10 +261,9 @@ button:disabled,
 .fun-mode-car-cursor input[type="checkbox"],
 .fun-mode-car-cursor input[type="radio"],
 .fun-mode-car-cursor input[type="file"] {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M2 22 L3 17 L8 15 L13 11 L22 11 L26 15 L30 17 L30 22 L27 22 A3 3 0 0 0 21 22 L11 22 A3 3 0 0 0 5 22 Z' fill='%231C1B18' stroke='%23F5F1E9' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M13 15 L18 15' stroke='%23F5F1E9' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='22' r='2.2' fill='%231C1B18' stroke='%23F5F1E9' stroke-width='1'/%3E%3Ccircle cx='24' cy='22' r='2.2' fill='%231C1B18' stroke='%23F5F1E9' stroke-width='1'/%3E%3C/svg%3E") 16 20, pointer;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M2 22 L3 17 L8 15 L13 11 L22 11 L26 15 L30 17 L30 22 L27 22 A3 3 0 0 0 21 22 L11 22 A3 3 0 0 0 5 22 Z' fill='%230F1217' stroke='%23FFFFFF' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M13 15 L18 15' stroke='%23FFFFFF' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='22' r='2.2' fill='%230F1217' stroke='%23FFFFFF' stroke-width='1'/%3E%3Ccircle cx='24' cy='22' r='2.2' fill='%230F1217' stroke='%23FFFFFF' stroke-width='1'/%3E%3C/svg%3E") 16 20, pointer;
 }
 
-/* Text inputs and textareas keep the caret cursor - critical for usability */
 .fun-mode-car-cursor input[type="text"],
 .fun-mode-car-cursor input[type="email"],
 .fun-mode-car-cursor input[type="tel"],
@@ -322,31 +276,33 @@ button:disabled,
   cursor: text;
 }
 
-/* === Modern Home & Surface Utilities === */
+/* === Clean Modern Surface Utilities === */
 .hero-mesh {
+  background-color: var(--white);
   background-image:
-    radial-gradient(ellipse 75% 60% at 85% 15%, color-mix(in srgb, var(--bush) 11%, transparent), transparent 65%),
-    radial-gradient(ellipse 55% 50% at 12% 85%, color-mix(in srgb, var(--rust) 9%, transparent), transparent 60%);
+    radial-gradient(ellipse 65% 55% at 92% 8%, color-mix(in srgb, var(--bush) 7%, transparent), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 6% 90%, color-mix(in srgb, var(--rust) 6%, transparent), transparent 60%);
 }
 
 .dark .hero-mesh {
+  background-color: var(--bone);
   background-image:
-    radial-gradient(ellipse 75% 60% at 85% 15%, color-mix(in srgb, var(--bush) 22%, transparent), transparent 65%),
-    radial-gradient(ellipse 55% 50% at 12% 85%, color-mix(in srgb, var(--rust) 16%, transparent), transparent 60%);
+    radial-gradient(ellipse 65% 55% at 92% 8%, color-mix(in srgb, var(--bush) 18%, transparent), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 6% 90%, color-mix(in srgb, var(--rust) 12%, transparent), transparent 60%);
 }
 
 .glass-dock {
-  background: color-mix(in srgb, var(--white) 92%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--white) 96%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   box-shadow:
-    0 20px 45px -18px rgba(28, 27, 24, 0.14),
-    0 4px 14px -4px rgba(28, 27, 24, 0.06);
+    0 24px 56px -16px rgba(15, 18, 23, 0.12),
+    0 4px 16px -4px rgba(15, 18, 23, 0.05);
 }
 
 .dark .glass-dock {
-  background: color-mix(in srgb, var(--white) 94%, transparent);
+  background: color-mix(in srgb, var(--white) 96%, transparent);
   box-shadow:
-    0 24px 50px -16px rgba(0, 0, 0, 0.55),
-    0 4px 16px -4px rgba(0, 0, 0, 0.35);
+    0 24px 56px -16px rgba(0, 0, 0, 0.6),
+    0 4px 16px -4px rgba(0, 0, 0, 0.38);
 }

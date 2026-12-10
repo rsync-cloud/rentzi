@@ -80,7 +80,7 @@ function LocationDropdown({
   ariaLabel,
   value,
   onChange,
-  accentClass = "text-bush",
+  accentClass = "text-ink",
 }: {
   label: string;
   ariaLabel: string;
@@ -111,7 +111,7 @@ function LocationDropdown({
 
   return (
     <div ref={wrapRef} className="relative w-full min-w-0">
-      <span className={`mb-1.5 block text-[11px] font-semibold uppercase tracking-wider ${accentClass}`}>
+      <span className={`mb-1.5 block text-[11px] font-bold uppercase tracking-wider ${accentClass}`}>
         {label} <span className="text-rust">*</span>
       </span>
       <button
@@ -120,14 +120,14 @@ function LocationDropdown({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-rust/30 ${
+        className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-rust/30 ${
           open
-            ? "border-bush bg-white shadow-xs"
-            : "border-fog bg-bone hover:border-bush/50"
+            ? "border-ink bg-white shadow-xs"
+            : "border-fog bg-bone hover:border-stone/70"
         }`}
       >
-        <span className="inline-flex items-center gap-2 font-medium text-ink">
-          <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0 text-bush" aria-hidden="true">
+        <span className="inline-flex items-center gap-2 font-semibold text-ink">
+          <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0 text-rust" aria-hidden="true">
             <path
               fillRule="evenodd"
               d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z"
@@ -142,7 +142,7 @@ function LocationDropdown({
           stroke="currentColor"
           strokeWidth="1.8"
           className={`h-4 w-4 shrink-0 text-stone transition-transform ${
-            open ? "rotate-180 text-bush" : ""
+            open ? "rotate-180 text-ink" : ""
           }`}
           aria-hidden="true"
         >
@@ -168,9 +168,9 @@ function LocationDropdown({
                     onChange(loc);
                     setOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors ${
                     selected
-                      ? "bg-bush font-semibold text-bone"
+                      ? "bg-ink text-white"
                       : "text-ink hover:bg-bone"
                   }`}
                 >
@@ -324,69 +324,75 @@ export function SearchWidget({
     <form
       onSubmit={onSubmit}
       className={
-        heroMode
-          ? "relative z-30 flex h-full flex-col justify-between overflow-visible rounded-2xl border-2 border-bush/25 bg-white shadow-[0_20px_50px_-15px_rgba(24,58,44,0.16)]"
-          : elevated
-            ? "relative z-30 overflow-visible rounded-2xl border-2 border-bush/25 bg-white shadow-[0_20px_50px_-15px_rgba(24,58,44,0.16)]"
-          : "relative z-30 overflow-visible rounded-2xl border border-bush/20 bg-white shadow-md"
+        heroMode || elevated
+          ? "glass-dock relative z-30 overflow-visible rounded-3xl border border-fog bg-white"
+          : "relative z-30 overflow-visible rounded-2xl border border-fog bg-white shadow-md"
       }
     >
-      {/* Rich Bush-Green Top Status Bar: Date/Time on left, Weather aligned on right */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[14px] bg-bush px-5 py-3 text-xs text-bone">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-2 w-2 rounded-full bg-rust" aria-hidden="true" />
+      {/* Top live status bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-fog px-5 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-bush/10 px-2.5 py-0.5 text-[11px] font-bold text-bush">
+            <span className="h-1.5 w-1.5 rounded-full bg-bush" aria-hidden="true" />
+            Instant NZ Booking
+          </span>
           {clockText && (
-            <span className="price-mono font-medium text-bone">{clockText}</span>
+            <span className="price-mono text-xs font-medium text-stone">{clockText} NZT</span>
           )}
           {isOneWay && (
-            <span className="rounded-full bg-bone/15 px-2.5 py-0.5 text-[11px] font-medium text-bone">
+            <span className="rounded-full bg-rust/10 px-2.5 py-0.5 text-[11px] font-semibold text-rust">
               One-way ({pickupLocation} &rarr; {returnLocation})
             </span>
           )}
         </div>
 
-        {cityWeather && wInfo && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-bone/25 bg-bone/10 px-2.5 py-0.5 text-[11px] font-medium text-bone">
-            <span aria-hidden="true">{wInfo.icon}</span>
-            <span>{pickupLocation}</span>
-            <span className="price-mono font-semibold">{cityWeather.temp}&deg;C</span>
-            <span className="text-bone/85">&middot; {wInfo.text}</span>
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPickupLocation(returnLocation);
+              setReturnLocation(pickupLocation);
+            }}
+            className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-fog bg-bone px-2.5 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-stone/60"
+            title="Swap pickup and drop-off locations"
+          >
+            <span aria-hidden="true">&#8644;</span>
+            <span>Swap cities</span>
+          </button>
+
+          {cityWeather && wInfo && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-fog bg-bone px-2.5 py-1 text-[11px] font-medium text-ink">
+              <span aria-hidden="true">{wInfo.icon}</span>
+              <span>{pickupLocation}</span>
+              <span className="price-mono font-semibold">{cityWeather.temp}&deg;C</span>
+            </span>
+          )}
+        </div>
       </div>
 
-      <div className={heroMode ? "flex flex-1 flex-col justify-center space-y-4 p-5 md:p-6" : "space-y-4 p-5 md:p-6"}>
-        <div
-          className={
-            heroMode
-              ? "grid gap-4 sm:grid-cols-2"
-              : "grid gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end"
-          }
-        >
-          {/* Pickup location dropdown */}
-          <div className="w-full min-w-0">
+      {/* Main Search Inputs */}
+      <div className="space-y-4 p-5 md:p-6">
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+          <div className="w-full min-w-0 lg:col-span-2">
             <LocationDropdown
-              label="Pickup location"
+              label="Pickup"
               ariaLabel="Pickup location"
               value={pickupLocation}
               onChange={setPickupLocation}
-              accentClass="text-bush"
             />
           </div>
 
-          {/* Drop-off location dropdown */}
-          <div className="w-full min-w-0">
+          <div className="w-full min-w-0 lg:col-span-2">
             <LocationDropdown
-              label="Drop-off location"
+              label="Drop-off"
               ariaLabel="Drop-off location"
               value={returnLocation}
               onChange={setReturnLocation}
-              accentClass="text-bush"
             />
           </div>
 
-          <label className="block w-full min-w-0">
-            <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
+          <label className="block w-full min-w-0 lg:col-span-2">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink">
               Pickup date <span className="text-rust">*</span>
             </span>
             <DatePicker
@@ -402,9 +408,9 @@ export function SearchWidget({
             />
           </label>
 
-          <label className="block w-full min-w-0">
-            <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Pickup time <span className="text-rust">*</span>
+          <label className="block w-full min-w-0 lg:col-span-1">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink">
+              Time <span className="text-rust">*</span>
             </span>
             <TimePicker
               value={pickupTime}
@@ -415,8 +421,8 @@ export function SearchWidget({
             />
           </label>
 
-          <label className="block w-full min-w-0">
-            <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
+          <label className="block w-full min-w-0 lg:col-span-2">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink">
               Return date <span className="text-rust">*</span>
             </span>
             <DatePicker
@@ -428,13 +434,13 @@ export function SearchWidget({
               fallbackViewIso={pickupDate || minPickupDate}
               rangeStartIso={pickupDate || undefined}
               mode="return"
-              align={heroMode ? "left" : "right"}
+              align="right"
             />
           </label>
 
-          <label className="block w-full min-w-0">
-            <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Return time <span className="text-rust">*</span>
+          <label className="block w-full min-w-0 lg:col-span-1">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink">
+              Time <span className="text-rust">*</span>
             </span>
             <TimePicker
               value={returnTime}
@@ -446,23 +452,19 @@ export function SearchWidget({
             />
           </label>
 
-          <button
-            type="submit"
-            className={
-              heroMode
-                ? "sm:col-span-2 mt-1 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-rust px-6 py-3 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:bg-rust-dark hover:shadow-lg"
-                : "sm:col-span-2 lg:col-span-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-rust px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-rust-dark hover:shadow"
-            }
-          >
-            <span>Search available cars</span>
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 13.5L17 17m-2.5-8a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z" />
-            </svg>
-          </button>
+          <div className="sm:col-span-2 lg:col-span-2">
+            <button
+              type="submit"
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-rust px-5 py-3 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:bg-rust-dark hover:shadow-md"
+            >
+              <span>Search cars</span>
+              <span aria-hidden="true">&rarr;</span>
+            </button>
+          </div>
         </div>
 
         {error && (
-          <p className="mt-3.5 rounded-lg border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error">
+          <p className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error">
             {error}
           </p>
         )}
