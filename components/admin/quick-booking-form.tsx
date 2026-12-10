@@ -11,15 +11,23 @@ import { DatePicker } from "@/components/customer/date-picker";
 import { TimePicker } from "@/components/customer/time-picker";
 import { formatNZD } from "@/lib/format";
 
+type CategoryOption = {
+  id: string;
+  name: string;
+  slug: string;
+  defaultDailyRate: number;
+  oneWayEligible: boolean;
+};
+
 type Vehicle = {
   id: string;
   rego: string;
   make: string;
   model: string;
+  categoryId: string;
   categoryName: string;
   categorySlug: string;
-  dailyRate: number;
-  oneWayEligible: boolean;
+  locationId: string;
 };
 
 type Location = { id: string; name: string };
@@ -66,6 +74,7 @@ const PAYMENT_METHOD_OPTIONS: DropdownOption[] = [
 export type BookingPrefill = {
   quoteId?: string;
   quoteReference?: string;
+  categoryId?: string;
   vehicleId?: string;
   pickupLocationId?: string;
   returnLocationId?: string;
@@ -80,12 +89,14 @@ export type BookingPrefill = {
 };
 
 export function QuickBookingForm({
+  categories,
   vehicles,
   locations,
   extras,
   insuranceTiers,
   initialPrefill,
 }: {
+  categories: CategoryOption[];
   vehicles: Vehicle[];
   locations: Location[];
   extras: ExtraOption[];
@@ -96,24 +107,13 @@ export function QuickBookingForm({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const sortedVehicles = useMemo(
-    () =>
-      [...vehicles].sort((a, b) => {
-        const byMake = a.make.localeCompare(b.make, undefined, { sensitivity: "base" });
-        if (byMake !== 0) return byMake;
-        const byModel = a.model.localeCompare(b.model, undefined, { sensitivity: "base" });
-        if (byModel !== 0) return byModel;
-        return a.rego.localeCompare(b.rego, undefined, { sensitivity: "base" });
-      }),
-    [vehicles],
-  );
-
   const defaultTierId = useMemo(
     () => insuranceTiers.find((t) => t.popular)?.id ?? insuranceTiers[0]?.id ?? "",
     [insuranceTiers],
   );
 
-  const [vehicleId, setVehicleId] = useState(initialPrefill?.vehicleId || sortedVehicles[0]?.id || "");
+  const [categoryId, setCategoryId] = useState(initialPrefill?.categoryId || categories[0]?.id || "");
+  const [vehicleId, setVehicleId] = useState(initialPrefill?.vehicleId || "");
   const [pickupLocationId, setPickupLocationId] = useState(initialPrefill?.pickupLocationId || locations[0]?.id || "");
   const [returnLocationId, setReturnLocationId] = useState(initialPrefill?.returnLocationId || locations[0]?.id || "");
   const [pickupDate, setPickupDate] = useState(initialPrefill?.pickupDate ?? "");
@@ -149,13 +149,39 @@ export function QuickBookingForm({
 
   const [notes, setNotes] = useState(initialPrefill?.notes ?? "");
 
-  const vehicleOptions: DropdownOption[] = useMemo(
+  const selectedCategory = useMemo(
+    () => categories.find((c) => c.id === categoryId) ?? categories[0],
+    [categories, categoryId],
+  );
+
+  const matchingVehicles = useMemo(
+    () => vehicles.filter((v) => v.categoryId === selectedCategory?.id),
+    [vehicles, selectedCategory],
+  );
+
+  const pickupMatchingVehicles = useMemo(
+    () => matchingVehicles.filter((v) => v.locationId === pickupLocationId),
+    [matchingVehicles, pickupLocationId],
+  );
+
+  const categoryOptions: DropdownOption[] = useMemo(
     () =>
-      sortedVehicles.map((v) => ({
-        value: v.id,
-        label: `${v.make} ${v.model} (${v.rego}) - ${formatNZD(v.dailyRate)}/day`,
+      categories.map((c) => ({
+        value: c.id,
+        label: `${c.name} - ${formatNZD(c.defaultDailyRate)}/day`,
       })),
-    [sortedVehicles],
+    [categories],
+  );
+
+  const optionalVehicleOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: "", label: "Unallocated (assign from queue later)" },
+      ...matchingVehicles.map((v) => ({
+        value: v.id,
+        label: `${v.make} ${v.model} (${v.rego})`,
+      })),
+    ],
+    [matchingVehicles],
   );
 
   const locationOptions: DropdownOption[] = useMemo(
@@ -172,11 +198,6 @@ export function QuickBookingForm({
     [insuranceTiers],
   );
 
-  const selectedVehicle = useMemo(
-    () => sortedVehicles.find((v) => v.id === vehicleId) ?? sortedVehicles[0],
-    [sortedVehicles, vehicleId],
-  );
-
   const selectedTier = useMemo(
     () => insuranceTiers.find((t) => t.id === insuranceTierId) ?? null,
     [insuranceTiers, insuranceTierId],
@@ -186,13 +207,13 @@ export function QuickBookingForm({
     const filtered = extras.filter(
       (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup / drop-off",
     );
-    if (!selectedVehicle) return filtered;
+    if (!selectedCategory) return filtered;
     return filtered.filter(
       (e) =>
         e.applicableCategories.length === 0 ||
-        e.applicableCategories.includes(selectedVehicle.categorySlug),
+        e.applicableCategories.includes(selectedCategory.slug),
     );
-  }, [extras, selectedVehicle]);
+  }, [extras, selectedCategory]);
 
   const activeExtrasPayload = useMemo(
     () =>
@@ -203,14 +224,15 @@ export function QuickBookingForm({
   );
 
   useEffect(() => {
-    if (!vehicleId || !pickupLocationId || !returnLocationId || !pickupDate || !returnDate) {
+    if (!categoryId || !pickupLocationId || !returnLocationId || !pickupDate || !returnDate) {
       setPricing(null);
       return;
     }
     let cancelled = false;
     setPricingLoading(true);
     previewManualBookingPricing({
-      vehicleId,
+      categoryId,
+      vehicleId: vehicleId || null,
       pickupLocationId,
       returnLocationId,
       pickupDateIso: pickupDate,
@@ -238,6 +260,7 @@ export function QuickBookingForm({
     };
   }, [
     paymentAmountTouched,
+    categoryId,
     vehicleId,
     pickupLocationId,
     returnLocationId,
@@ -249,6 +272,13 @@ export function QuickBookingForm({
     hasSecondDriver,
     activeExtrasPayload,
   ]);
+
+  function handleCategoryChange(nextCategoryId: string) {
+    setCategoryId(nextCategoryId);
+    if (vehicleId && !vehicles.some((v) => v.id === vehicleId && v.categoryId === nextCategoryId)) {
+      setVehicleId("");
+    }
+  }
 
   function toggleExtra(extraId: string, checked: boolean) {
     setSelectedExtras((prev) => {
@@ -275,7 +305,7 @@ export function QuickBookingForm({
   }
 
   const validationError = useMemo(() => {
-    if (!vehicleId) return "Select a vehicle.";
+    if (!categoryId) return "Select a vehicle category.";
     if (!pickupLocationId) return "Select a pickup location.";
     if (!returnLocationId) return "Select a return location.";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(pickupDate)) return "Select a pickup date.";
@@ -301,7 +331,7 @@ export function QuickBookingForm({
     }
     return null;
   }, [
-    vehicleId,
+    categoryId,
     pickupLocationId,
     returnLocationId,
     pickupDate,
@@ -337,7 +367,8 @@ export function QuickBookingForm({
         customerName: driverName,
         customerEmail: driverEmail,
         customerPhone: driverPhone,
-        vehicleId,
+        categoryId,
+        vehicleId: vehicleId || null,
         pickupLocationId,
         returnLocationId,
         pickupDateIso: pickupDate,
@@ -382,34 +413,50 @@ export function QuickBookingForm({
 
   return (
     <form onSubmit={submit} className="space-y-6 rounded-2xl border border-fog bg-white p-6 shadow-2xs">
-      {/* 1. Vehicle & Rental Schedule */}
+      {/* 1. Category, Optional Vehicle & Rental Schedule */}
       <div className="space-y-4">
-        <p className="eyebrow">VEHICLE & DATES</p>
+        <p className="eyebrow">CATEGORY &amp; DATES</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <span className="mb-1.5 block text-xs font-medium text-stone">Vehicle (A–Z by Make &amp; Model)<span className="ml-0.5 text-rust">*</span></span>
+            <span className="mb-1.5 block text-xs font-medium text-stone">
+              Vehicle Category<span className="ml-0.5 text-rust">*</span>
+            </span>
             <CustomDropdown
-              value={vehicleId}
-              onChange={setVehicleId}
-              options={vehicleOptions}
-              ariaLabel="Vehicle"
-              placeholder="Select a vehicle"
+              value={categoryId}
+              onChange={handleCategoryChange}
+              options={categoryOptions}
+              ariaLabel="Vehicle Category"
+              placeholder="Select a category"
             />
           </div>
 
-          {selectedVehicle && (
+          {selectedCategory && (
             <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-fog bg-bone/70 px-4 py-2.5 text-xs">
               <div>
-                <span className="font-semibold text-ink">
-                  {selectedVehicle.make} {selectedVehicle.model}
+                <span className="font-semibold text-ink">{selectedCategory.name}</span>
+                <span className="ml-2 text-stone">
+                  {pickupMatchingVehicles.length} at pickup branch · {matchingVehicles.length} total in category
                 </span>
-                <span className="ml-2 text-stone">({selectedVehicle.categoryName} · {selectedVehicle.rego})</span>
               </div>
               <div className="price-mono text-sm font-semibold text-ink">
-                {formatNZD(selectedVehicle.dailyRate)} <span className="text-xs font-normal text-stone">/ day</span>
+                {formatNZD(selectedCategory.defaultDailyRate)}{" "}
+                <span className="text-xs font-normal text-stone">/ day</span>
               </div>
             </div>
           )}
+
+          <div className="sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-medium text-stone">
+              Assign vehicle now (optional)
+            </span>
+            <CustomDropdown
+              value={vehicleId}
+              onChange={setVehicleId}
+              options={optionalVehicleOptions}
+              ariaLabel="Assign vehicle now"
+              placeholder="Unallocated (assign from queue later)"
+            />
+          </div>
 
           <div>
             <span className="mb-1.5 block text-xs font-medium text-stone">Pickup location<span className="ml-0.5 text-rust">*</span></span>
@@ -613,7 +660,7 @@ export function QuickBookingForm({
           <p className="text-xs text-stone">
             Daily rate:{" "}
             <span className="price-mono font-medium text-ink">
-              {selectedVehicle ? formatNZD(selectedVehicle.dailyRate) : "-"}
+              {selectedCategory ? formatNZD(selectedCategory.defaultDailyRate) : "-"}
             </span>
             . Select pickup and return dates to auto-calculate total.
           </p>
@@ -744,7 +791,7 @@ export function QuickBookingForm({
         <p className="text-xs text-stone">
           {validationError
             ? validationError
-            : "Creates a Confirmed booking with calculated rates, cover, driver records, and optional payment capture."}
+            : "Creates a Confirmed category booking with calculated rates, cover, driver records, and optional payment capture."}
         </p>
       </div>
     </form>

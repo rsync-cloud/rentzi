@@ -6,6 +6,7 @@ import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { BookingActions } from "@/components/admin/booking-actions";
 import { BookingNotesEditor } from "@/components/admin/booking-notes-editor";
+import { BookingCategoryEditor } from "@/components/admin/booking-category-editor";
 import { InspectionPhotoGallery } from "@/components/admin/inspection-photo-lightbox";
 import { getInspectionPhotoUrl } from "../actions";
 import { getCancellationPolicy } from "@/lib/settings";
@@ -47,6 +48,7 @@ export default async function BookingDetailPage({
     where: { id },
     include: {
       vehicle: { include: { category: true } },
+      category: true,
       pickupLocation: true,
       returnLocation: true,
       customer: true,
@@ -56,7 +58,13 @@ export default async function BookingDetailPage({
     },
   });
   if (!booking) notFound();
-  const cancellationPolicy = await getCancellationPolicy();
+  const [cancellationPolicy, categories] = await Promise.all([
+    getCancellationPolicy(),
+    prisma.vehicleCategory.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, defaultDailyRate: true },
+    }),
+  ]);
 
   const auditEntries = await prisma.auditLog.findMany({
     where: { entity: "Booking", entityId: id },
@@ -724,6 +732,17 @@ export default async function BookingDetailPage({
             pickupFuelLevel={booking.pickupFuelLevel}
             pickupDateIso={booking.pickupDate.toISOString()}
             returnDateIso={booking.returnDate.toISOString()}
+          />
+          <BookingCategoryEditor
+            bookingId={booking.id}
+            currentCategoryId={booking.categoryId ?? booking.vehicle?.categoryId ?? null}
+            currentCategoryName={
+              booking.category?.name ?? booking.vehicle?.category?.name ?? "Unassigned"
+            }
+            currentTotalAmount={booking.totalAmount}
+            rentalDays={days}
+            categories={categories}
+            canWrite={auth.role !== "read_only"}
           />
           <BookingNotesEditor
             bookingId={booking.id}

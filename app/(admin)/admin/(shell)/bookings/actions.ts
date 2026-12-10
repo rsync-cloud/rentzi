@@ -816,3 +816,135 @@ export async function sendBookingDocumentEmail(
   revalidatePath(`/admin/bookings/${booking.id}`);
   return { ok: true, email: recipientEmail };
 }
+
+export async function updateBookingCategoryAndSendInvoice(input: {
+  bookingId: string;
+  newCategoryId: string;
+}): Promise<{ ok: boolean; error?: string; emailSent?: boolean }> {
+  const auth = await requireWrite();
+  if (!auth.ok) {
+    return { ok: false, error: "Unauthorized" };
+  }
+
+  const bookingId = input.bookingId?.trim();
+  const newCategoryId = input.newCategoryId?.trim();
+  if (!bookingId || !newCategoryId) {
+    return { ok: false, error: "Booking and target category are required." };
+  }
+
+  const [booking, targetCategory] = await Promise.all([
+    prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        vehicle: { include: { category: true } },
+        category: true,
+        pickupLocation: true,
+        returnLocation: true,
+        items: true,
+      },
+    }),
+    prisma.vehicleCategory.findUnique({
+      where: { id: newCategoryId },
+    }),
+  ]);
+
+  if (!booking) {
+    return { ok: false, error: "Booking not found." };
+  }
+  if (!targetCategory) {
+    return { ok: false, error: "Selected vehicle category not found." };
+  }
+
+  const previousCategoryName =
+    booking.category?.name ?? booking.vehicle?.category?.name ?? "Unassigned Category";
+  const previousCategoryId = booking.categoryId ?? booking.vehicle?.categoryId ?? null;
+  const previousTotalAmount = booking.totalAmount;
+
+  const shouldUnassignVehicle =
+    Boolean(booking.vehicleId) &&
+    booking.vehicle?.categoryId !== undefined &&
+    booking.vehicle.categoryId !== targetCategory.id;
+
+  const pricing = await computePricing({
+    vehicle: {
+      dailyRate: targetCategory.defaultDailyRate,
+      oneWayEligible: targetCategory.oneWayEligible,
+      categorySlug: targetCategory.slug,
+    },
+    pickupDate: booking.pickupDate,
+    returnDate: booking.returnDate,
+    pickupLocationId: booking.pickupLocationId,
+    returnLocationId: booking.returnLocationId,
+    pickupLocationName: booking.pickupLocation.name,
+    returnLocationName: booking.returnLocation.name,
+    insuranceTierId: booking.insuranceTierId,
+    extras: booking.items.map((i) => ({ extraId: i.extraId, quantity: i.quantity })),
+    promoCode: booking.promoCode,
+    customerId: booking.customerId,
+    hasSecondDriver: booking.hasSecondDriver,
+    now: new Date(),
+  });
+
+  const updatedBooking = await prisma.booking.update({
+    where: { id: booking.id },
+    data: {
+      categoryId: targetCategory.id,
+      ...(shouldUnassignVehicle ? { vehicleId: null } : {}),
+      baseAmount: pricing.baseAmount,
+      lengthDiscount: pricing.lengthDiscount,
+      promoDiscount: pricing.promoDiscount,
+      appliedDiscountKind: pricing.appliedDiscountKind,
+      appliedDiscountLabel: pricing.appliedDiscountLabel,
+      appliedDiscountAmount: pricing.appliedDiscountAmount,
+      extrasAmount: pricing.extrasAmount,
+      insuranceAmount: pricing.insuranceAmount,
+      oneWayFee: pricing.oneWayFee,
+      outOfHoursFee: pricing.outOfHoursFee,
+      gstAmount: pricing.gstAmount,
+      totalAmount: pricing.total,
+    },
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "booking.category.update",
+    entity: "Booking",
+    entityId: booking.id,
+    before: {
+      categoryId: previousCategoryId,
+      categoryName: previousCategoryName,
+      totalAmount: previousTotalAmount,
+    },
+    after: {
+      categoryId: targetCategory.id,
+      categoryName: targetCategory.name,
+      dailyRate: targetCategory.defaultDailyRate,
+      totalAmount: pricing.total,
+      unassignedVehicleId: shouldUnassignVehicle ? booking.vehicleId : null,
+    },
+  });
+
+  let emailSent = false;
+  try {
+    const { sendBookingCategoryUpdatedEmail } = await import(
+      "@/lib/email/send-booking-category-updated"
+    );
+    const mailResult = await sendBookingCategoryUpdatedEmail({
+      booking: updatedBooking,
+      previousCategoryName,
+      newCategory: targetCategory,
+      pickupLocation: booking.pickupLocation,
+      returnLocation: booking.returnLocation,
+      previousTotalAmount,
+    });
+    emailSent = Boolean(mailResult?.sent);
+  } catch (err) {
+    console.error("[admin] Failed to send updated category invoice email:", err);
+  }
+
+  revalidatePath(`/admin/bookings/${booking.id}`);
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+
+  return { ok: true, emailSent };
+}

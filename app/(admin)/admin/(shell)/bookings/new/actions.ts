@@ -42,7 +42,8 @@ function makeReference(): string {
 }
 
 export async function previewManualBookingPricing(input: {
-  vehicleId: string;
+  categoryId: string;
+  vehicleId?: string | null;
   pickupLocationId: string;
   returnLocationId: string;
   pickupDateIso: string;
@@ -72,13 +73,13 @@ export async function previewManualBookingPricing(input: {
   const auth = await requireWrite();
   if (!auth.ok) return { ok: false, error: "Unauthorized." };
 
-  const [vehicle, pickupLoc, returnLoc] = await Promise.all([
-    prisma.vehicle.findUnique({ where: { id: input.vehicleId }, include: { category: true } }),
+  const [category, pickupLoc, returnLoc] = await Promise.all([
+    prisma.vehicleCategory.findUnique({ where: { id: input.categoryId } }),
     prisma.location.findUnique({ where: { id: input.pickupLocationId } }),
     prisma.location.findUnique({ where: { id: input.returnLocationId } }),
   ]);
-  if (!vehicle || !pickupLoc || !returnLoc) {
-    return { ok: false, error: "Invalid vehicle or location." };
+  if (!category || !pickupLoc || !returnLoc) {
+    return { ok: false, error: "Invalid vehicle category or location." };
   }
 
   const pickupAt = parseValidNzDateTime(input.pickupDateIso, input.pickupTime || "09:00");
@@ -92,9 +93,9 @@ export async function previewManualBookingPricing(input: {
 
   const pricing = await computePricing({
     vehicle: {
-      dailyRate: vehicle.dailyRate,
-      oneWayEligible: vehicle.oneWayEligible,
-      categorySlug: vehicle.category.slug,
+      dailyRate: category.defaultDailyRate,
+      oneWayEligible: category.oneWayEligible,
+      categorySlug: category.slug,
     },
     pickupDate: pickupAt,
     returnDate: returnAt,
@@ -113,7 +114,7 @@ export async function previewManualBookingPricing(input: {
   return {
     ok: true,
     days: pricing.days,
-    dailyRate: vehicle.dailyRate,
+    dailyRate: category.defaultDailyRate,
     baseAmount: pricing.baseAmount,
     lengthDiscount: pricing.lengthDiscount,
     insuranceAmount: pricing.insuranceAmount,
@@ -130,7 +131,8 @@ export async function createManualBooking(input: {
   customerName: string;
   customerEmail: string;
   customerPhone: string;
-  vehicleId: string;
+  categoryId: string;
+  vehicleId?: string | null;
   pickupLocationId: string;
   returnLocationId: string;
   pickupDateIso: string;
@@ -155,12 +157,24 @@ export async function createManualBooking(input: {
   if (!primaryName) return { ok: false, error: "Driver / customer name is required." };
   if (!primaryPhone) return { ok: false, error: "Driver / customer phone is required." };
 
-  const vehicle = await prisma.vehicle.findUnique({
-    where: { id: input.vehicleId },
-    include: { category: true },
+  const category = await prisma.vehicleCategory.findUnique({
+    where: { id: input.categoryId },
   });
-  if (!vehicle) return { ok: false, error: "Vehicle not found." };
-  if (vehicle.archived) return { ok: false, error: "Vehicle is archived." };
+  if (!category) return { ok: false, error: "Vehicle category not found." };
+
+  let assignedVehicleId: string | null = null;
+  if (input.vehicleId) {
+    const vehicle = await prisma.vehicle.findUnique({
+      where: { id: input.vehicleId },
+      include: { category: true },
+    });
+    if (!vehicle) return { ok: false, error: "Selected vehicle not found." };
+    if (vehicle.archived) return { ok: false, error: "Selected vehicle is archived." };
+    if (vehicle.categoryId !== category.id) {
+      return { ok: false, error: "Selected vehicle does not belong to the chosen category." };
+    }
+    assignedVehicleId = vehicle.id;
+  }
 
   const pickupAt = parseValidNzDateTime(input.pickupDateIso, input.pickupTime);
   const returnAt = parseValidNzDateTime(input.returnDateIso, input.returnTime);
@@ -170,16 +184,18 @@ export async function createManualBooking(input: {
   if (returnAt <= pickupAt) return { ok: false, error: "Return must be after pickup." };
 
   const bufferMinutes = await getBookingBufferMinutes();
-  const conflict = await findBookingConflict({
-    vehicleId: input.vehicleId,
-    pickupAt,
-    returnAt,
-  });
-  if (conflict && !conflict.isExpiredDraft) {
-    return {
-      ok: false,
-      error: `Vehicle already booked (${conflict.reference}, includes ${bufferMinutes}min buffer).`,
-    };
+  if (assignedVehicleId) {
+    const conflict = await findBookingConflict({
+      vehicleId: assignedVehicleId,
+      pickupAt,
+      returnAt,
+    });
+    if (conflict && !conflict.isExpiredDraft) {
+      return {
+        ok: false,
+        error: `Vehicle already booked (${conflict.reference}, includes ${bufferMinutes}min buffer).`,
+      };
+    }
   }
 
   const [pickupLoc, returnLoc, tier] = await Promise.all([
@@ -196,9 +212,9 @@ export async function createManualBooking(input: {
 
   const pricing = await computePricing({
     vehicle: {
-      dailyRate: vehicle.dailyRate,
-      oneWayEligible: vehicle.oneWayEligible,
-      categorySlug: vehicle.category.slug,
+      dailyRate: category.defaultDailyRate,
+      oneWayEligible: category.oneWayEligible,
+      categorySlug: category.slug,
     },
     pickupDate: pickupAt,
     returnDate: returnAt,
@@ -270,8 +286,8 @@ export async function createManualBooking(input: {
     const created = await tx.booking.create({
       data: {
         reference,
-        vehicleId: vehicle.id,
-        categoryId: vehicle.categoryId,
+        vehicleId: assignedVehicleId,
+        categoryId: category.id,
         pickupLocationId: pickupLoc.id,
         returnLocationId: returnLoc.id,
         pickupDate: pickupAt,
@@ -352,7 +368,8 @@ export async function createManualBooking(input: {
     entityId: booking.id,
     after: {
       reference,
-      vehicleId: vehicle.id,
+      categoryId: category.id,
+      vehicleId: assignedVehicleId,
       insuranceTierId: tier?.id ?? null,
       totalAmount: pricing.total,
       paidAmount: capturedAmount,
@@ -361,6 +378,7 @@ export async function createManualBooking(input: {
   });
 
   revalidatePath("/admin/bookings");
+  revalidatePath("/admin/bookings/unallocated");
   revalidatePath("/admin/calendar");
   revalidatePath("/admin");
   return { ok: true, id: booking.id, reference };
