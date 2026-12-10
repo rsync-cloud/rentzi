@@ -6,6 +6,7 @@ import { getGstRate, getGracePeriodMinutes } from "@/lib/settings";
 export type PricingExtras = { extraId: string; quantity: number }[];
 
 export type PricingInput = {
+  additionalDriverCount?: number;
   vehicle: { dailyRate: number; oneWayEligible: boolean; categorySlug?: string };
   oneWayFeeCents?: number;
   pickupDate: Date;
@@ -117,16 +118,27 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
     }
   }
 
+  const driverCount = Math.max(
+    0,
+    Math.min(
+      5,
+      typeof input.additionalDriverCount === "number" && Number.isFinite(input.additionalDriverCount)
+        ? Math.round(input.additionalDriverCount)
+        : input.hasSecondDriver
+          ? 1
+          : 0,
+    ),
+  );
   let additionalDriverAmount = 0;
-  if (input.hasSecondDriver) {
+  if (driverCount > 0) {
     const ad = await prisma.extra.findFirst({
       where: { name: "Additional driver", active: true },
     });
     if (ad && ad.pricePerDay) {
-      additionalDriverAmount = ad.pricePerDay * days;
+      additionalDriverAmount = ad.pricePerDay * days * driverCount;
       extrasAmount += additionalDriverAmount;
       extrasBreakdown.push({
-        label: `Additional driver x ${days} day${days === 1 ? "" : "s"}`,
+        label: `Additional driver${driverCount > 1 ? ` x ${driverCount}` : ""} (${days}d)`,
         amount: additionalDriverAmount,
       });
     }

@@ -26,20 +26,25 @@ export function ExtrasForm({
   extras,
   initial,
   oohInfo,
+  days = 1,
   hideContinueButton = false,
 }: {
   bookingId: string;
   extras: Extra[];
   initial: { extraId: string; quantity: number }[];
   oohInfo: OohInfo;
+  days?: number;
   hideContinueButton?: boolean;
 }) {
   const router = useRouter();
   const visibleExtras = extras.filter(
-    (e) => e.name !== "Additional driver" && e.name !== "After-hours pickup / drop-off" && e.name !== "After-hours pickup",
+    (e) =>
+      e.name !== "Additional driver" &&
+      e.name !== "After-hours pickup / drop-off" &&
+      e.name !== "After-hours pickup",
   );
   const [sel, setSel] = useState<Record<string, number>>(
-    Object.fromEntries(initial.map((i) => [i.extraId, i.quantity])),
+    Object.fromEntries(initial.map((i) => [i.extraId, Math.max(1, Math.min(10, i.quantity))])),
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,10 +61,12 @@ export function ExtrasForm({
     debounceRef.current = setTimeout(async () => {
       setSaving(true);
       setError(null);
-      const payload = Object.entries(sel).map(([extraId, quantity]) => ({
-        extraId,
-        quantity,
-      }));
+      const payload = Object.entries(sel)
+        .filter(([, qty]) => qty > 0)
+        .map(([extraId, quantity]) => ({
+          extraId,
+          quantity: Math.max(1, Math.min(10, Math.round(quantity))),
+        }));
       const res = await updateExtras(bookingId, payload);
       setSaving(false);
       if (!res.ok) {
@@ -67,7 +74,7 @@ export function ExtrasForm({
         return;
       }
       router.refresh();
-    }, 400);
+    }, 350);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
@@ -83,35 +90,95 @@ export function ExtrasForm({
     });
   }
 
+  function setQuantity(id: string, qty: number) {
+    const clamped = Math.max(1, Math.min(10, Math.round(qty) || 1));
+    setSel((s) => ({ ...s, [id]: clamped }));
+  }
+
+  const safeDays = Math.max(1, days);
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+    <div className="space-y-4 font-sans">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {visibleExtras.map((e) => {
-          const checked = !!sel[e.id];
+          const qty = sel[e.id] ?? 0;
+          const checked = qty > 0;
+          const unitRate = e.flatPrice ?? (e.pricePerDay ?? 0) * safeDays;
+          const lineTotal = unitRate * Math.max(1, qty);
+
           return (
-            <label
+            <div
               key={e.id}
-              className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-all ${
+              className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-all ${
                 checked
-                  ? "border-rust bg-rust/5 shadow-2xs"
+                  ? "border-[#0B3048] bg-[#0B3048]/5 shadow-2xs"
                   : "border-fog bg-bone/40 hover:border-stone/50 hover:bg-bone/75"
               }`}
             >
-              <span className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggle(e.id)}
-                  className="h-4 w-4 accent-rust"
-                />
-                <span className="text-sm font-medium text-ink">{e.name}</span>
-              </span>
-              <span className="price-mono shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-stone border border-fog">
-                {e.flatPrice
-                  ? `${formatNZD(e.flatPrice)} flat`
-                  : `${formatNZD(e.pricePerDay ?? 0)}/day`}
-              </span>
-            </label>
+              <div className="flex items-start justify-between gap-3">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggle(e.id)}
+                    className="mt-0.5 h-4 w-4 rounded accent-[#0B3048]"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">{e.name}</span>
+                    {e.description && (
+                      <span className="mt-0.5 block text-xs text-stone">{e.description}</span>
+                    )}
+                  </span>
+                </label>
+                <span className="shrink-0 rounded-full border border-fog bg-white px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-ink">
+                  {e.flatPrice
+                    ? `${formatNZD(e.flatPrice)} flat`
+                    : `${formatNZD(e.pricePerDay ?? 0)}/day`}
+                </span>
+              </div>
+
+              {checked && (
+                <div className="flex items-center justify-between gap-3 border-t border-fog/80 pt-2.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold uppercase tracking-wide text-stone">
+                      Qty
+                    </span>
+                    <div className="inline-flex items-center rounded-lg border border-fog bg-white">
+                      <button
+                        type="button"
+                        aria-label={`Decrease ${e.name} quantity`}
+                        onClick={() => setQuantity(e.id, qty - 1)}
+                        disabled={qty <= 1}
+                        className="px-2 py-1 font-mono font-bold text-ink disabled:opacity-40"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        aria-label={`${e.name} quantity`}
+                        value={qty}
+                        onChange={(ev) => setQuantity(e.id, Number(ev.target.value))}
+                        className="w-11 border-x border-fog bg-white py-1 text-center font-mono text-xs font-semibold tabular-nums text-ink"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Increase ${e.name} quantity`}
+                        onClick={() => setQuantity(e.id, qty + 1)}
+                        disabled={qty >= 10}
+                        className="px-2 py-1 font-mono font-bold text-ink disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <span className="font-mono font-semibold tabular-nums text-ink">
+                    {formatNZD(lineTotal)}
+                  </span>
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
@@ -121,7 +188,9 @@ export function ExtrasForm({
           <p className="eyebrow">OUT-OF-HOURS FEES</p>
           <p className="mt-2 text-sm text-stone">
             We charge{" "}
-            <strong className="text-ink">{formatNZD(oohInfo.feePerEventCents)}</strong>{" "}
+            <strong className="font-mono tabular-nums text-ink">
+              {formatNZD(oohInfo.feePerEventCents)}
+            </strong>{" "}
             per pickup or return outside business hours.
           </p>
 
@@ -133,7 +202,7 @@ export function ExtrasForm({
                   <span className="font-medium">Pickup:</span> {oohInfo.pickupFormatted} (
                   {oohInfo.pickupLocationName})
                   {oohInfo.pickupOoh ? (
-                    <span className="block text-warning">
+                    <span className="block font-mono tabular-nums text-warning">
                       - outside hours, +{formatNZD(oohInfo.feePerEventCents)}
                     </span>
                   ) : (
@@ -144,7 +213,7 @@ export function ExtrasForm({
                   <span className="font-medium">Return:</span> {oohInfo.returnFormatted} (
                   {oohInfo.returnLocationName})
                   {oohInfo.returnOoh ? (
-                    <span className="block text-warning">
+                    <span className="block font-mono tabular-nums text-warning">
                       - outside hours, +{formatNZD(oohInfo.feePerEventCents)}
                     </span>
                   ) : (
@@ -152,91 +221,34 @@ export function ExtrasForm({
                   )}
                 </li>
               </ul>
-              {oohInfo.feeCents > 0 && (
-                <p className="mt-3 border-t border-fog pt-2 text-xs">
-                  <span className="text-stone">Total OOH fee: </span>
-                  <span className="price-mono font-semibold text-warning">
-                    {formatNZD(oohInfo.feeCents)}
-                  </span>
-                </p>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-fog bg-white p-3.5">
-              <p className="text-xs font-semibold text-ink">Our business hours</p>
-              {oohInfo.businessHoursDisplay.length === 0 ? (
-                <p className="mt-2 text-xs text-stone">
-                  Hours not configured - call us for pickup/return times.
-                </p>
-              ) : (
-                oohInfo.businessHoursDisplay.map((loc) => (
-                  <div key={loc.locationName} className="mt-2 first:mt-0">
-                    <p className="text-xs font-medium text-stone">{loc.locationName}</p>
-                    <ul className="mt-1 space-y-0.5 text-[11px] text-stone">
-                      {loc.days.map((d) => (
-                        <li key={d.label}>
-                          <span className="inline-block w-20">{d.label}</span>
-                          <span className="price-mono">{d.hours}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))
-              )}
             </div>
           </div>
-
-          <p className="mt-3 text-[11px] leading-relaxed text-stone">
-            To change your dates or times,{" "}
-            <a
-              href="/contact"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-rust hover:underline"
-            >
-              contact us
-            </a>{" "}
-            before your booking is confirmed.
-          </p>
         </div>
       )}
 
       {!hideContinueButton && (
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              startTransition(async () => {
-                const payload = Object.entries(sel).map(([extraId, quantity]) => ({
-                  extraId,
-                  quantity,
-                }));
-                const res = await updateExtras(bookingId, payload);
-                if (!res.ok) {
-                  setError(res.error);
-                  return;
-                }
-                router.push(`/booking/${bookingId}/details`);
-              });
-            }}
-            disabled={pending || saving}
-            className="rounded-xl bg-rust px-5 py-2.5 text-sm font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
-          >
-            {pending ? "Saving..." : "Continue"}
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-rust/30 bg-rust/10 px-3.5 py-2.5 text-xs font-medium text-rust-dark"
+        <button
+          type="button"
+          disabled={pending || saving}
+          onClick={() =>
+            startTransition(async () => {
+              const payload = Object.entries(sel)
+                .filter(([, qty]) => qty > 0)
+                .map(([extraId, quantity]) => ({ extraId, quantity }));
+              const res = await updateExtras(bookingId, payload);
+              if (!res.ok) {
+                setError(res.error);
+                return;
+              }
+              router.push(`/booking/${bookingId}/details`);
+            })
+          }
+          className="rounded-full bg-[#0B3048] px-6 py-2.5 text-sm font-semibold text-[#F2F0EA]"
         >
-          <span aria-hidden="true">✨</span>
-          <span>{error}</span>
-        </div>
+          {pending ? "Saving..." : "Continue"}
+        </button>
       )}
+      {error && <p className="text-xs text-error">{error}</p>}
     </div>
   );
 }

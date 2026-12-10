@@ -117,7 +117,7 @@ export function ReviewForm({
           }}
           rows={3}
           maxLength={500}
-          placeholder="E.g. travelling with a child, need a specific pickup time, etc."
+          placeholder="E.g. flight number (NZ123), travelling with a child, need a specific pickup time, etc."
           className="w-full rounded-xl border border-fog bg-bone px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
         />
         <p className="mt-1 text-[11px] text-stone">{notes.length}/500 characters</p>

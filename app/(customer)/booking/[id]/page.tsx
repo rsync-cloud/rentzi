@@ -61,6 +61,12 @@ export default async function BookingStep1({
     getBookingPricingForDisplay(id),
   ]);
 
+  const categories = await prisma.vehicleCategory.findMany({
+    where: { active: true },
+    orderBy: { defaultDailyRate: "asc" },
+    select: { id: true, name: true, defaultDailyRate: true },
+  });
+
   const tier = booking.insuranceTierId
     ? tiers.find((t) => t.id === booking.insuranceTierId) ?? null
     : null;
@@ -179,6 +185,7 @@ export default async function BookingStep1({
           returnLocation={booking.returnLocation}
           insuranceTier={tier}
           breakdown={_pricing?.breakdown}
+          categories={categories}
           allowModify
         />
       </div>

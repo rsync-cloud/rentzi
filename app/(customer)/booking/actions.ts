@@ -213,7 +213,17 @@ async function reloadWithPricing(bookingId: string, overrides?: {
     extras: currentExtras,
     promoCode: effectivePromoCode,
     customerId: booking.customerId,
-    hasSecondDriver: booking.hasSecondDriver ?? false,
+    hasSecondDriver: Boolean(booking.hasSecondDriver || (Array.isArray((booking as any).additionalDriversJson) && (booking as any).additionalDriversJson.length > 0)),
+    additionalDriverCount: (() => {
+      const raw = booking.driver2Json as Record<string, unknown> | null;
+      if (raw && Array.isArray(raw._extraDrivers)) {
+        return Math.max(booking.hasSecondDriver ? 1 : 0, raw._extraDrivers.length);
+      }
+      if (raw && typeof raw._driverCount === "number" && Number.isFinite(raw._driverCount)) {
+        return Math.max(0, Math.min(5, Math.round(raw._driverCount)));
+      }
+      return booking.hasSecondDriver ? 1 : 0;
+    })(),
     now: new Date(),
   });
 
@@ -418,6 +428,7 @@ export async function updateDriverDetails(
   driverInput: unknown,
   driver2Input?: unknown,
   smsOptIn: boolean = false,
+  additionalDriversInput?: unknown,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const access = await requireBookingAccess(bookingId);
   if (!access) return { ok: false, error: "Access expired." };
@@ -439,6 +450,18 @@ export async function updateDriverDetails(
     }
     d2 = parsed2.data;
   }
+
+  const parsedExtraDrivers = z
+    .array(schema)
+    .max(5)
+    .optional()
+    .safeParse(additionalDriversInput);
+  if (!parsedExtraDrivers.success) {
+    return { ok: false, error: "Invalid additional driver details." };
+  }
+  const extraDrivers = parsedExtraDrivers.data ?? [];
+  const primaryExtraDriver = d2 ?? extraDrivers[0] ?? null;
+  const totalAdditionalDrivers = (d2 ? 1 : 0) + (d2 ? extraDrivers.length : extraDrivers.length);
 
   // If a signed-in user is making this booking, ALWAYS link to their
   // customer record - the driver-form email is used for confirmation
@@ -535,12 +558,25 @@ export async function updateDriverDetails(
       driverJson: Object.fromEntries(
         Object.entries(d).filter(([_, v]) => v !== ""),
       ) as any,
-      driver2Json: d2
-        ? (Object.fromEntries(
-            Object.entries(d2 as Record<string, string>).filter(([_, v]) => v !== ""),
-          ) as any)
-        : null,
-      hasSecondDriver: !!d2,
+      driver2Json:
+        totalAdditionalDrivers > 0
+          ? ({
+              ...(primaryExtraDriver
+                ? Object.fromEntries(
+                    Object.entries(primaryExtraDriver as Record<string, string>).filter(
+                      ([_, v]) => v !== "",
+                    ),
+                  )
+                : {}),
+              _driverCount: totalAdditionalDrivers,
+              _extraDrivers: (d2 ? [d2, ...extraDrivers] : extraDrivers).map((drv) =>
+                Object.fromEntries(
+                  Object.entries(drv as Record<string, string>).filter(([_, v]) => v !== ""),
+                ),
+              ),
+            } as any)
+          : null,
+      hasSecondDriver: totalAdditionalDrivers > 0,
       smsOptIn,
     },
   });
@@ -1108,6 +1144,148 @@ export async function updateReturnLocation(
   });
 
   revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/payment`);
+  return { ok: true, total: r.pricing.total };
+}
+
+
+export async function updateBookingCategory(
+  bookingId: string,
+  newCategoryId: string,
+): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+
+  if (access.status !== "Draft" && access.status !== "Reserved") {
+    return { ok: false, error: "This booking can no longer be modified." };
+  }
+
+  const parsedId = z.string().min(1).max(120).safeParse(newCategoryId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Select a valid vehicle category." };
+  }
+
+  const [booking, targetCategory] = await Promise.all([
+    prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        vehicle: true,
+        category: true,
+        pickupLocation: true,
+        returnLocation: true,
+      },
+    }),
+    prisma.vehicleCategory.findUnique({
+      where: { id: parsedId.data },
+    }),
+  ]);
+
+  if (!booking) return { ok: false, error: "Booking not found." };
+  if (!targetCategory || !targetCategory.active) {
+    return { ok: false, error: "Selected vehicle category is unavailable." };
+  }
+
+  const shouldUnassignVehicle =
+    Boolean(booking.vehicleId) &&
+    booking.vehicle?.categoryId !== undefined &&
+    booking.vehicle.categoryId !== targetCategory.id;
+
+  const isOneWay = booking.pickupLocationId !== booking.returnLocationId;
+  const nextReturnLocationId =
+    isOneWay && !targetCategory.oneWayEligible
+      ? booking.pickupLocationId
+      : booking.returnLocationId;
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      categoryId: targetCategory.id,
+      ...(shouldUnassignVehicle ? { vehicleId: null } : {}),
+      returnLocationId: nextReturnLocationId,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
+    },
+  });
+
+  const r = await reloadWithPricing(bookingId);
+  if (!r) return { ok: false, error: "Could not recalculate pricing for the new category." };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      baseAmount: r.pricing.baseAmount,
+      lengthDiscount: r.pricing.lengthDiscount,
+      promoDiscount: r.pricing.promoDiscount,
+      appliedDiscountKind: r.pricing.appliedDiscountKind,
+      appliedDiscountLabel: r.pricing.appliedDiscountLabel,
+      appliedDiscountAmount: r.pricing.appliedDiscountAmount,
+      extrasAmount: r.pricing.extrasAmount,
+      insuranceAmount: r.pricing.insuranceAmount,
+      oneWayFee: r.pricing.oneWayFee,
+      outOfHoursFee: r.pricing.outOfHoursFee,
+      gstAmount: r.pricing.gstAmount,
+      totalAmount: r.pricing.total,
+    },
+  });
+
+  revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/details`);
+  revalidatePath(`/booking/${bookingId}/payment`);
+  revalidatePath(`/booking/${bookingId}/receipt`);
+  return { ok: true, total: r.pricing.total };
+}
+
+
+export async function setAdditionalDriverCount(
+  bookingId: string,
+  rawCount: number,
+): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  const access = await requireBookingAccess(bookingId);
+  if (!access) return { ok: false, error: "Access expired." };
+  if (access.status !== "Draft" && access.status !== "Reserved") {
+    return { ok: false, error: "This booking can no longer be modified." };
+  }
+
+  const parsed = z.number().int().min(0).max(5).safeParse(rawCount);
+  if (!parsed.success) {
+    return { ok: false, error: "Additional driver count must be between 0 and 5." };
+  }
+  const count = parsed.data;
+  const existing = (access.driver2Json as Record<string, unknown> | null) ?? {};
+  const existingList = Array.isArray(existing._extraDrivers) ? existing._extraDrivers : [];
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      hasSecondDriver: count > 0,
+      driver2Json:
+        count > 0
+          ? ({
+              ...existing,
+              _driverCount: count,
+              _extraDrivers: existingList.slice(0, count),
+            } as any)
+          : null,
+    },
+  });
+
+  const r = await reloadWithPricing(bookingId);
+  if (!r) return { ok: false, error: "Booking not found." };
+
+  await prisma.booking.update({
+    where: { id: bookingId },
+    data: {
+      extrasAmount: r.pricing.extrasAmount,
+      gstAmount: r.pricing.gstAmount,
+      outOfHoursFee: r.pricing.outOfHoursFee,
+      totalAmount: r.pricing.total,
+      acceptedTermsAt: null,
+      acceptedCancellationAt: null,
+    },
+  });
+
+  revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/details`);
   revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true, total: r.pricing.total };
 }

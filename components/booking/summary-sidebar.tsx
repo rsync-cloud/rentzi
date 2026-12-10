@@ -8,7 +8,7 @@ import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { DatePicker } from "@/components/customer/date-picker";
 import { TimePicker } from "@/components/customer/time-picker";
 import { CustomDropdown } from "@/components/customer/custom-dropdown";
-import { updateBookingRentalDetails } from "@/app/(customer)/booking/actions";
+import { updateBookingRentalDetails, updateBookingCategory } from "@/app/(customer)/booking/actions";
 import { PromoCodeForm } from "@/components/booking/promo-code-form";
 
 function computeRentalDays(pickupDate: Date, returnDate: Date): number {
@@ -25,6 +25,7 @@ type Props = {
   returnLocation: Location;
   insuranceTier: InsuranceTier | null;
   breakdown?: { label: string; amount: number }[];
+  categories?: { id: string; name: string; defaultDailyRate: number }[];
   allowModify?: boolean;
 };
 
@@ -49,6 +50,7 @@ export function SummarySidebar({
   returnLocation,
   insuranceTier,
   breakdown,
+  categories = [],
   allowModify = false,
 }: Props) {
   const router = useRouter();
@@ -56,6 +58,9 @@ export function SummarySidebar({
   const [isPending, startTransition] = useTransition();
   const [editError, setEditError] = useState<string | null>(null);
 
+  const [editCategoryId, setEditCategoryId] = useState(
+    category?.id ?? vehicle?.categoryId ?? "",
+  );
   const [editPickupLoc, setEditPickupLoc] = useState(pickupLocation.name);
   const [editReturnLoc, setEditReturnLoc] = useState(returnLocation.name);
   const [editPickupDate, setEditPickupDate] = useState(() => toNzIsoDate(booking.pickupDate));
@@ -88,6 +93,7 @@ export function SummarySidebar({
 
   function openEditor() {
     setEditError(null);
+    setEditCategoryId(category?.id ?? vehicle?.categoryId ?? "");
     setEditPickupLoc(pickupLocation.name);
     setEditReturnLoc(returnLocation.name);
     setEditPickupDate(toNzIsoDate(booking.pickupDate));
@@ -107,6 +113,14 @@ export function SummarySidebar({
     }
 
     startTransition(async () => {
+      const currentCatId = category?.id ?? vehicle?.categoryId ?? "";
+      if (editCategoryId && editCategoryId !== currentCatId) {
+        const catRes = await updateBookingCategory(booking.id, editCategoryId);
+        if (!catRes.ok) {
+          setEditError(catRes.error);
+          return;
+        }
+      }
       const res = await updateBookingRentalDetails(booking.id, {
         pickupLocationName: editPickupLoc,
         returnLocationName: editReturnLoc,
@@ -125,13 +139,17 @@ export function SummarySidebar({
   }
 
   return (
-    <aside className="h-fit space-y-4 rounded-2xl border border-fog bg-white p-6 shadow-md lg:sticky lg:top-24">
+    <aside
+      className="h-fit space-y-4 rounded-2xl border border-fog bg-white p-6 font-sans shadow-md sticky top-20 z-20 lg:fixed lg:right-6 lg:top-24 lg:z-30 lg:max-h-[calc(100vh-7rem)] lg:w-[360px] lg:overflow-y-auto"
+    >
       <div className="border-b border-fog pb-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="eyebrow">YOUR RENTAL</p>
-          <span className="price-mono rounded-full bg-bone px-2.5 py-0.5 text-[11px] font-medium text-stone">
-            {booking.reference}
-          </span>
+          <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink">
+            YOUR RENTAL
+          </p>
+            <span className="rounded-full bg-bone px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-stone">
+              {booking.reference}
+            </span>
         </div>
         <p className="mt-2 font-display text-xl font-semibold text-ink">
           {titleText}{" "}
@@ -150,7 +168,7 @@ export function SummarySidebar({
                 Pickup
               </p>
               <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.pickupDate)}</p>
-              <p className="price-mono text-stone">{fmtNZTime(booking.pickupDate)}</p>
+              <p className="font-mono tabular-nums text-stone">{fmtNZTime(booking.pickupDate)}</p>
               <p className="mt-0.5 font-medium text-bush">📍 {pickupLocation.name}</p>
             </div>
             <div className="border-l border-fog pl-3">
@@ -158,7 +176,7 @@ export function SummarySidebar({
                 Return
               </p>
               <p className="mt-1 font-semibold text-ink">{fmtNZ(booking.returnDate)}</p>
-              <p className="price-mono text-stone">{fmtNZTime(booking.returnDate)}</p>
+              <p className="font-mono tabular-nums text-stone">{fmtNZTime(booking.returnDate)}</p>
               <p className="mt-0.5 font-medium text-bush">📍 {returnLocation.name}</p>
             </div>
           </div>
@@ -183,7 +201,7 @@ export function SummarySidebar({
                   d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"
                 />
               </svg>
-              <span>Modify dates, time or location</span>
+              <span>Modify car category, dates or location</span>
             </button>
           )}
         </div>
@@ -209,6 +227,22 @@ export function SummarySidebar({
           </div>
 
           <div className="grid grid-cols-1 gap-2.5">
+            {categories.length > 0 && (
+              <div>
+                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
+                  Car category
+                </span>
+                <CustomDropdown
+                  ariaLabel="Car category"
+                  value={editCategoryId}
+                  onChange={setEditCategoryId}
+                  options={categories.map((c) => ({
+                    value: c.id,
+                    label: `${c.name} (${formatNZD(c.defaultDailyRate)}/day)`,
+                  }))}
+                />
+              </div>
+            )}
             <div>
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone">
                 Pickup location
@@ -323,7 +357,7 @@ export function SummarySidebar({
 
       <div className="flex items-center justify-between text-xs">
         <span className="text-stone">Rental duration</span>
-        <span className="price-mono rounded-full bg-bone px-2.5 py-0.5 font-semibold text-ink">
+        <span className="font-mono tabular-nums rounded-full bg-bone px-2.5 py-0.5 font-semibold text-ink">
           {days} {days === 1 ? "day" : "days"}
         </span>
       </div>
@@ -345,7 +379,7 @@ export function SummarySidebar({
                 <div key={`${row.label}-${idx}`} className="flex justify-between py-0.5">
                   <span className="text-stone">{displayLabel}</span>
                   <span
-                    className={`price-mono font-medium ${
+                    className={`font-mono tabular-nums font-medium ${
                       row.amount < 0 ? "text-success" : "text-ink"
                     }`}
                   >
@@ -359,7 +393,7 @@ export function SummarySidebar({
               <div className="flex justify-between py-0.5">
                 <span className="italic text-stone">Price adjustment</span>
                 <span
-                  className={`price-mono font-medium ${
+                  className={`font-mono tabular-nums font-medium ${
                     reconcileGap < 0 ? "text-success" : "text-ink"
                   }`}
                 >
@@ -375,7 +409,7 @@ export function SummarySidebar({
               <span className="text-stone">
                 Base rate x {days} {days === 1 ? "day" : "days"}
               </span>
-              <span className="price-mono font-medium text-ink">
+              <span className="font-mono tabular-nums font-medium text-ink">
                 {formatNZD(booking.baseAmount)}
               </span>
             </div>
@@ -384,7 +418,7 @@ export function SummarySidebar({
                 <span className="text-stone">
                   {booking.appliedDiscountLabel ?? "Discount"}
                 </span>
-                <span className="price-mono font-medium text-success">
+                <span className="font-mono tabular-nums font-medium text-success">
                   -{formatNZD(booking.appliedDiscountAmount)}
                 </span>
               </div>
@@ -392,7 +426,7 @@ export function SummarySidebar({
             {booking.extrasAmount > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">Extras</span>
-                <span className="price-mono font-medium text-ink">
+                <span className="font-mono tabular-nums font-medium text-ink">
                   {formatNZD(booking.extrasAmount)}
                 </span>
               </div>
@@ -400,7 +434,7 @@ export function SummarySidebar({
             {booking.insuranceAmount > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">Cover</span>
-                <span className="price-mono font-medium text-ink">
+                <span className="font-mono tabular-nums font-medium text-ink">
                   {formatNZD(booking.insuranceAmount)}
                 </span>
               </div>
@@ -408,7 +442,7 @@ export function SummarySidebar({
             {booking.oneWayFee > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">Different Return Location fee</span>
-                <span className="price-mono font-medium text-ink">
+                <span className="font-mono tabular-nums font-medium text-ink">
                   {formatNZD(booking.oneWayFee)}
                 </span>
               </div>
@@ -416,7 +450,7 @@ export function SummarySidebar({
             {booking.outOfHoursFee > 0 && (
               <div className="flex justify-between py-0.5">
                 <span className="text-stone">Out-of-hours fee</span>
-                <span className="price-mono font-medium text-ink">
+                <span className="font-mono tabular-nums font-medium text-ink">
                   {formatNZD(booking.outOfHoursFee)}
                 </span>
               </div>
@@ -434,11 +468,11 @@ export function SummarySidebar({
       <div className="border-t border-fog pt-4">
         <div className="flex items-baseline justify-between">
           <span className="text-sm font-semibold text-ink">Total (NZD)</span>
-          <span className="price-mono text-2xl font-semibold text-rust">
+          <span className="font-mono tabular-nums text-2xl font-semibold text-rust">
             {formatNZD(booking.totalAmount)}
           </span>
         </div>
-        <p className="price-mono mt-1 text-[11px] text-stone">
+        <p className="font-mono tabular-nums mt-1 text-[11px] text-stone">
           Includes 15% GST ({formatNZD(booking.gstAmount)})
         </p>
       </div>

@@ -6,8 +6,9 @@ import { DatePicker } from "@/components/customer/date-picker";
 import { CustomDropdown } from "@/components/customer/custom-dropdown";
 import {
   updateDriverDetails,
-  setSecondDriver,
+  setAdditionalDriverCount,
 } from "@/app/(customer)/booking/actions";
+import { formatNZD } from "@/lib/format";
 
 const LICENCE_CLASSES = ["Full", "Restricted", "International"] as const;
 const MIN_DRIVER_AGE = 20;
@@ -28,6 +29,78 @@ export type ProfileDefaults = {
   postcode: string;
   country: string;
 };
+
+type ExtraDriverState = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  dob: string;
+  licenceNumber: string;
+  licenceCountry: string;
+  licenceClass: string;
+  licenceExpiry: string;
+  address1: string;
+  address2: string;
+  city: string;
+  postcode: string;
+  country: string;
+};
+
+function emptyExtraDriver(): ExtraDriverState {
+  return {
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    dob: "",
+    licenceNumber: "",
+    licenceCountry: "NZ",
+    licenceClass: "",
+    licenceExpiry: "",
+    address1: "",
+    address2: "",
+    city: "",
+    postcode: "",
+    country: "NZ",
+  };
+}
+
+function hydrateExtraDrivers(raw: Record<string, unknown> | null): ExtraDriverState[] {
+  if (!raw) return [];
+  if (Array.isArray(raw._extraDrivers) && raw._extraDrivers.length > 0) {
+    return raw._extraDrivers.slice(0, 5).map((item) => {
+      const rec = (item ?? {}) as Record<string, string>;
+      return {
+        ...emptyExtraDriver(),
+        ...rec,
+        licenceCountry: rec.licenceCountry || "NZ",
+        country: rec.country || "NZ",
+      };
+    });
+  }
+  const hasAny =
+    typeof raw.firstName === "string" ||
+    typeof raw.lastName === "string" ||
+    typeof raw.licenceNumber === "string";
+  if (hasAny) {
+    const rec = raw as Record<string, string>;
+    return [
+      {
+        ...emptyExtraDriver(),
+        ...rec,
+        licenceCountry: rec.licenceCountry || "NZ",
+        country: rec.country || "NZ",
+      },
+    ];
+  }
+  if (typeof raw._driverCount === "number" && raw._driverCount > 0) {
+    return Array.from({ length: Math.min(5, Math.round(raw._driverCount)) }, () =>
+      emptyExtraDriver(),
+    );
+  }
+  return [];
+}
 
 function maxDob20YearsAgo(): string {
   const d = new Date();
@@ -54,15 +127,19 @@ function FormField({
   required = true,
   optional = false,
   defaultVal,
+  value,
+  onChange,
   hint,
   ...rest
 }: {
   label: string;
-  name: string;
+  name?: string;
   type?: string;
   required?: boolean;
   optional?: boolean;
   defaultVal?: string;
+  value?: string;
+  onChange?: (val: string) => void;
   hint?: string;
   [key: string]: unknown;
 }) {
@@ -78,25 +155,16 @@ function FormField({
         name={name}
         type={type}
         required={isRequired}
-        defaultValue={defaultVal}
+        {...(value !== undefined
+          ? {
+              value,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange?.(e.target.value),
+            }
+          : { defaultValue: defaultVal })}
         className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
         {...rest}
       />
     </label>
-  );
-}
-
-function CuteErrorBanner({ message }: { message: string }) {
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-2.5 rounded-xl border border-rust/30 bg-rust/10 px-4 py-3 text-xs font-medium text-rust-dark"
-    >
-      <span aria-hidden="true" className="mt-0.5 text-sm leading-none">
-        ✨
-      </span>
-      <span>{message}</span>
-    </div>
   );
 }
 
@@ -105,21 +173,27 @@ export function DriverForm({
   smsAvailable,
   profileDefaults,
   initial,
+  additionalDriverDailyRate = 1000,
+  days = 1,
 }: {
   bookingId: string;
   smsAvailable: boolean;
   profileDefaults: ProfileDefaults | null;
   initial: {
     driver: Record<string, string>;
-    driver2: Record<string, string> | null;
+    driver2: Record<string, unknown> | null;
     smsOptIn?: boolean;
   };
+  additionalDriverDailyRate?: number;
+  days?: number;
 }) {
   const router = useRouter();
-  const [showSecond, setShowSecond] = useState(!!initial.driver2);
+  const [extraDrivers, setExtraDrivers] = useState<ExtraDriverState[]>(() =>
+    hydrateExtraDrivers(initial.driver2),
+  );
   const [smsOptIn, setSmsOptIn] = useState(initial.smsOptIn ?? false);
+  const [updatingCount, setUpdatingCount] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
   const mergedDriver: Record<string, string> = {};
@@ -145,14 +219,10 @@ export function DriverForm({
     mergedDriver[f] = saved || fromProfile;
   }
   const d = mergedDriver;
-  const d2 = initial.driver2 ?? {};
 
   const [d1Dob, setD1Dob] = useState(d.dob ?? "");
   const [d1Expiry, setD1Expiry] = useState(d.licenceExpiry ?? "");
   const [d1LicenceClass, setD1LicenceClass] = useState(d.licenceClass ?? "");
-  const [d2Dob, setD2Dob] = useState(d2.dob ?? "");
-  const [d2Expiry, setD2Expiry] = useState(d2.licenceExpiry ?? "");
-  const [d2LicenceClass, setD2LicenceClass] = useState(d2.licenceClass ?? "");
 
   const maxDob = maxDob20YearsAgo();
   const minExpiry = tomorrowLocal();
@@ -167,6 +237,33 @@ export function DriverForm({
     return out;
   }
 
+  async function handleDriverCountChange(nextCount: number) {
+    const clamped = Math.max(0, Math.min(5, Math.round(nextCount)));
+    const prev = extraDrivers;
+    const nextList =
+      clamped > prev.length
+        ? [...prev, ...Array.from({ length: clamped - prev.length }, () => emptyExtraDriver())]
+        : prev.slice(0, clamped);
+
+    setExtraDrivers(nextList);
+    setUpdatingCount(true);
+    setError(null);
+    const res = await setAdditionalDriverCount(bookingId, clamped);
+    setUpdatingCount(false);
+    if (!res.ok) {
+      setExtraDrivers(prev);
+      setError(res.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  function updateExtraField(index: number, key: keyof ExtraDriverState, val: string) {
+    setExtraDrivers((list) =>
+      list.map((item, idx) => (idx === index ? { ...item, [key]: val } : item)),
+    );
+  }
+
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -179,17 +276,14 @@ export function DriverForm({
       return;
     }
 
-    let driver2: Record<string, string> | undefined;
-    if (showSecond) {
-      driver2 = extract(form, "d2_");
-      driver2.dob = d2Dob;
-      driver2.licenceExpiry = d2Expiry;
-      if (Object.keys(driver2).length === 0) {
-        setError("Please fill in the second driver details or uncheck the option.");
+    for (let i = 0; i < extraDrivers.length; i++) {
+      const drv = extraDrivers[i];
+      if (!drv.firstName.trim() || !drv.lastName.trim() || !drv.licenceNumber.trim()) {
+        setError(`Please fill in first name, last name, and licence number for Additional driver #${i + 1}.`);
         return;
       }
-      if (d2Dob && d2Dob > maxDob) {
-        setError(`Second driver needs to be at least ${MIN_DRIVER_AGE} years old.`);
+      if (drv.dob && drv.dob > maxDob) {
+        setError(`Additional driver #${i + 1} needs to be at least ${MIN_DRIVER_AGE} years old.`);
         return;
       }
     }
@@ -199,8 +293,9 @@ export function DriverForm({
       const res = await updateDriverDetails(
         bookingId,
         driver,
-        driver2,
+        undefined,
         smsAvailable ? smsOptIn : false,
+        extraDrivers,
       );
       if (!res.ok) {
         setError(res.error);
@@ -211,19 +306,11 @@ export function DriverForm({
     });
   }
 
-  async function onToggleSecond(enabled: boolean) {
-    setShowSecond(enabled);
-    const res = await setSecondDriver(bookingId, enabled);
-    if (!res.ok) {
-      setError(res.error);
-      setShowSecond(!enabled);
-      return;
-    }
-    router.refresh();
-  }
+  const safeDays = Math.max(1, days);
+  const perDriverTotal = additionalDriverDailyRate * safeDays;
 
   return (
-    <form noValidate onSubmit={submit} className="space-y-6">
+    <form noValidate onSubmit={submit} className="space-y-6 font-sans">
       <fieldset className="rounded-2xl border border-fog bg-bone/35 p-5 sm:p-6">
         <legend className="rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-ink">
           Primary driver
@@ -326,33 +413,95 @@ export function DriverForm({
         </label>
       )}
 
-      <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-fog bg-bone/50 px-4 py-3 text-sm font-medium text-ink">
-        <input
-          type="checkbox"
-          checked={showSecond}
-          onChange={(e) => onToggleSecond(e.target.checked)}
-          className="h-4 w-4 accent-rust"
-        />
-        <span>Add a second driver ($10/day)</span>
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-fog bg-bone/50 px-4 py-3.5">
+        <div>
+          <p className="text-sm font-semibold text-ink">
+            Additional drivers ({formatNZD(additionalDriverDailyRate)}/day each)
+          </p>
+          <p className="text-xs text-stone">
+            Add up to 5 extra drivers ·{" "}
+            <span className="font-mono tabular-nums">
+              {formatNZD(perDriverTotal)} per driver
+            </span>{" "}
+            for {safeDays} day{safeDays === 1 ? "" : "s"}
+          </p>
+        </div>
 
-      {showSecond && (
-        <fieldset className="rounded-2xl border border-fog bg-bone/35 p-5 sm:p-6">
-          <legend className="rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-ink">
-            Second driver
+        <div className="flex items-center gap-2.5">
+          <div className="inline-flex items-center rounded-xl border border-fog bg-white">
+            <button
+              type="button"
+              aria-label="Decrease additional drivers"
+              disabled={updatingCount || extraDrivers.length <= 0}
+              onClick={() => handleDriverCountChange(extraDrivers.length - 1)}
+              className="px-3 py-1.5 font-mono text-sm font-bold text-ink disabled:opacity-40"
+            >
+              -
+            </button>
+            <span
+              aria-live="polite"
+              className="min-w-[2.5rem] border-x border-fog px-2.5 py-1.5 text-center font-mono text-sm font-semibold tabular-nums text-ink"
+            >
+              {extraDrivers.length}
+            </span>
+            <button
+              type="button"
+              aria-label="Increase additional drivers"
+              disabled={updatingCount || extraDrivers.length >= 5}
+              onClick={() => handleDriverCountChange(extraDrivers.length + 1)}
+              className="px-3 py-1.5 font-mono text-sm font-bold text-ink disabled:opacity-40"
+            >
+              +
+            </button>
+          </div>
+          {extraDrivers.length > 0 && (
+            <span className="rounded-full bg-[#0B3048] px-3 py-1 font-mono text-xs font-semibold tabular-nums text-[#F2F0EA]">
+              {formatNZD(perDriverTotal * extraDrivers.length)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {extraDrivers.map((drv, idx) => (
+        <fieldset
+          key={idx}
+          className="rounded-2xl border border-fog bg-bone/35 p-5 sm:p-6"
+        >
+          <legend className="flex items-center gap-2 rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-ink">
+            <span>Additional driver #{idx + 1}</span>
+            <button
+              type="button"
+              onClick={() => handleDriverCountChange(extraDrivers.length - 1)}
+              className="ml-1 text-[11px] font-medium normal-case text-rust hover:underline"
+            >
+              Remove
+            </button>
           </legend>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <FormField label="First name" name="d2_firstName" defaultVal={d2.firstName} maxLength={50} />
-            <FormField label="Last name" name="d2_lastName" defaultVal={d2.lastName} maxLength={50} />
-            <FormField label="Email" name="d2_email" type="email" defaultVal={d2.email} />
+            <FormField
+              label="First name"
+              value={drv.firstName}
+              onChange={(v) => updateExtraField(idx, "firstName", v)}
+              maxLength={50}
+            />
+            <FormField
+              label="Last name"
+              value={drv.lastName}
+              onChange={(v) => updateExtraField(idx, "lastName", v)}
+              maxLength={50}
+            />
+            <FormField
+              label="Email"
+              type="email"
+              value={drv.email}
+              onChange={(v) => updateExtraField(idx, "email", v)}
+            />
             <FormField
               label="Phone"
-              name="d2_phone"
               type="tel"
-              defaultVal={d2.phone}
+              value={drv.phone}
+              onChange={(v) => updateExtraField(idx, "phone", v)}
               maxLength={30}
-              pattern="\+?[0-9][0-9\s\-()]{6,25}"
-              title="Enter a valid phone number (e.g. +64 21 123 4567 or 021 123 4567)"
             />
 
             <div>
@@ -360,19 +509,19 @@ export function DriverForm({
                 Date of birth <span className="text-stone/70">({MIN_DRIVER_AGE}+)</span>
               </span>
               <DatePicker
-                value={d2Dob}
-                onChange={setD2Dob}
+                value={drv.dob}
+                onChange={(v) => updateExtraField(idx, "dob", v)}
                 max={maxDob}
-                fallbackViewIso={d2Dob || defaultAdultDob()}
-                ariaLabel="Second driver date of birth"
+                fallbackViewIso={drv.dob || defaultAdultDob()}
+                ariaLabel={`Additional driver ${idx + 1} date of birth`}
                 mode="dob"
               />
             </div>
 
             <FormField
               label="Licence number"
-              name="d2_licenceNumber"
-              defaultVal={d2.licenceNumber}
+              value={drv.licenceNumber}
+              onChange={(v) => updateExtraField(idx, "licenceNumber", v)}
               maxLength={20}
               placeholder="e.g. AB123456"
               minLength={5}
@@ -380,19 +529,18 @@ export function DriverForm({
 
             <FormField
               label="Licence country"
-              name="d2_licenceCountry"
               optional
-              defaultVal={d2.licenceCountry ?? "NZ"}
+              value={drv.licenceCountry}
+              onChange={(v) => updateExtraField(idx, "licenceCountry", v)}
               maxLength={50}
             />
 
             <div>
               <span className="mb-1.5 block text-xs font-medium text-stone">Licence class</span>
               <CustomDropdown
-                name="d2_licenceClass"
-                ariaLabel="Second driver licence class"
-                value={d2LicenceClass}
-                onChange={setD2LicenceClass}
+                ariaLabel={`Additional driver ${idx + 1} licence class`}
+                value={drv.licenceClass}
+                onChange={(v) => updateExtraField(idx, "licenceClass", v)}
                 options={[
                   { value: "", label: "(not specified)" },
                   ...LICENCE_CLASSES.map((c) => ({ value: c, label: c })),
@@ -405,23 +553,46 @@ export function DriverForm({
                 Licence expiry <span className="text-stone/70">(optional)</span>
               </span>
               <DatePicker
-                value={d2Expiry}
-                onChange={setD2Expiry}
+                value={drv.licenceExpiry}
+                onChange={(v) => updateExtraField(idx, "licenceExpiry", v)}
                 min={minExpiry}
-                fallbackViewIso={d2Expiry || minExpiry}
-                ariaLabel="Second driver licence expiry"
+                fallbackViewIso={drv.licenceExpiry || minExpiry}
+                ariaLabel={`Additional driver ${idx + 1} licence expiry`}
                 mode="pickup"
               />
             </div>
 
-            <FormField label="Address line 1" name="d2_address1" optional defaultVal={d2.address1} maxLength={200} />
-            <FormField label="Address line 2" name="d2_address2" required={false} defaultVal={d2.address2} maxLength={200} />
-            <FormField label="City" name="d2_city" optional defaultVal={d2.city} maxLength={100} />
-            <FormField label="Postcode" name="d2_postcode" optional defaultVal={d2.postcode} maxLength={20} />
-            <FormField label="Country" name="d2_country" optional defaultVal={d2.country ?? "NZ"} maxLength={50} />
+            <FormField
+              label="Address line 1"
+              optional
+              value={drv.address1}
+              onChange={(v) => updateExtraField(idx, "address1", v)}
+              maxLength={200}
+            />
+            <FormField
+              label="City"
+              optional
+              value={drv.city}
+              onChange={(v) => updateExtraField(idx, "city", v)}
+              maxLength={100}
+            />
+            <FormField
+              label="Postcode"
+              optional
+              value={drv.postcode}
+              onChange={(v) => updateExtraField(idx, "postcode", v)}
+              maxLength={20}
+            />
+            <FormField
+              label="Country"
+              optional
+              value={drv.country}
+              onChange={(v) => updateExtraField(idx, "country", v)}
+              maxLength={50}
+            />
           </div>
         </fieldset>
-      )}
+      ))}
 
       {error && (
         <div
@@ -429,20 +600,13 @@ export function DriverForm({
           className="rounded-2xl border-2 border-rust/40 bg-gradient-to-r from-rust/10 via-amber-500/10 to-bush/10 px-4 py-3.5 text-sm font-medium text-ink shadow-2xs"
         >
           <p className="font-semibold text-rust">{error}</p>
-          {Object.values(fieldErrors).length > 0 && (
-            <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-stone">
-              {Object.values(fieldErrors).map((msg) => (
-                <li key={msg}>{msg}</li>
-              ))}
-            </ul>
-          )}
         </div>
       )}
 
       <button
         type="submit"
-        disabled={pending}
-        className="rounded-full bg-rust px-6 py-2.5 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-60"
+        disabled={pending || updatingCount}
+        className="rounded-full bg-[#0B3048] px-6 py-2.5 text-sm font-semibold text-[#F2F0EA] shadow-2xs transition-colors hover:opacity-95 disabled:opacity-60"
       >
         {pending ? "Saving..." : "Continue"}
       </button>

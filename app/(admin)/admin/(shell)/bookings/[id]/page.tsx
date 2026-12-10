@@ -553,7 +553,7 @@ export default async function BookingDetailPage({
                     )}
                     {!isCancelled && overpaidAmount > 0 && (
                       <p className="mt-2.5 rounded-xl border border-amber-300 bg-amber-50/90 px-3 py-2 text-xs font-semibold text-amber-950">
-                        {overpaidNoticeMarker}: Paid amount ({formatNZD(booking.paidAmount)}) exceeds updated total ({formatNZD(booking.totalAmount)}) by {formatNZD(overpaidAmount)}. Review and process a partial refund if required.
+                        OVERPAYMENT — REFUND REVIEW: Paid amount ({formatNZD(booking.paidAmount)}) exceeds updated total ({formatNZD(booking.totalAmount)}) by {formatNZD(overpaidAmount)}. Review and process a partial refund if required.
                       </p>
                     )}
                   </div>

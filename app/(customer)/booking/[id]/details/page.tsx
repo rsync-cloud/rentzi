@@ -53,11 +53,25 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
     };
   }
 
+  const categories = await prisma.vehicleCategory.findMany({
+    where: { active: true },
+    orderBy: { defaultDailyRate: "asc" },
+    select: { id: true, name: true, defaultDailyRate: true },
+  });
+
   const tier = booking.insuranceTierId
     ? await prisma.insuranceTier.findUnique({ where: { id: booking.insuranceTierId } })
     : null;
 
-  const _pricing = await getBookingPricingForDisplay(id);
+  const [additionalDriverExtra, _pricing] = await Promise.all([
+    prisma.extra.findFirst({
+      where: { name: "Additional driver", active: true },
+      select: { pricePerDay: true },
+    }),
+    getBookingPricingForDisplay(id),
+  ]);
+  const { computeDays } = await import("@/lib/pricing");
+  const rentalDays = computeDays(booking.pickupDate, booking.returnDate);
 
   return (
     <div className="mx-auto max-w-[1520px] px-4 py-10 md:px-6 md:py-14">
@@ -78,9 +92,11 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
                 bookingId={booking.id}
                 smsAvailable={isSmsAvailable()}
                 profileDefaults={profileDefaults}
+                additionalDriverDailyRate={additionalDriverExtra?.pricePerDay ?? 1000}
+                days={rentalDays}
                 initial={{
                   driver: (booking.driverJson ?? {}) as Record<string, string>,
-                  driver2: (booking.driver2Json ?? null) as Record<string, string> | null,
+                  driver2: (booking.driver2Json ?? null) as Record<string, unknown> | null,
                   smsOptIn: booking.smsOptIn,
                 }}
               />
@@ -127,6 +143,8 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
           returnLocation={booking.returnLocation}
           insuranceTier={tier}
           breakdown={_pricing?.breakdown}
+          categories={categories}
+          allowModify
         />
       </div>
     </div>
