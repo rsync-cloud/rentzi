@@ -944,7 +944,13 @@ export async function updateBookingCategoryAndSendInvoice(input: {
 
   revalidatePath(`/admin/bookings/${booking.id}`);
   revalidatePath("/admin/bookings");
+  revalidatePath("/admin/bookings/unallocated");
   revalidatePath("/admin");
+  revalidatePath(`/booking/${booking.id}`);
+  revalidatePath(`/booking/${booking.id}/receipt`);
+  revalidatePath(`/booking/${booking.id}/details`);
+  revalidatePath(`/booking/${booking.id}/confirmation`);
+  revalidatePath("/account/bookings");
 
   return { ok: true, emailSent };
 }

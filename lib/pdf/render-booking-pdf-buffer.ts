@@ -158,10 +158,10 @@ export function renderBookingPdfBuffer(data: BookingPdfData): Buffer {
   text(
     mid,
     y,
-    `Category: ${data.vehicle.categoryName} | ${data.days} rental day${data.days === 1 ? "" : "s"}`,
-    "F1",
+    `Booked Category: ${data.vehicle.categoryName} | ${data.days} rental day${data.days === 1 ? "" : "s"}`,
+    "F2",
     8.5,
-    [0.35, 0.38, 0.37],
+    [0.1, 0.25, 0.2],
   );
   y -= 12;
 

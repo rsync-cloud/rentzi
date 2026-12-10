@@ -3,6 +3,19 @@ import type { Booking, VehicleCategory, Location } from "@prisma/client";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { formatNZD } from "@/lib/format";
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
 type CategoryUpdateEmailData = {
   booking: Booking;
   previousCategoryName: string;
@@ -20,16 +33,15 @@ export async function sendBookingCategoryUpdatedEmail({
   returnLocation,
   previousTotalAmount,
 }: CategoryUpdateEmailData) {
-  const to = booking.guestEmail;
-  if (!to) {
-    console.warn("[email] No guest email for booking", booking.reference);
+  const rawEmail = booking.guestEmail?.trim() ?? "";
+  if (!rawEmail || !isValidEmail(rawEmail)) {
     return { sent: false, reason: "missing_email" as const };
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const pdfUrl = booking.accessToken
-    ? `${appUrl}/api/bookings/${booking.id}/pdf?token=${encodeURIComponent(booking.accessToken)}&docType=invoice`
-    : `${appUrl}/booking/${booking.id}/receipt`;
+    ? `${appUrl}/api/bookings/${encodeURIComponent(booking.id)}/pdf?token=${encodeURIComponent(booking.accessToken)}&docType=invoice`
+    : `${appUrl}/booking/${encodeURIComponent(booking.id)}/receipt`;
 
   let attachments: { filename: string; content: Buffer }[] = [];
   try {
@@ -47,6 +59,14 @@ export async function sendBookingCategoryUpdatedEmail({
     console.error("[email] Updated invoice PDF generation failed:", err);
   }
 
+  const safeName = escapeHtml(booking.guestName?.trim() || "there");
+  const safeRef = escapeHtml(booking.reference);
+  const safePrevCat = escapeHtml(previousCategoryName);
+  const safeNewCat = escapeHtml(newCategory.name);
+  const safePickupLoc = escapeHtml(pickupLocation.name);
+  const safeReturnLoc = escapeHtml(returnLocation.name);
+  const safePdfUrl = escapeHtml(pdfUrl);
+
   const balanceDelta = booking.totalAmount - previousTotalAmount;
   const remainingBalance = Math.max(0, booking.totalAmount - booking.paidAmount);
   const refundDue = Math.max(0, booking.paidAmount - booking.totalAmount);
@@ -60,25 +80,25 @@ export async function sendBookingCategoryUpdatedEmail({
         Your vehicle category &amp; invoice have been updated
       </h1>
       <p style="color:#385163;line-height:1.6;margin:0 0 22px">
-        Hi ${booking.guestName ?? "there"} — your booking <strong style="font-family:ui-monospace,monospace;color:#0B3048">${booking.reference}</strong> has been updated from <strong>${previousCategoryName}</strong> to <strong>${newCategory.name}</strong>. Your updated PDF invoice is attached.
+        Hi ${safeName} — your booking <strong style="font-family:ui-monospace,monospace;color:#0B3048">${safeRef}</strong> has been updated from <strong>${safePrevCat}</strong> to <strong>${safeNewCat}</strong>. Your updated PDF invoice is attached.
       </p>
 
       <table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #D9D6CE">
         <tr>
           <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;color:#385163;font-size:13px">Previous category</td>
-          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right;color:#385163">${previousCategoryName}</td>
+          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right;color:#385163">${safePrevCat}</td>
         </tr>
         <tr>
           <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;color:#385163;font-size:13px">New category</td>
-          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right;font-weight:700;color:#0B3048">${newCategory.name} (${formatNZD(newCategory.defaultDailyRate)}/day)</td>
+          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right;font-weight:700;color:#0B3048">${safeNewCat} (${formatNZD(newCategory.defaultDailyRate)}/day)</td>
         </tr>
         <tr>
           <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;color:#385163;font-size:13px">Pickup</td>
-          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right">${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}<br><span style="color:#385163;font-size:12px">${pickupLocation.name}</span></td>
+          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right">${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}<br><span style="color:#385163;font-size:12px">${safePickupLoc}</span></td>
         </tr>
         <tr>
           <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;color:#385163;font-size:13px">Return</td>
-          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right">${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)}<br><span style="color:#385163;font-size:12px">${returnLocation.name}</span></td>
+          <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;text-align:right">${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)}<br><span style="color:#385163;font-size:12px">${safeReturnLoc}</span></td>
         </tr>
         <tr>
           <td style="padding:11px 12px;border-bottom:1px solid #D9D6CE;color:#385163;font-size:13px">Previous total</td>
@@ -103,20 +123,20 @@ export async function sendBookingCategoryUpdatedEmail({
       </table>
 
       <p style="margin:22px 0">
-        <a href="${pdfUrl}" style="display:inline-block;background:#0B3048;color:#F2F0EA;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:700">
+        <a href="${safePdfUrl}" style="display:inline-block;background:#0B3048;color:#F2F0EA;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:700">
           View Updated Invoice PDF
         </a>
       </p>
 
       <p style="color:#385163;font-size:13px;line-height:1.6;margin:14px 0 0">
-        Questions about your updated category or invoice? Reply to this email or contact our team with reference <strong>${booking.reference}</strong>.
+        Questions about your updated category or invoice? Reply to this email or contact our team with reference <strong>${safeRef}</strong>.
       </p>
     </div>
   `;
 
   const { error } = await getResend().emails.send({
     from: FROM_EMAIL,
-    to,
+    to: rawEmail,
     subject: `Updated Invoice · Rentzi booking ${booking.reference} (${newCategory.name})`,
     html,
     ...(attachments.length > 0 ? { attachments } : {}),
