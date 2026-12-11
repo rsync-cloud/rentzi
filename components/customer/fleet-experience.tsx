@@ -1,4 +1,5 @@
 "use client";
+import { SpecBadges } from "@/components/customer/spec-badges";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -355,17 +356,12 @@ export function FleetExperience({
                         </p>
                       )}
 
-                      <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-                        <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
-                          {cat.seats} seats
-                        </span>
-                        <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
-                          {cat.transmission}
-                        </span>
-                        <span className="rounded-md bg-bone px-2 py-1 font-medium text-ink">
-                          {cat.fuelType}
-                        </span>
-                      </div>
+                      <SpecBadges
+                        seats={cat.seats}
+                        transmission={cat.transmission}
+                        fuelType={cat.fuelType}
+                        pillClassName="inline-flex items-center gap-1.5 rounded-md bg-bone px-2.5 py-1 font-medium text-ink"
+                      />
 
                       {cat.branchNames.length > 0 && (
                         <p className="mt-2.5 text-[11px] text-stone">

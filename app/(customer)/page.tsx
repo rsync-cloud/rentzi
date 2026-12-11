@@ -1,3 +1,4 @@
+import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
 import Image from "next/image";
 import { SearchWidget } from "@/components/customer/search-widget";
@@ -253,17 +254,13 @@ export default async function HomePage() {
                       <p className="text-xs text-stone dark:text-slate-300">Or similar in category</p>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-                      <span className="rounded-full border border-white/80 dark:border-white/15 bg-white/80 dark:bg-[#0E3954]/85 px-2.5 py-1 font-medium text-[#0B3048] dark:text-[#F2F0EA]">
-                        {cat.seats} seats
-                      </span>
-                      <span className="rounded-full border border-white/80 dark:border-white/15 bg-white/80 dark:bg-[#0E3954]/85 px-2.5 py-1 font-medium text-[#0B3048] dark:text-[#F2F0EA]">
-                        {cat.transmission}
-                      </span>
-                      <span className="rounded-full border border-white/80 dark:border-white/15 bg-white/80 dark:bg-[#0E3954]/85 px-2.5 py-1 font-medium text-[#0B3048] dark:text-[#F2F0EA]">
-                        {cat.fuelType}
-                      </span>
-                    </div>
+                    <SpecBadges
+                      seats={cat.seats}
+                      transmission={cat.transmission}
+                      fuelType={cat.fuelType}
+                      pillClassName="inline-flex items-center gap-1.5 rounded-full border border-white/80 dark:border-white/15 bg-white/80 dark:bg-[#0E3954]/85 px-2.5 py-1 font-medium text-[#0B3048] dark:text-[#F2F0EA]"
+                      iconClassName="h-3.5 w-3.5 shrink-0 text-bush dark:text-emerald-300"
+                    />
 
                     <div className="mt-auto flex items-center justify-between gap-3 border-t border-black/5 pt-4">
                       <p className="price-mono text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">

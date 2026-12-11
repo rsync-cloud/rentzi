@@ -1,3 +1,4 @@
+import { SpecBadges } from "@/components/customer/spec-badges";
 import Image from "next/image";
 import Link from "next/link";
 import type { Vehicle, VehicleCategory, Location } from "@prisma/client";
@@ -54,17 +55,13 @@ export function VehicleCard({ vehicle }: { vehicle: V }) {
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5 text-xs text-stone">
-          <span className="rounded-md border border-fog/80 bg-bone/70 px-2 py-0.5">
-            {vehicle.seats} seats
-          </span>
-          <span className="rounded-md border border-fog/80 bg-bone/70 px-2 py-0.5">
-            {vehicle.transmission}
-          </span>
-          <span className="rounded-md border border-fog/80 bg-bone/70 px-2 py-0.5">
-            {vehicle.fuelType}
-          </span>
-        </div>
+        <SpecBadges
+          seats={vehicle.seats}
+          transmission={vehicle.transmission}
+          fuelType={vehicle.fuelType}
+          className="mt-3 flex flex-wrap gap-1.5 text-xs text-stone"
+          pillClassName="inline-flex items-center gap-1.5 rounded-md border border-fog/80 bg-bone/70 px-2 py-0.5"
+        />
 
         <div className="mt-auto flex items-center justify-between border-t border-fog/70 pt-4">
           <div>

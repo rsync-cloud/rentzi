@@ -1,3 +1,4 @@
+import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -300,17 +301,14 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                     </p>
                   )}
 
-                  <div className="mt-3.5 flex flex-wrap gap-1.5 text-xs">
-                    <span className="rounded-full bg-bone px-2.5 py-1 font-medium text-[#0F1217] dark:bg-[#1E2533] dark:text-slate-200">
-                      {slot.category.seats} seats
-                    </span>
-                    <span className="rounded-full bg-bone px-2.5 py-1 font-medium text-[#0F1217] dark:bg-[#1E2533] dark:text-slate-200">
-                      {slot.category.transmission}
-                    </span>
-                    <span className="rounded-full bg-bone px-2.5 py-1 font-medium text-[#0F1217] dark:bg-[#1E2533] dark:text-slate-200">
-                      {slot.category.fuelType}
-                    </span>
-                  </div>
+                  <SpecBadges
+                    seats={slot.category.seats}
+                    transmission={slot.category.transmission}
+                    fuelType={slot.category.fuelType}
+                    className="mt-3.5 flex flex-wrap gap-1.5 text-xs"
+                    pillClassName="inline-flex items-center gap-1.5 rounded-full bg-bone px-2.5 py-1 font-medium text-[#0F1217] dark:bg-[#1E2533] dark:text-slate-200"
+                    iconClassName="h-3.5 w-3.5 shrink-0 text-bush dark:text-emerald-400"
+                  />
 
                   <div className="mt-auto border-t border-fog pt-4 dark:border-white/10">
                     <div className="flex items-end justify-between gap-2">
