@@ -140,7 +140,7 @@ export function SummarySidebar({
 
   return (
     <aside
-      className="h-fit space-y-4 rounded-2xl border border-fog bg-white p-6 font-sans shadow-md sticky top-20 z-20 lg:fixed lg:right-6 lg:top-24 lg:z-30 lg:max-h-[calc(100vh-7rem)] lg:w-[360px] lg:overflow-y-auto"
+      className="h-fit space-y-4 rounded-2xl border border-fog bg-white p-6 font-sans shadow-md sticky top-20 z-20 lg:sticky lg:top-24 lg:self-start"
     >
       <div className="border-b border-fog pb-4">
         <div className="flex items-center justify-between gap-2">
@@ -391,7 +391,7 @@ export function SummarySidebar({
             })}
             {showReconcile && (
               <div className="flex justify-between py-0.5">
-                <span className="italic text-stone">Price adjustment</span>
+                <span className="text-stone">Updated rental rate difference</span>
                 <span
                   className={`font-mono tabular-nums font-medium ${
                     reconcileGap < 0 ? "text-success" : "text-ink"
