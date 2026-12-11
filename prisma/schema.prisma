@@ -144,10 +144,6 @@ model Vehicle {
   fuelType           String
   locationId         String
   status             String    @default("Available")
-  dailyRate          Int
-  weekendRate        Int?
-  weeklyRate         Int?
-  monthlyRate        Int?
   deposit            Int       @default(0)
   oneWayEligible     Boolean   @default(false)
   insuranceTiers     String[]  @default([])

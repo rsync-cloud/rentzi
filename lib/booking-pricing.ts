@@ -17,10 +17,7 @@ export async function getBookingPricingForDisplay(
   if (!booking) return null;
 
   const category = booking.category ?? booking.vehicle?.category ?? null;
-  const dailyRate =
-    category && category.defaultDailyRate > 0
-      ? category.defaultDailyRate
-      : (booking.vehicle?.dailyRate ?? 0);
+  const dailyRate = category?.defaultDailyRate ?? 0;
   const oneWayEligible =
     category?.oneWayEligible ?? booking.vehicle?.oneWayEligible ?? true;
 

@@ -82,7 +82,7 @@ export async function findAvailableVehicles(sp: SearchParams): Promise<Availabil
       status: "Available",
     },
     include: { category: true, location: true },
-    orderBy: { dailyRate: "asc" },
+    orderBy: { category: { defaultDailyRate: "asc" } },
   });
   if (candidates.length === 0) return empty;
 
@@ -176,7 +176,6 @@ export async function findAvailableCategories(
       select: {
         id: true,
         categoryId: true,
-        dailyRate: true,
         oneWayEligible: true,
         photos: true,
       },
@@ -242,12 +241,7 @@ export async function findAvailableCategories(
     const bookedCount = bookingCountByCategory.get(category.id) ?? 0;
     const availableCount = Math.max(0, totalFleetCount - bookedCount);
 
-    const minVehicleRate =
-      pool.length > 0 ? Math.min(...pool.map((v) => v.dailyRate)) : null;
-    const effectiveDailyRate =
-      category.defaultDailyRate > 0
-        ? category.defaultDailyRate
-        : (minVehicleRate ?? 0);
+    const effectiveDailyRate = category.defaultDailyRate;
 
     const oneWayEligible =
       pool.length > 0

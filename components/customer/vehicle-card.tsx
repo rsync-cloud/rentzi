@@ -69,7 +69,7 @@ export function VehicleCard({ vehicle }: { vehicle: V }) {
         <div className="mt-auto flex items-center justify-between border-t border-fog/70 pt-4">
           <div>
             <p className="price-mono text-lg font-semibold text-ink transition-colors duration-200 group-hover:text-rust">
-              {formatNZD(vehicle.dailyRate)}
+              {formatNZD(vehicle.category.defaultDailyRate)}
               <span className="ml-1 font-sans text-xs font-normal text-stone">/ day</span>
             </p>
             <p className="text-[11px] text-stone">GST included</p>

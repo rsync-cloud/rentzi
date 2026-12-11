@@ -531,7 +531,8 @@ export async function extendBooking(input: {
   const booking = await prisma.booking.findUnique({
     where: { id: d.bookingId },
     include: {
-      vehicle: true,
+      category: true,
+      vehicle: { include: { category: true } },
       pickupLocation: true,
       returnLocation: true,
       items: true,
@@ -584,7 +585,7 @@ export async function extendBooking(input: {
 
   const pricing = await computePricing({
     vehicle: {
-      dailyRate: booking.vehicle.dailyRate,
+      dailyRate: booking.category?.defaultDailyRate ?? booking.vehicle.category.defaultDailyRate,
       oneWayEligible: booking.vehicle.oneWayEligible,
     },
     pickupDate: booking.pickupDate,

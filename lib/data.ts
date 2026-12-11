@@ -62,7 +62,7 @@ export async function getVehicles() {
   return prisma.vehicle.findMany({
     where: { archived: false, status: "Available" },
     include: { category: true, location: true },
-    orderBy: { dailyRate: "asc" },
+    orderBy: { category: { defaultDailyRate: "asc" } },
   });
 }
 

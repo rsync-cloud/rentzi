@@ -141,8 +141,6 @@ async function main() {
         categoryId: category.id, type: v.type, colour: v.colour,
         seats: v.seats, doors: v.doors, transmission: v.transmission, fuelType: v.fuelType,
         locationId: location.id, status: "Available",
-        dailyRate: v.dailyRate, weekendRate: v.weekendRate,
-        weeklyRate: v.weeklyRate, monthlyRate: v.monthlyRate,
         deposit: v.deposit, oneWayEligible: v.oneWayEligible,
         insuranceTiers: [], extras: [],
         photos: v.photoUrls, features: v.features, description: v.description,

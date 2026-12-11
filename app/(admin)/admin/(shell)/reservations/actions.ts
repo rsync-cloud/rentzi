@@ -142,7 +142,7 @@ export async function updateReservationScheduleAndVehicle(input: {
   if (input.recalculatePricing !== false) {
     const pricing = await computePricing({
       vehicle: {
-        dailyRate: targetVehicle.dailyRate,
+        dailyRate: targetVehicle.category.defaultDailyRate,
         oneWayEligible: targetVehicle.oneWayEligible,
         categorySlug: targetVehicle.category.slug,
       },

@@ -51,7 +51,6 @@ export async function createDraftBooking(input: {
     }
     categoryId = categoryId || vehicle.categoryId;
     vehicleId = vehicle.id;
-    vehicleDailyRate = vehicle.dailyRate;
     vehicleOneWay = vehicle.oneWayEligible;
   }
 
@@ -102,7 +101,7 @@ export async function createDraftBooking(input: {
     where: { popular: true, active: true },
   });
 
-  const dailyRate = vehicleDailyRate ?? category.defaultDailyRate;
+  const dailyRate = category.defaultDailyRate;
   const oneWayEligible = vehicleOneWay ?? category.oneWayEligible;
 
   const pricing = await computePricing({
@@ -199,7 +198,7 @@ async function reloadWithPricing(bookingId: string, overrides?: {
 
   const pricing = await computePricing({
     vehicle: {
-      dailyRate: booking.vehicle?.dailyRate ?? booking.category!.defaultDailyRate,
+      dailyRate: booking.category?.defaultDailyRate ?? booking.vehicle!.category.defaultDailyRate,
       oneWayEligible: booking.vehicle?.oneWayEligible ?? booking.category!.oneWayEligible,
       categorySlug: booking.vehicle?.category.slug ?? booking.category!.slug,
     },

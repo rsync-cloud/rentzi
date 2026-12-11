@@ -90,8 +90,6 @@ export default async function VehiclesListPage({
               ? { location: { name: dir } }
               : sort === "status"
                 ? { status: dir }
-                : sort === "daily"
-                  ? { dailyRate: dir }
                   : { updatedAt: dir },
   });
 
@@ -274,9 +272,6 @@ export default async function VehiclesListPage({
                     >
                       {v.status}
                     </Badge>
-                  </td>
-                  <td className="p-3 text-right price-mono text-xs font-semibold text-ink">
-                    {formatNZD(v.dailyRate)}
                   </td>
                   <td className="p-3 text-right">
                     <div className="inline-flex items-center justify-end gap-2">

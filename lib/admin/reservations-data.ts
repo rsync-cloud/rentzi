@@ -152,7 +152,7 @@ export async function getReservationsData(args: {
     categorySlug: v.category.slug,
     locationId: v.locationId,
     locationName: v.location.name,
-    dailyRate: v.dailyRate,
+    dailyRate: v.category.defaultDailyRate,
     status: v.status,
   }));
 

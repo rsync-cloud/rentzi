@@ -34,7 +34,7 @@ export async function generateMetadata({
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://rentzi.co.nz";
   const title = `${v.make} ${v.model} ${v.year}`;
-  const dailyRateNzd = (v.dailyRate / 100).toFixed(0);
+  const dailyRateNzd = (v.category.defaultDailyRate / 100).toFixed(0);
   const description =
     v.description ||
     `Hire a ${v.year} ${v.make} ${v.model} from Rentzi. From $${dailyRateNzd} per day. Available in Auckland and Hamilton, New Zealand.`;
@@ -115,7 +115,7 @@ export default async function VehiclePage({
       year: v.year,
       slug: v.slug,
       rego: v.rego,
-      dailyRate: v.dailyRate,
+      dailyRate: v.category.defaultDailyRate,
       deposit: v.deposit,
       photos: v.photos,
       description: v.description,
@@ -338,7 +338,7 @@ export default async function VehiclePage({
               <div>
                 <p className="eyebrow">DAILY RATE</p>
                 <p className="price-mono mt-1 text-3xl font-semibold text-ink">
-                  {formatNZD(v.dailyRate)}
+                  {formatNZD(v.category.defaultDailyRate)}
                   <span className="text-sm font-normal text-stone">/day</span>
                 </p>
               </div>
@@ -351,7 +351,7 @@ export default async function VehiclePage({
               <VehicleBookingWidget
                 vehicleId={v.id}
                 vehicleLocationName={v.location.name}
-                dailyRateCents={v.dailyRate}
+                dailyRateCents={v.category.defaultDailyRate}
                 oneWayEligible={v.oneWayEligible}
                 oneWayFeeCents={oneWayFeeCents}
                 timeRange={timeRange}

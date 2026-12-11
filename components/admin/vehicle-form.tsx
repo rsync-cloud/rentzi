@@ -129,10 +129,6 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         fuelType,
         locationId,
         status,
-        dailyRate: fd.get("dailyRate"),
-        weekendRate: fd.get("weekendRate") || undefined,
-        weeklyRate: fd.get("weeklyRate") || undefined,
-        monthlyRate: fd.get("monthlyRate") || undefined,
         deposit: fd.get("deposit"),
         oneWayEligible: true,
         insuranceTierIds: fd.getAll("insuranceTierIds").map(String),
@@ -329,54 +325,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
       </Section>
 
-      <Section title="RATES (NZD)">
-        <div>
-          <Label required>Daily rate</Label>
-          <Input
-            name="dailyRate"
-            type="number"
-            min={0}
-            required
-            defaultValue={vehicle ? vehicle.dailyRate / 100 : undefined}
-            className="mt-1 rounded-xl"
-          />
-        </div>
-        <div>
-          <Label>Weekend rate</Label>
-          <Input
-            name="weekendRate"
-            type="number"
-            min={0}
-            defaultValue={vehicle?.weekendRate ? vehicle.weekendRate / 100 : undefined}
-            className="mt-1 rounded-xl"
-          />
-        </div>
-        <div>
-          <Label>
-            Weekly rate{" "}
-            <FieldHint text="Optional. Applied when a customer books 7+ days. Leave blank to use the standard 7 x daily rate." />
-          </Label>
-          <Input
-            name="weeklyRate"
-            type="number"
-            min={0}
-            defaultValue={vehicle?.weeklyRate ? vehicle.weeklyRate / 100 : undefined}
-            className="mt-1 rounded-xl"
-          />
-        </div>
-        <div>
-          <Label>
-            Monthly rate{" "}
-            <FieldHint text="Optional. Applied for 28+ day rentals. Leave blank to use weekly rate x weeks." />
-          </Label>
-          <Input
-            name="monthlyRate"
-            type="number"
-            min={0}
-            defaultValue={vehicle?.monthlyRate ? vehicle.monthlyRate / 100 : undefined}
-            className="mt-1 rounded-xl"
-          />
-        </div>
+      <Section title="SECURITY BOND (NZD)">
         <div>
           <Label required>
             Deposit{" "}

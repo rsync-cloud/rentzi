@@ -14,10 +14,6 @@ export type VehicleFixture = {
   transmission: string;
   fuelType: string;
   locationName: string;
-  dailyRate: number;
-  weekendRate: number;
-  weeklyRate: number;
-  monthlyRate: number;
   deposit: number;
   oneWayEligible: boolean;
   features: string[];
@@ -33,7 +29,6 @@ export const vehicles: VehicleFixture[] = [
     categorySlug: "sedan", type: "Sedan", colour: "Alpine White",
     seats: 5, doors: 4, transmission: "Automatic", fuelType: "Petrol",
     locationName: "Auckland",
-    dailyRate: 11900, weekendRate: 21000, weeklyRate: 62000, monthlyRate: 240000,
     deposit: 500000, oneWayEligible: true,
     features: ["Leather seats", "Apple CarPlay", "Reversing camera", "Parking sensors", "Adaptive cruise"],
     description: "A properly driver-focused sedan. Smooth on the Southern Motorway, quiet on gravel, and economical enough for a week of touring.",
@@ -44,7 +39,6 @@ export const vehicles: VehicleFixture[] = [
     categorySlug: "suv", type: "SUV", colour: "Black Sapphire",
     seats: 5, doors: 5, transmission: "Automatic", fuelType: "Petrol",
     locationName: "Hamilton",
-    dailyRate: 13900, weekendRate: 24000, weeklyRate: 72000, monthlyRate: 280000,
     deposit: 500000, oneWayEligible: true,
     features: ["AWD", "Leather seats", "Apple CarPlay", "Reversing camera", "Roof rails"],
     description: "Raised seating with all-wheel-drive confidence. Handles the Waikato back roads without complaint.",
@@ -55,7 +49,6 @@ export const vehicles: VehicleFixture[] = [
     categorySlug: "van", type: "Van", colour: "Pearl White",
     seats: 7, doors: 5, transmission: "Automatic", fuelType: "Petrol",
     locationName: "Auckland",
-    dailyRate: 16900, weekendRate: 29000, weeklyRate: 88000, monthlyRate: 340000,
     deposit: 500000, oneWayEligible: false,
     features: ["7 seats", "Captain chairs", "Sliding door", "Reverse camera", "Apple CarPlay"],
     description: "The business-class van. Powered sliding doors, captain chairs, and more room than any SUV can offer.",
