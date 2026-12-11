@@ -54,7 +54,7 @@ export default function FaqPage() {
           <h1 className="mt-2 text-ink">Questions and answers.</h1>
         </div>
         <Link
-          href="/inquire"
+          href="/contact"
           className="w-fit rounded-xl bg-bush px-4 py-2.5 text-xs font-semibold text-bone transition-colors hover:bg-bush/90"
         >
           Still have a question? Ask us &rarr;

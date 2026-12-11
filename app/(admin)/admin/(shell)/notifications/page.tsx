@@ -42,7 +42,7 @@ export default async function NotificationsPage() {
           Notifications
         </h1>
         <p className="mt-1 text-sm text-stone">
-          Operational alerts, booking updates, overdue return notices, and customer inquiries.
+          Operational alerts, booking updates, and overdue return notices.
         </p>
       </header>
 

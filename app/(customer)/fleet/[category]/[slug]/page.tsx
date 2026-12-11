@@ -129,7 +129,7 @@ export default async function VehiclePage({
     business.email,
   );
 
-  const inquireHref = `/inquire?${new URLSearchParams({
+  const inquireHref = `/contact?${new URLSearchParams({
     vehicle: `${v.make} ${v.model} ${v.year}`,
     location: v.location.name,
   }).toString()}`;

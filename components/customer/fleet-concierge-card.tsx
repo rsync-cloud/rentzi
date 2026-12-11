@@ -58,7 +58,7 @@ export function FleetConciergeCard() {
   const active =
     REQUEST_PRESETS.find((p) => p.id === selectedId) ?? REQUEST_PRESETS[0];
 
-  const inquireHref = `/inquire?${new URLSearchParams({
+  const inquireHref = `/contact?${new URLSearchParams({
     vehicle: active.query,
     source: "fleet-concierge",
   }).toString()}`;

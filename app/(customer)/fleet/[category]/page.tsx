@@ -211,10 +211,10 @@ export default async function CategoryPage({
           Leave your number and we&rsquo;ll call you back within a few hours.
         </p>
         <Link
-          href="/inquire"
+          href="/contact"
           className="mt-6 inline-flex items-center gap-2 rounded-xl bg-bone px-6 py-3 text-sm font-semibold text-bush transition-opacity hover:opacity-90"
         >
-          <span>Make an inquiry</span>
+          <span>Contact our team</span>
           <span aria-hidden="true">&rarr;</span>
         </Link>
       </section>

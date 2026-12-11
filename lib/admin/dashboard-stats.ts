@@ -25,7 +25,6 @@ export async function getDashboardStats() {
     todaysPickupsRaw,
     todaysReturnsRaw,
     vehicleCounts,
-    pendingInquiries,
     complianceVehicles,
     latestReviews,
     recentActivity,
@@ -91,8 +90,7 @@ export async function getDashboardStats() {
       where: { archived: false },
       _count: { _all: true },
     }),
-    prisma.lead.count({ where: { status: "New" } }),
-    prisma.vehicle.findMany({
+        prisma.vehicle.findMany({
       where: {
         archived: false,
         OR: [
@@ -188,7 +186,6 @@ export async function getDashboardStats() {
       vehiclesOnHire,
       vehiclesInMaintenance,
       vehiclesRetired,
-      pendingInquiries,
       bookingsInNext7Days,
     },
     utilisationPct,

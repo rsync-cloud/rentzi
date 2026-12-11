@@ -107,15 +107,6 @@ export default async function AdminDashboardPage() {
     });
   }
 
-  if (stats.counts.pendingInquiries > 0) {
-    actionItems.push({
-      label: `${stats.counts.pendingInquiries} new inquir${stats.counts.pendingInquiries === 1 ? "y" : "ies"} awaiting response`,
-      hint: "Target: respond within 1 business hour.",
-      href: "/admin/inquiries?status=New",
-      severity: "warning",
-    });
-  }
-
   if (pendingReviewCount > 0) {
     actionItems.push({
       label: `${pendingReviewCount} review${pendingReviewCount === 1 ? "" : "s"} awaiting moderation`,

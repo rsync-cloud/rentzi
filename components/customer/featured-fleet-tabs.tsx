@@ -34,7 +34,7 @@ export function FeaturedFleetTabs({ vehicles }: { vehicles: V[] }) {
   if (vehicles.length === 0) {
     return (
       <div className="mt-10 rounded-2xl border border-fog bg-white p-10 text-center text-sm text-stone">
-        Our fleet is currently being updated. Check back shortly or submit an inquiry below.
+        Our fleet is currently being updated. Check back shortly or contact our team.
       </div>
     );
   }

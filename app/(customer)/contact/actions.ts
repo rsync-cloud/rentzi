@@ -72,7 +72,7 @@ export async function submitContact(
         type: "contact_message",
         title: `Contact message - ${d.fullName}`,
         body: d.message.slice(0, 120),
-        link: `/admin/inquiries`,
+        link: `/admin/notifications`,
       })),
     });
   }

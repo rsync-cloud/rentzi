@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FernMark } from "@/components/brand/fern-mark";
-import { InquiriesBadge } from "@/components/admin/inquiries-badge";
 import { BookingsBadge } from "@/components/admin/bookings-badge";
 import { ScheduleBadge } from "@/components/admin/schedule-badge";
 
@@ -30,7 +29,6 @@ const items: Item[] = [
   { href: "/admin/maintenance", label: "Maintenance", group: "Fleet" },
 
   { href: "/admin/customers", label: "Customers", group: "Customers" },
-  { href: "/admin/inquiries", label: "Inquiries", group: "Customers" },
   { href: "/admin/quotes", label: "Quotes", group: "Customers", roles: ["super_admin", "manager", "staff"] },
   { href: "/admin/reviews", label: "Reviews", group: "Customers" },
 
@@ -83,9 +81,7 @@ export function Sidebar({ role }: { role: Role }) {
                             : "text-stone hover:bg-bone hover:text-ink"
                         }`}
                       >
-                        {item.href === "/admin/inquiries" ? (
-                          <InquiriesBadge label={item.label} />
-                        ) : item.href === "/admin/bookings" ? (
+                        {item.href === "/admin/bookings" ? (
                           <BookingsBadge label={item.label} />
                         ) : item.href === "/admin/pickups" ? (
                           <ScheduleBadge label={item.label} active={active} />

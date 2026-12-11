@@ -65,8 +65,8 @@ export default function CustomerNotFound() {
               </Link>
             </li>
             <li>
-              <Link href="/inquire" className="text-ink hover:text-rust">
-                → Make a vehicle inquiry
+              <Link href="/contact" className="text-ink hover:text-rust">
+                → Contact our team
               </Link>
             </li>
           </ul>
