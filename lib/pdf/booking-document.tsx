@@ -25,7 +25,7 @@ export type BookingPdfData = {
     year: number | null;
     rego: string;
     categoryName: string;
-  };
+  } | null;
   pickup: {
     dateLabel: string;
     timeLabel: string;
@@ -160,43 +160,37 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
 
         {/* Primary Driver & Assigned Vehicle */}
         <View style={sharedStyles.twoCol}>
-          <View style={sharedStyles.colHalf}>
-            <Text style={sharedStyles.sectionEyebrow}>PRIMARY DRIVER DETAILS</Text>
-            <Text style={{ fontFamily: "Times-Bold", fontSize: 12, marginBottom: 3 }}>
-              {data.customer.name}
-            </Text>
-            {data.customer.email && (
-              <Text style={{ color: PDF_COLORS.stone, fontSize: 8.5 }}>{data.customer.email}</Text>
-            )}
-            {data.customer.phone && (
-              <Text style={{ color: PDF_COLORS.stone, fontSize: 8.5, marginTop: 1.5 }}>
-                Phone: {data.customer.phone}
+          {data.vehicle && (
+            <View style={sharedStyles.colHalf}>
+              <Text style={sharedStyles.sectionEyebrow}>ALLOCATED VEHICLE</Text>
+              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 11, marginBottom: 3 }}>
+                {data.vehicle.make} {data.vehicle.model}
+                {data.vehicle.year ? " (" + data.vehicle.year + ")" : ""}
               </Text>
-            )}
-            {data.customer.licenceNumber && (
-              <Text style={{ fontFamily: "Courier", fontSize: 8.5, marginTop: 4, color: PDF_COLORS.ink }}>
-                Licence: {data.customer.licenceNumber}
-                {data.customer.licenceCountry ? ` (${data.customer.licenceCountry})` : ""}
-                {data.customer.licenceExpiry ? ` · Exp ${data.customer.licenceExpiry}` : ""}
+              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 9, color: PDF_COLORS.bush }}>
+                Rego: {data.vehicle.rego}
               </Text>
-            )}
-          </View>
+              <Text style={{ fontFamily: "Helvetica", color: PDF_COLORS.stone, fontSize: 8.5, marginTop: 2 }}>
+                Category: {data.vehicle.categoryName} · {data.days} rental day{data.days === 1 ? "" : "s"}
+              </Text>
+            </View>
+          )}
 
-          <View style={sharedStyles.colHalf}>
-            <Text style={sharedStyles.sectionEyebrow}>
-              {data.vehicle.isAllocated === false ? "BOOKED VEHICLE CATEGORY" : "ALLOCATED VEHICLE"}
-            </Text>
-            <Text style={{ fontFamily: "Times-Bold", fontSize: 12, marginBottom: 3 }}>
-              {data.vehicle.make} {data.vehicle.model}
-              {data.vehicle.year ? ` (${data.vehicle.year})` : ""}
-            </Text>
-            <Text style={{ fontFamily: "Courier-Bold", fontSize: 9.5, color: PDF_COLORS.bush }}>
-              Rego: {data.vehicle.rego}
-            </Text>
-            <Text style={{ color: PDF_COLORS.stone, fontSize: 8.5, marginTop: 2 }}>
-              Category: {data.vehicle.categoryName} · {data.days} rental day{data.days === 1 ? "" : "s"}
-            </Text>
-          </View>
+          {data.vehicle && (
+            <View style={sharedStyles.colHalf}>
+              <Text style={sharedStyles.sectionEyebrow}>ALLOCATED VEHICLE</Text>
+              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 11, marginBottom: 3 }}>
+                {data.vehicle.make} {data.vehicle.model}
+                {data.vehicle.year ? ` (${data.vehicle.year})` : ""}
+              </Text>
+              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 9, color: PDF_COLORS.bush }}>
+                Rego: {data.vehicle.rego}
+              </Text>
+              <Text style={{ fontFamily: "Helvetica", color: PDF_COLORS.stone, fontSize: 8.5, marginTop: 2 }}>
+                Category: {data.vehicle.categoryName} · {data.days} rental day{data.days === 1 ? "" : "s"}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Pickup & Return Itinerary */}
@@ -279,13 +273,13 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
             <Text>
               Vehicle hire ({data.days} day{data.days === 1 ? "" : "s"})
             </Text>
-            <Text style={{ fontFamily: "Courier" }}>{money(data.pricing.baseAmount)}</Text>
+            <Text style={{ fontFamily: "Helvetica" }}>{money(data.pricing.baseAmount)}</Text>
           </View>
 
           {data.pricing.discountAmount > 0 && data.pricing.discountLabel && (
             <View style={sharedStyles.tableRow}>
               <Text style={{ color: PDF_COLORS.success }}>{data.pricing.discountLabel}</Text>
-              <Text style={{ fontFamily: "Courier", color: PDF_COLORS.success }}>
+              <Text style={{ fontFamily: "Helvetica", color: PDF_COLORS.success }}>
                 -{money(data.pricing.discountAmount)}
               </Text>
             </View>
@@ -297,34 +291,34 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
                 <Text>
                   Extra: {item.name} {item.quantity > 1 ? `(x${item.quantity})` : ""}
                 </Text>
-                <Text style={{ fontFamily: "Courier" }}>{money(item.amount)}</Text>
+                <Text style={{ fontFamily: "Helvetica" }}>{money(item.amount)}</Text>
               </View>
             ))
           ) : data.pricing.extrasAmount > 0 ? (
             <View style={sharedStyles.tableRow}>
               <Text>Optional extras &amp; additional driver</Text>
-              <Text style={{ fontFamily: "Courier" }}>{money(data.pricing.extrasAmount)}</Text>
+              <Text style={{ fontFamily: "Helvetica" }}>{money(data.pricing.extrasAmount)}</Text>
             </View>
           ) : null}
 
           {data.pricing.insuranceAmount > 0 && (
             <View style={sharedStyles.tableRow}>
               <Text>Insurance &amp; excess protection</Text>
-              <Text style={{ fontFamily: "Courier" }}>{money(data.pricing.insuranceAmount)}</Text>
+              <Text style={{ fontFamily: "Helvetica" }}>{money(data.pricing.insuranceAmount)}</Text>
             </View>
           )}
 
           {data.pricing.oneWayFee > 0 && (
             <View style={sharedStyles.tableRow}>
               <Text>One-way return relocation fee</Text>
-              <Text style={{ fontFamily: "Courier" }}>{money(data.pricing.oneWayFee)}</Text>
+              <Text style={{ fontFamily: "Helvetica" }}>{money(data.pricing.oneWayFee)}</Text>
             </View>
           )}
 
           {data.pricing.outOfHoursFee > 0 && (
             <View style={sharedStyles.tableRow}>
               <Text>Out-of-hours service fee</Text>
-              <Text style={{ fontFamily: "Courier" }}>{money(data.pricing.outOfHoursFee)}</Text>
+              <Text style={{ fontFamily: "Helvetica" }}>{money(data.pricing.outOfHoursFee)}</Text>
             </View>
           )}
 
@@ -332,7 +326,7 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
             <Text style={{ color: PDF_COLORS.stone, fontSize: 8.5 }}>
               GST included{gstPctLabel}
             </Text>
-            <Text style={{ fontFamily: "Courier", color: PDF_COLORS.stone, fontSize: 8.5 }}>
+            <Text style={{ fontFamily: "Helvetica", color: PDF_COLORS.stone, fontSize: 8.5 }}>
               {money(data.pricing.gstAmount)}
             </Text>
           </View>
@@ -346,7 +340,7 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
             <Text style={{ fontFamily: "Helvetica-Bold", color: PDF_COLORS.bush }}>
               Amount Paid ({formatPdfPaymentLabel(data.pricing.paidAmount, data.pricing.totalAmount, data.pricing.paymentStatus)})
             </Text>
-            <Text style={{ fontFamily: "Courier-Bold", color: PDF_COLORS.bush }}>
+            <Text style={{ fontFamily: "Helvetica-Bold", color: PDF_COLORS.bush }}>
               {money(data.pricing.paidAmount)}
             </Text>
           </View>
@@ -356,7 +350,7 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
               <Text style={{ fontFamily: "Helvetica-Bold", color: PDF_COLORS.rust }}>
                 {isReservedHold ? "Total Payable to Confirm Reservation" : "Remaining Balance Due at Pickup"}
               </Text>
-              <Text style={{ fontFamily: "Courier-Bold", color: PDF_COLORS.rust }}>
+              <Text style={{ fontFamily: "Helvetica-Bold", color: PDF_COLORS.rust }}>
                 {money(balanceDue)}
               </Text>
             </View>
@@ -379,7 +373,7 @@ export function BookingDocument({ data }: { data: BookingPdfData }) {
           <View style={[sharedStyles.card, { backgroundColor: PDF_COLORS.paper }]}>
             <Text style={sharedStyles.sectionEyebrow}>HIRER ACKNOWLEDGEMENT &amp; SIGNATURES</Text>
             <Text style={{ fontSize: 8.5, color: PDF_COLORS.stone, lineHeight: 1.45 }}>
-              The hirer acknowledges inspecting the vehicle ({data.vehicle.make} {data.vehicle.model}, Rego {data.vehicle.rego}) and agrees to return it on or before {data.returnInfo.dateLabel} at {data.returnInfo.timeLabel} to {data.returnInfo.locationName}.
+{data.vehicle ? `The hirer acknowledges inspecting the vehicle (${data.vehicle.make} ${data.vehicle.model}, Rego ${data.vehicle.rego}) and agrees to return it on or before ${data.returnInfo.dateLabel} at ${data.returnInfo.timeLabel} to ${data.returnInfo.locationName}.` : `The hirer acknowledges inspecting the rental vehicle and agrees to return it on or before ${data.returnInfo.dateLabel} at ${data.returnInfo.timeLabel} to ${data.returnInfo.locationName}.`}
             </Text>
             <View style={{ flexDirection: "row", gap: 16, marginTop: 14 }}>
               <View style={{ flex: 1, borderTopWidth: 1, borderTopColor: PDF_COLORS.stone, paddingTop: 4 }}>

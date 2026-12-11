@@ -114,7 +114,7 @@ export async function Header() {
           )}
 
           <Link
-            href="/search"
+            href="/booking/new"
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#46D60C] px-4 text-xs font-bold text-[#0F1217] shadow-xs transition-all duration-200 hover:bg-[#5ae820]"
           >
             <span>Book now</span>

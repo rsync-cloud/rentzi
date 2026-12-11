@@ -74,7 +74,7 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
         <View style={sharedStyles.twoCol}>
           <View style={sharedStyles.colHalf}>
             <Text style={sharedStyles.sectionEyebrow}>PREPARED FOR</Text>
-            <Text style={{ fontFamily: "Times-Bold", fontSize: 12.5, marginBottom: 3 }}>
+            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 12.5, marginBottom: 3 }}>
               {data.fullName}
             </Text>
             <Text style={{ color: PDF_COLORS.stone, fontSize: 9 }}>{data.email}</Text>
@@ -83,7 +83,7 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
 
           <View style={sharedStyles.colHalf}>
             <Text style={sharedStyles.sectionEyebrow}>VEHICLE CATEGORY &amp; TERM</Text>
-            <Text style={{ fontFamily: "Times-Bold", fontSize: 12.5, marginBottom: 3 }}>
+            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 12.5, marginBottom: 3 }}>
               {data.categoryName}
             </Text>
             <Text style={{ color: PDF_COLORS.stone, fontSize: 9 }}>
@@ -127,13 +127,13 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
             <Text>
               {data.categoryName} base rental ({data.days} day{data.days === 1 ? "" : "s"})
             </Text>
-            <Text style={{ fontFamily: "Courier" }}>{money(data.baseAmount)}</Text>
+            <Text style={{ fontFamily: "Helvetica" }}>{money(data.baseAmount)}</Text>
           </View>
 
           {data.discountAmount > 0 && data.discountLabel && (
             <View style={sharedStyles.tableRow}>
               <Text style={{ color: PDF_COLORS.success }}>{data.discountLabel}</Text>
-              <Text style={{ fontFamily: "Courier", color: PDF_COLORS.success }}>
+              <Text style={{ fontFamily: "Helvetica", color: PDF_COLORS.success }}>
                 -{money(data.discountAmount)}
               </Text>
             </View>
@@ -142,7 +142,7 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
           {oohFee > 0 && (
             <View style={sharedStyles.tableRow}>
               <Text>Out-of-hours pickup/return fee</Text>
-              <Text style={{ fontFamily: "Courier" }}>{money(oohFee)}</Text>
+              <Text style={{ fontFamily: "Helvetica" }}>{money(oohFee)}</Text>
             </View>
           )}
 
@@ -150,7 +150,7 @@ export function QuoteDocument({ data }: { data: QuoteData }) {
             <Text style={{ color: PDF_COLORS.stone, fontSize: 8.5 }}>
               GST included{gstRate !== null ? ` (${formatRate(gstRate)})` : ""}
             </Text>
-            <Text style={{ fontFamily: "Courier", color: PDF_COLORS.stone, fontSize: 8.5 }}>
+            <Text style={{ fontFamily: "Helvetica", color: PDF_COLORS.stone, fontSize: 8.5 }}>
               {money(data.gstAmount)}
             </Text>
           </View>

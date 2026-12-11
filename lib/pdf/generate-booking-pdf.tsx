@@ -62,13 +62,7 @@ export async function generateBookingPdfBuffer(
           rego: booking.vehicle.rego,
           categoryName: booking.vehicle.category.name,
         }
-      : {
-          make: booking.category!.name,
-          model: "(Vehicle allocated prior to pickup)",
-          year: new Date().getFullYear(),
-          rego: "TBA",
-          categoryName: booking.category!.name,
-        },
+      : null,
     pickup: {
       dateLabel: fmtNZ(booking.pickupDate),
       timeLabel: fmtNZTime(booking.pickupDate),

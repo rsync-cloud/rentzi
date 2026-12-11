@@ -33,14 +33,20 @@ export async function GET(request: NextRequest) {
 
   const rawCategoryId = sp.get("categoryId")?.trim() || "";
   const rawVehicleId = sp.get("vehicleId")?.trim() || "";
-
-  if (!rawCategoryId && !rawVehicleId) {
-    return NextResponse.redirect(
-      new URL(`/search?error=${encodeURIComponent("Missing: categoryId")}`, url.origin),
-    );
-  }
+  const fromQuickBook = !rawCategoryId && !rawVehicleId;
 
   let resolvedCategoryId = rawCategoryId;
+  if (fromQuickBook) {
+    const firstActiveCategory = await prisma.vehicleCategory.findFirst({
+      where: { active: true },
+      orderBy: [{ defaultDailyRate: "asc" }, { name: "asc" }],
+      select: { id: true },
+    });
+    if (!firstActiveCategory) {
+      return NextResponse.redirect(new URL("/fleet", url.origin));
+    }
+    resolvedCategoryId = firstActiveCategory.id;
+  }
   let vehicleDefaultLocation: string | null = null;
   if (rawVehicleId) {
     const v = await prisma.vehicle.findUnique({
@@ -95,9 +101,10 @@ export async function GET(request: NextRequest) {
         select: { id: true, accessToken: true },
       });
       if (existing && existing.accessToken) {
-        const redirect = NextResponse.redirect(
-          new URL(`/booking/${existing.id}`, url.origin),
-        );
+        const targetPath = fromQuickBook
+          ? `/booking/${existing.id}?autoEdit=1`
+          : `/booking/${existing.id}`;
+        const redirect = NextResponse.redirect(new URL(targetPath, url.origin));
         redirect.cookies.set(
           bookingCookieName(existing.id),
           existing.accessToken,
@@ -134,7 +141,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(`/search?${qs.toString()}`, url.origin));
   }
 
-  const redirect = NextResponse.redirect(new URL(`/booking/${res.id}`, url.origin));
+  const targetPath = fromQuickBook
+    ? `/booking/${res.id}?autoEdit=1`
+    : `/booking/${res.id}`;
+  const redirect = NextResponse.redirect(new URL(targetPath, url.origin));
   redirect.cookies.set(
     bookingCookieName(res.id),
     res.accessToken,

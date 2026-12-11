@@ -51,7 +51,7 @@ export const sharedStyles = StyleSheet.create({
     justifyContent: "center",
   },
   brandTitle: {
-    fontFamily: "Times-Bold",
+    fontFamily: "Helvetica-Bold",
     fontSize: 19,
     color: PDF_COLORS.ink,
     letterSpacing: 0.4,
@@ -82,7 +82,7 @@ export const sharedStyles = StyleSheet.create({
     marginBottom: 5,
   },
   refText: {
-    fontFamily: "Courier-Bold",
+    fontFamily: "Helvetica-Bold",
     fontSize: 12,
     color: PDF_COLORS.ink,
   },
@@ -158,7 +158,7 @@ export const sharedStyles = StyleSheet.create({
     color: PDF_COLORS.white,
   },
   totalValue: {
-    fontFamily: "Courier-Bold",
+    fontFamily: "Helvetica-Bold",
     fontSize: 12.5,
     color: PDF_COLORS.white,
   },

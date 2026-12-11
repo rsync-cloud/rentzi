@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Booking, Vehicle, VehicleCategory, Location, InsuranceTier } from "@prisma/client";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
@@ -54,7 +54,17 @@ export function SummarySidebar({
   allowModify = false,
 }: Props) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
+  const searchParams = useSearchParams();
+  const isAutoEdit = searchParams?.get("autoEdit") === "1";
+  const [editing, setEditing] = useState(isAutoEdit);
+  const [highlightModify, setHighlightModify] = useState(isAutoEdit);
+
+  useEffect(() => {
+    if (isAutoEdit && allowModify) {
+      setEditing(true);
+      setHighlightModify(true);
+    }
+  }, [isAutoEdit, allowModify]);
   const [isPending, startTransition] = useTransition();
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -134,6 +144,10 @@ export function SummarySidebar({
         return;
       }
       setEditing(false);
+      setHighlightModify(false);
+      if (isAutoEdit) {
+        router.replace(`/booking/${booking.id}`);
+      }
       router.refresh();
     });
   }
@@ -184,8 +198,15 @@ export function SummarySidebar({
           {allowModify && (
             <button
               type="button"
-              onClick={openEditor}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-fog bg-bone/70 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-bush hover:bg-white hover:text-bush"
+              onClick={() => {
+                setHighlightModify(false);
+                openEditor();
+              }}
+              className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                highlightModify
+                  ? "animate-pulse border-[#0B3048] bg-[#0B3048]/10 text-[#0B3048] ring-2 ring-[#B9F12F]/70 shadow-sm"
+                  : "border-fog bg-bone/70 text-ink hover:border-bush hover:bg-white hover:text-bush"
+              }`}
             >
               <svg
                 viewBox="0 0 20 20"
@@ -208,7 +229,12 @@ export function SummarySidebar({
       ) : (
         <form
           onSubmit={handleSaveChanges}
-          className="space-y-3 rounded-xl border border-bush/30 bg-bone/70 p-3.5 text-xs"
+          onFocusCapture={() => setHighlightModify(false)}
+          className={`space-y-3 rounded-xl border p-3.5 text-xs transition-all ${
+            highlightModify
+              ? "animate-pulse border-[#0B3048] bg-[#0B3048]/[0.04] ring-2 ring-[#B9F12F]/70 shadow-sm"
+              : "border-bush/30 bg-bone/70"
+          }`}
         >
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-bush">
@@ -218,6 +244,7 @@ export function SummarySidebar({
               type="button"
               onClick={() => {
                 setEditing(false);
+                setHighlightModify(false);
                 setEditError(null);
               }}
               className="text-[11px] font-medium text-stone hover:text-ink"

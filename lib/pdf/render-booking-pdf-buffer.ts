@@ -135,34 +135,42 @@ export function renderBookingPdfBuffer(data: BookingPdfData): Buffer {
   rightText(right - 10, y - 9, statusStr, "F2", 8.5, [0.35, 0.38, 0.37]);
   y -= 34;
 
-  // Two-column: Primary Driver & Vehicle
+  // Primary Driver (& Assigned Vehicle once allocated by admin)
   text(left, y, "PRIMARY DRIVER DETAILS", "F2", 8, [0.42, 0.45, 0.44]);
-  text(mid, y, data.vehicle.isAllocated === false ? "BOOKED VEHICLE CATEGORY" : "ALLOCATED VEHICLE", "F2", 8, [0.42, 0.45, 0.44]);
+  if (data.vehicle) {
+    text(mid, y, "ALLOCATED VEHICLE", "F2", 8, [0.42, 0.45, 0.44]);
+  }
   y -= 14;
 
   text(left, y, data.customer.name, "F2", 11);
-  text(
-    mid,
-    y,
-    `${data.vehicle.make} ${data.vehicle.model}${data.vehicle.year ? ` (${data.vehicle.year})` : ""}`,
-    "F2",
-    11,
-  );
+  if (data.vehicle) {
+    text(
+      mid,
+      y,
+      data.vehicle.make + " " + data.vehicle.model + (data.vehicle.year ? " (" + data.vehicle.year + ")" : ""),
+      "F2",
+      11,
+    );
+  }
   y -= 13;
 
   text(left, y, data.customer.email ?? "", "F1", 8.5, [0.35, 0.38, 0.37]);
-  text(mid, y, `Rego: ${data.vehicle.rego}`, "F4", 9, [0.1, 0.25, 0.2]);
+  if (data.vehicle) {
+    text(mid, y, `Rego: ${data.vehicle.rego}`, "F2", 9, [0.1, 0.25, 0.2]);
+  }
   y -= 12;
 
   text(left, y, data.customer.phone ? `Phone: ${data.customer.phone}` : "", "F1", 8.5, [0.35, 0.38, 0.37]);
-  text(
-    mid,
-    y,
-    `Booked Category: ${data.vehicle.categoryName} | ${data.days} rental day${data.days === 1 ? "" : "s"}`,
-    "F2",
-    8.5,
-    [0.1, 0.25, 0.2],
-  );
+  if (data.vehicle) {
+    text(
+      mid,
+      y,
+      `Booked Category: ${data.vehicle.categoryName} | ${data.days} rental day${data.days === 1 ? "" : "s"}`,
+      "F1",
+      8.5,
+      [0.42, 0.45, 0.44],
+    );
+  }
   y -= 12;
 
   if (data.customer.licenceNumber) {
@@ -278,7 +286,7 @@ export function renderBookingPdfBuffer(data: BookingPdfData): Buffer {
     text(left, y, "HIRER ACKNOWLEDGEMENT & SIGNATURES", "F2", 8.5, [0.1, 0.25, 0.2]);
     y -= 13;
     const ackLines = wrapLines(
-      `The hirer acknowledges inspecting the vehicle (${data.vehicle.make} ${data.vehicle.model}, Rego ${data.vehicle.rego}) and agrees to return it on or before ${data.returnInfo.dateLabel} at ${data.returnInfo.timeLabel} to ${data.returnInfo.locationName}.`,
+      data.vehicle ? `The hirer acknowledges inspecting the vehicle (${data.vehicle.make} ${data.vehicle.model}, Rego ${data.vehicle.rego}) and agrees to return it on or before ${data.returnInfo.dateLabel} at ${data.returnInfo.timeLabel} to ${data.returnInfo.locationName}.` : `The hirer acknowledges inspecting the rental vehicle and agrees to return it on or before ${data.returnInfo.dateLabel} at ${data.returnInfo.timeLabel} to ${data.returnInfo.locationName}.`,
       92,
     );
     for (const line of ackLines) {
