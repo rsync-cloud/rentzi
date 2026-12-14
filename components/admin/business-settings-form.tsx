@@ -97,6 +97,7 @@ export function BusinessHoursForm({
   return (
     <>
       <form onSubmit={openConfirm} className="space-y-6">
+        <div className="grid gap-6 lg:grid-cols-2">
         {Object.entries(hours).map(([loc]) => (
           <section key={loc} className="rounded-2xl border border-fog bg-bone/40 p-5">
             <p className="eyebrow">{loc.toUpperCase()}</p>
@@ -124,6 +125,7 @@ export function BusinessHoursForm({
             </div>
           </section>
         ))}
+        </div>
 
         {error && (
           <p className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950">

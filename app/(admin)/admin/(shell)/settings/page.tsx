@@ -28,6 +28,7 @@ import { BusinessInfoForm } from "@/components/admin/business-info-form";
 import { PolicySettingsForm } from "@/components/admin/policy-settings-form";
 import { SmsSettingsForm } from "@/components/admin/sms-settings-form";
 import { HeroSettingsForm } from "@/components/admin/hero-settings-form";
+import { InsuranceSettingsForm } from "@/components/admin/insurance-settings-form";
 import { SettingsTabs } from "@/components/admin/settings-tabs";
 
 export const metadata = { title: "Business settings · Admin" };
@@ -69,6 +70,7 @@ export default async function SettingsPage() {
     heroSetting,
     featuredSetting,
     activeHeroCategories,
+    insuranceTiers,
   ] = await Promise.all([
     prisma.setting.findUnique({ where: { key: "businessHours" } }),
     prisma.setting.findUnique({ where: { key: "outOfHoursFee" } }),
@@ -97,6 +99,9 @@ export default async function SettingsPage() {
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, slug: true, vehicleType: true },
+    }),
+    prisma.insuranceTier.findMany({
+      orderBy: [{ pricePerDay: "asc" }, { createdAt: "asc" }],
     }),
   ]);
 
@@ -143,8 +148,13 @@ export default async function SettingsPage() {
     ? smsParts.join(" · ")
     : "All SMS off";
 
+  const activeInsuranceNames = insuranceTiers.filter((t) => t.active).map((t) => t.name);
+  const insuranceSummary = activeInsuranceNames.length > 0
+    ? `${activeInsuranceNames.length} active · ${activeInsuranceNames.join(" / ")}`
+    : "No active tiers";
+
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto max-w-7xl space-y-8">
       <header className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="eyebrow">ADMIN SETTINGS</p>
@@ -167,6 +177,7 @@ export default async function SettingsPage() {
           policy: policySummary,
           sms: smsSummary,
           heroshot: heroSummary,
+          insurance: insuranceSummary,
         }}
         discounts={
           <>
@@ -343,6 +354,21 @@ export default async function SettingsPage() {
               isConfigured: smsConfigured,
               testMode: process.env.TWILIO_TEST_MODE === "true",
             }}
+          />
+        }
+        insurance={
+          <InsuranceSettingsForm
+            key={`insurance-${JSON.stringify(insuranceTiers)}`}
+            initialTiers={insuranceTiers.map((t) => ({
+              id: t.id,
+              name: t.name,
+              pricePerDay: t.pricePerDay,
+              excess: t.excess,
+              bond: t.bond,
+              inclusions: t.inclusions,
+              popular: t.popular,
+              active: t.active,
+            }))}
           />
         }
       />

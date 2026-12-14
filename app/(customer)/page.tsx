@@ -2,7 +2,7 @@ import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
 import Image from "next/image";
 import { SearchWidget } from "@/components/customer/search-widget";
-import { getCatalogCategories, getLocations, getApprovedReviews } from "@/lib/data";
+import { getCatalogCategories, getLocations, getApprovedReviews, getInsuranceTiers } from "@/lib/data";
 import { getSearchTimeRange, getMaxBookingWindowDays, getFreeCancellationHours } from "@/lib/settings";
 import { getActiveOffers } from "@/lib/discounts";
 import { DiscountBanner } from "@/components/customer/discount-banner";
@@ -25,6 +25,7 @@ export default async function HomePage() {
     freeCancelHours,
     activeOffers,
     featuredSetting,
+    insuranceTiers,
   ] = await Promise.all([
     getCatalogCategories(),
     getLocations(),
@@ -43,7 +44,8 @@ export default async function HomePage() {
       })),
     getFreeCancellationHours(),
     getActiveOffers(),
-    prisma.setting.findUnique({ where: { key: "featuredCategorySlugs" } })
+    prisma.setting.findUnique({ where: { key: "featuredCategorySlugs" } }),
+    getInsuranceTiers(),
   ]);
 
   const savedFeaturedSlugs = Array.isArray(featuredSetting?.valueJson)
@@ -59,6 +61,13 @@ export default async function HomePage() {
   type LocItem = (typeof locations)[number];
   type RevItem = (typeof reviews)[number];
   type FaqItem = { id: string; question: string; answer: string };
+
+  const zeroBondTier = insuranceTiers.find((t) => t.bond === 0) ?? insuranceTiers[insuranceTiers.length - 1];
+  const zeroBondTierName = zeroBondTier?.name ?? "Full Cover";
+  const tierNamesList =
+    insuranceTiers.length > 1
+      ? `${insuranceTiers.slice(0, -1).map((t) => t.name).join(", ")}, or ${insuranceTiers[insuranceTiers.length - 1].name}`
+      : insuranceTiers[0]?.name ?? "Full Cover";
 
   const homeJsonLd = await buildHomeJsonLd();
 
@@ -79,7 +88,7 @@ export default async function HomePage() {
       id: "faq-3",
       question: "How does the $0 bond option work?",
       answer:
-        "Select Full Cover during booking to reduce your excess and security bond to $0, with free cancellation up to " +
+        `Select ${zeroBondTierName} during booking to reduce your excess and security bond to $0, with free cancellation up to ` +
         `${freeCancelHours} hours before pickup.`,
     },
   ];
@@ -338,7 +347,7 @@ export default async function HomePage() {
                 {
                   badge: "Peace of Mind",
                   title: "$0 bond & free changes",
-                  desc: `Choose Full Cover for a $0 bond, plus free cancellation up to ${freeCancelHours} hours before pickup.`,
+                  desc: `Choose ${zeroBondTierName} for a $0 bond, plus free cancellation up to ${freeCancelHours} hours before pickup.`,
                 },
               ].map((item) => (
                 <div key={item.title} className="home-glass-card flex flex-col justify-between rounded-3xl p-6">
@@ -441,7 +450,7 @@ export default async function HomePage() {
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {[
                 ["01", "Search live dates", "Pick Auckland or Hamilton, set times, and see real total prices upfront."],
-                ["02", "Choose cover & extras", "Select Standard, Reduced, or Full Cover ($0 bond) plus any extras."],
+                ["02", "Choose cover & extras", `Select ${tierNamesList} ($0 bond) plus any extras.`],
                 ["03", "Confirm & roll", "Pay online or hold a reservation with instant email confirmation."],
               ].map(([step, title, desc]) => (
                 <div key={step} className="home-glass-card rounded-3xl p-6">

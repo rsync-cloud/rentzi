@@ -251,7 +251,9 @@ export default async function VehiclePage({
               <div>
                 <h2 className="text-xl font-semibold text-ink">Insurance cover</h2>
                 <p className="mt-1.5 max-w-lg text-sm text-stone">
-                  Choose one tier at checkout. Limited is included by default; Full Cover reduces bond to $0.
+                  {tiers.length > 0
+                    ? `Choose one tier at checkout. ${tiers[0].name} is included by default${tiers.find((t) => t.bond === 0) ? `; ${tiers.find((t) => t.bond === 0)!.name} reduces bond to $0` : ""}.`
+                    : "Choose your preferred protection tier at checkout."}
                 </p>
               </div>
               <Link

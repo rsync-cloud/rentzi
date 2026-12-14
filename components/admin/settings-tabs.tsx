@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-type Tab = "discounts" | "hours" | "operational" | "businessInfo" | "policy" | "sms" | "heroshot";
+type Tab = "discounts" | "hours" | "operational" | "businessInfo" | "policy" | "sms" | "heroshot" | "insurance";
 
 export function SettingsTabs({
   discounts,
@@ -12,6 +12,7 @@ export function SettingsTabs({
   policy,
   sms,
   heroshot,
+  insurance,
   summary,
 }: {
   discounts: React.ReactNode;
@@ -21,6 +22,7 @@ export function SettingsTabs({
   policy: React.ReactNode;
   sms: React.ReactNode;
   heroshot: React.ReactNode;
+  insurance: React.ReactNode;
   summary: {
     discounts: string;
     businessHours: string;
@@ -29,6 +31,7 @@ export function SettingsTabs({
     policy: string;
     sms: string;
     heroshot: string;
+    insurance: string;
   };
 }) {
   const [tab, setTab] = useState<Tab>("discounts");
@@ -41,6 +44,7 @@ export function SettingsTabs({
     { id: "policy", label: "Policies", summary: summary.policy },
     { id: "sms", label: "SMS", summary: summary.sms },
     { id: "heroshot", label: "Featured", summary: summary.heroshot },
+    { id: "insurance", label: "Insurance Cover", summary: summary.insurance },
   ];
 
   return (
@@ -48,7 +52,7 @@ export function SettingsTabs({
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
       >
         {tabs.map((t) => {
           const isActive = tab === t.id;
@@ -76,7 +80,7 @@ export function SettingsTabs({
         })}
       </div>
 
-      <div className="mt-6 rounded-2xl border border-fog bg-white p-5 shadow-2xs" role="tabpanel">
+      <div className="mt-6 rounded-2xl border border-fog bg-white p-6 shadow-2xs lg:p-7" role="tabpanel">
         {tab === "discounts" && <div className="space-y-6">{discounts}</div>}
         {tab === "hours" && <div className="space-y-6">{businessHours}</div>}
         {tab === "operational" && <div>{operational}</div>}
@@ -84,6 +88,7 @@ export function SettingsTabs({
         {tab === "policy" && <div>{policy}</div>}
         {tab === "sms" && <div>{sms}</div>}
         {tab === "heroshot" && <div>{heroshot}</div>}
+        {tab === "insurance" && <div>{insurance}</div>}
       </div>
     </div>
   );

@@ -36,10 +36,22 @@ export function TimePicker({
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
   const slots = useMemo(() => buildSlots(min, max), [min, max]);
 
   useEffect(() => {
     if (!open) return;
+
+    const listEl = listRef.current;
+    if (listEl) {
+      const selectedEl = listEl.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (selectedEl) {
+        const targetTop =
+          selectedEl.offsetTop - listEl.clientHeight / 2 + selectedEl.offsetHeight / 2;
+        listEl.scrollTop = Math.max(0, targetTop);
+      }
+    }
+
     function onDown(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -88,6 +100,7 @@ export function TimePicker({
 
       {open && (
         <ul
+          ref={listRef}
           role="listbox"
           aria-label={ariaLabel}
           className={`absolute top-full z-[60] mt-2 max-h-60 w-36 overflow-y-auto rounded-2xl border border-[#B9F12F]/45 bg-[#0B3048] p-1.5 text-[#F2F0EA] shadow-2xl ${
