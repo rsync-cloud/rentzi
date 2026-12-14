@@ -36,7 +36,7 @@ export function VehicleGallery({ photos, alt }: { photos: string[]; alt: string 
             className="object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.025]"
           />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/55 via-black/15 to-transparent px-4 py-3 text-xs text-white">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-medium backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#071E2E]/90 px-3 py-1 font-semibold text-[#F2F0EA] shadow-sm dark:border-[#B9F12F]/40 dark:bg-[#071E2E]/95">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-3.5 w-3.5" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 13.5L17 17m-2.5-8a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z" />
               </svg>

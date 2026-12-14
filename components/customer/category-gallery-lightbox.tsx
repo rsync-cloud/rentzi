@@ -100,7 +100,7 @@ export function CategoryGalleryLightbox({
               sizes="(max-width: 1024px) 100vw, 55vw"
               className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
-            <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+            <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-[#071E2E]/90 px-3 py-1 text-[11px] font-semibold text-[#F2F0EA] shadow-sm dark:border-[#B9F12F]/40 dark:bg-[#071E2E]/95 dark:text-[#F2F0EA]">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-3.5 w-3.5" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75h4.5m-4.5 0v4.5m0-4.5L9 9m7.25 7.25h-4.5m4.5 0v-4.5m0 4.5L11 11" />
               </svg>

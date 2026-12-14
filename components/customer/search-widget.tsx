@@ -409,7 +409,7 @@ export function SearchWidget({
                   <span aria-hidden="true">{wInfo.icon}</span>
                   <span>{pickupLocation}</span>
                   <span className="price-mono">{cityWeather.temp}&deg;C</span>
-                  <span className="font-semibold text-[#0B3048]/75">&middot; {wInfo.text}</span>
+                  <span className="font-semibold text-[#0B3048]/80 dark:text-slate-200">&middot; {wInfo.text}</span>
                 </span>
               )}
             </div>

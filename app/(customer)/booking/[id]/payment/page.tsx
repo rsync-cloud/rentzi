@@ -76,7 +76,7 @@ export default async function BookingStep3({
             <p className="eyebrow flex items-center gap-3">
               <Link
                 href={`/booking/${booking.id}/details`}
-                className="text-stone hover:text-ink"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#0B3048]/20 bg-[#0B3048]/8 px-3.5 py-1.5 text-[11px] font-bold tracking-wide text-[#0B3048] transition-all hover:border-[#0B3048] hover:bg-[#0B3048] hover:text-[#F2F0EA] dark:border-[#B9F12F]/40 dark:bg-[#071E2E] dark:text-[#B9F12F] dark:hover:border-[#B9F12F] dark:hover:bg-[#B9F12F] dark:hover:text-[#071E2E]"
               >
                 &larr; Driver details
               </Link>

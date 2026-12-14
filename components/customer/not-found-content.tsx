@@ -75,7 +75,7 @@ export function NotFoundContent() {
             </Link>
             <Link
               href="/contact"
-              className="inline-flex h-[44px] items-center justify-center rounded-xl border border-white/15 px-5 text-xs font-semibold text-slate-200 transition-all hover:border-white/40 hover:text-white"
+              className="inline-flex h-[44px] items-center justify-center rounded-xl border border-white/25 bg-[#071E2E]/80 px-5 text-xs font-semibold text-[#F2F0EA] transition-all hover:border-[#B9F12F] hover:bg-[#071E2E] hover:text-[#B9F12F]"
             >
               Contact Support
             </Link>

@@ -1325,3 +1325,27 @@ h1, h2, h3, .font-display, .font-anton {
   color: #0B3048 !important;
   transform: none !important;
 }
+
+:is(.dark, [data-theme="dark"]) .customer-neu div[role="dialog"] {
+  background: #0B2538 !important;
+  border-color: rgba(185, 241, 47, 0.35) !important;
+  color: #F2F0EA !important;
+  box-shadow: 0 22px 48px -10px rgba(2, 9, 15, 0.8) !important;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu div[role="dialog"] button:not([disabled]) {
+  color: #F2F0EA;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu div[role="dialog"] button:not([aria-selected="true"]):not(:disabled):hover {
+  background: rgba(185, 241, 47, 0.16) !important;
+  color: #B9F12F !important;
+  transform: none !important;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu div[role="dialog"] button[aria-selected="true"],
+:is(.dark, [data-theme="dark"]) .customer-neu div[role="dialog"] button[class*="bg-[#0F1217]"],
+:is(.dark, [data-theme="dark"]) .customer-neu div[role="dialog"] button[class*="bg-[#46D60C]"] {
+  background: #B9F12F !important;
+  color: #071E2E !important;
+}
