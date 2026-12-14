@@ -42,7 +42,7 @@ export function HeaderNav({ items }: { items: readonly NavItem[] }) {
   return (
     <nav
       ref={navRef}
-      className="hidden items-center gap-1 rounded-full border border-white/15 bg-white/[0.05] p-1 lg:flex"
+      className="neu-nav-track hidden items-center gap-1 rounded-full p-1.5 lg:flex"
       aria-label="Primary"
     >
       {items.map((item) => {
@@ -62,15 +62,15 @@ export function HeaderNav({ items }: { items: readonly NavItem[] }) {
                 onClick={() => setOpenDropdown(isOpen ? null : item.href)}
                 className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
                   isActive
-                    ? "text-[#0F1217]"
-                    : "text-[#F3F6FA] hover:text-[#46D60C]"
+                    ? "text-[#B9F12F] dark:text-[#071E2E]"
+                    : "text-[#0B3048] hover:text-[#008B8B] dark:text-[#F2F0EA] dark:hover:text-[#B9F12F]"
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId={reduceMotion ? undefined : "header-active-pill"}
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[#46D60C]"
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#0B3048] to-[#0E5468] shadow-[3px_3px_8px_rgba(11,48,72,0.28),-2px_-2px_6px_rgba(255,255,255,0.85)] dark:from-[#B9F12F] dark:to-[#4CE0B3] dark:shadow-[3px_3px_10px_rgba(2,8,14,0.65)]"
                   />
                 )}
                 <span className="relative z-10">{item.label}</span>
@@ -92,7 +92,7 @@ export function HeaderNav({ items }: { items: readonly NavItem[] }) {
                 <div
                   role="menu"
                   aria-label={`${item.label} branches`}
-                  className="absolute left-0 top-full z-50 mt-2.5 w-52 overflow-hidden rounded-2xl border border-white/15 bg-[#0F1217] p-1.5 shadow-2xl"
+                  className="neu-footer-card absolute left-0 top-full z-50 mt-3 w-52 overflow-hidden rounded-2xl p-1.5"
                 >
                   {item.children.map((sub) => {
                     const subActive = pathname === sub.href;
@@ -104,8 +104,8 @@ export function HeaderNav({ items }: { items: readonly NavItem[] }) {
                         onClick={() => setOpenDropdown(null)}
                         className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${
                           subActive
-                            ? "bg-[#46D60C] text-[#0F1217]"
-                            : "text-[#F3F6FA] hover:bg-white/10 hover:text-[#46D60C]"
+                            ? "bg-[#0B3048] text-[#B9F12F] dark:bg-[#B9F12F] dark:text-[#071E2E]"
+                            : "text-[#0B3048] hover:bg-[#0B3048]/8 dark:text-[#F2F0EA] dark:hover:bg-white/10 dark:hover:text-[#B9F12F]"
                         }`}
                       >
                         <span>{sub.label}</span>
@@ -124,14 +124,16 @@ export function HeaderNav({ items }: { items: readonly NavItem[] }) {
             key={item.href}
             href={item.href}
             className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
-              isActive ? "text-[#0F1217]" : "text-[#F3F6FA] hover:text-[#46D60C]"
+              isActive
+                ? "text-[#B9F12F] dark:text-[#071E2E]"
+                : "text-[#0B3048] hover:text-[#008B8B] dark:text-[#F2F0EA] dark:hover:text-[#B9F12F]"
             }`}
           >
             {isActive && (
               <motion.span
                 layoutId={reduceMotion ? undefined : "header-active-pill"}
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full bg-[#46D60C]"
+                className="absolute inset-0 rounded-full bg-gradient-to-r from-[#0B3048] to-[#0E5468] shadow-[3px_3px_8px_rgba(11,48,72,0.28),-2px_-2px_6px_rgba(255,255,255,0.85)] dark:from-[#B9F12F] dark:to-[#4CE0B3] dark:shadow-[3px_3px_10px_rgba(2,8,14,0.65)]"
               />
             )}
             <span className="relative z-10">{item.label}</span>
@@ -152,7 +154,7 @@ export function HeaderScrollProgress() {
     <motion.div
       aria-hidden="true"
       style={{ scaleX: scrollYProgress, transformOrigin: "0% 50%" }}
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#46D60C]"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-gradient-to-r from-[#0B3048] via-[#00A896] to-[#B9F12F] dark:from-[#B9F12F] dark:to-[#4CE0B3]"
     />
   );
 }

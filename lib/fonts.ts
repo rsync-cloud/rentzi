@@ -1,14 +1,15 @@
-import { Fraunces, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Outfit, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 
-export const fraunces = Fraunces({
+export const fraunces = Outfit({
   subsets: ["latin"],
+  weight: ["600", "700", "800"],
   display: "swap",
   variable: "--font-fraunces",
-  axes: ["SOFT", "WONK"],
 });
 
-export const instrumentSans = Instrument_Sans({
+export const instrumentSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
   variable: "--font-instrument-sans",
 });

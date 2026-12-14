@@ -16,7 +16,7 @@ export function ThemeToggle() {
       <button
         type="button"
         aria-label="Toggle theme"
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200"
+        className="neu-chrome-pill flex h-9 w-9 items-center justify-center rounded-full"
       >
         <span className="h-4 w-4" />
       </button>
@@ -31,14 +31,14 @@ export function ThemeToggle() {
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-[#F2F0EA] transition-colors hover:border-[#B9F12F]/60 hover:text-[#B9F12F]"
+      className="neu-chrome-pill flex h-9 w-9 items-center justify-center rounded-full hover:text-[#008B8B] dark:hover:text-[#B9F12F]"
     >
       {isDark ? (
         <svg
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.75"
+          strokeWidth="1.9"
           className="h-4 w-4 text-[#B9F12F]"
           aria-hidden="true"
         >
@@ -53,8 +53,8 @@ export function ThemeToggle() {
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.75"
-          className="h-4 w-4 text-[#F2F0EA]"
+          strokeWidth="1.9"
+          className="h-4 w-4 text-[#0B3048]"
           aria-hidden="true"
         >
           <path

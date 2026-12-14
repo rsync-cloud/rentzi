@@ -207,7 +207,7 @@ export default async function CancelPage({ params }: { params: Promise<{ id: str
           {refundAmount > 0
             ? "Refunds are processed back to your original payment method within 5–10 business days. Once confirmed, cancellation cannot be undone."
             : booking.paidAmount > 0
-              ? `This booking is inside the non-refundable notice window (${tier.label} — 0% refund). Confirming below will cancel your booking and release the vehicle immediately with $0.00 refund.`
+              ? `This booking is inside the non-refundable notice window (${tier.label} - 0% refund). Confirming below will cancel your booking and release the vehicle immediately with $0.00 refund.`
               : "No payment has been captured on this reservation. Confirming below will cancel your hold and release the vehicle immediately."}
         </div>
 

@@ -377,52 +377,12 @@ export function SearchWidget({
   return (
     <div
       ref={formWrapRef}
-      onPointerMove={(e) => spawnPondRipple(e.clientX, e.clientY, false)}
-      onPointerDown={(e) => spawnPondRipple(e.clientX, e.clientY, true)}
-      onPointerLeave={() => setPointerPos((p) => ({ ...p, active: false }))}
       className="relative z-30"
     >
-      {isLiquidHero && (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-2 sm:-inset-3 -rotate-[0.4deg] rounded-[44px_28px_46px_30px] border border-[#B9F12F]/30 bg-[#B9F12F]/10 backdrop-blur-md"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-1 rotate-[0.35deg] rounded-[34px_46px_32px_44px] border border-[#0B3048]/15 bg-[#0B3048]/5 dark:border-white/15 dark:bg-white/5 backdrop-blur-lg"
-          />
-        </>
-      )}
-
       <form
         onSubmit={onSubmit}
-        className={
-          isLiquidHero
-            ? "search-glass-surface relative overflow-visible rounded-[34px_24px_38px_26px] ring-1 ring-white/70"
-            : "search-glass-surface relative overflow-visible rounded-3xl ring-1 ring-white/70"
-        }
+        className="search-glass-surface relative overflow-visible rounded-[28px]"
       >
-        {/* Cursor-Reactive Water Pond Layer */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-          {pointerPos.active && (
-            <div
-              style={{
-                left: `${pointerPos.x}px`,
-                top: `${pointerPos.y}px`,
-                transform: "translate(-50%, -50%)",
-              }}
-              className="absolute h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(185,241,47,0.18)_0%,rgba(0,245,212,0.08)_48%,transparent_72%)] transition-opacity duration-200"
-            />
-          )}
-          {pondRipples.map((r) => (
-            <span
-              key={r.id}
-              style={{ left: `${r.x}px`, top: `${r.y}px` }}
-              className="search-pond-ripple"
-            />
-          ))}
-        </div>
         <div className="relative z-10 space-y-4 p-5 md:px-7 md:py-6">
           {/* Integrated Live Status Strip with Equal-Sized Action & Weather Pills */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#0B3048]">
@@ -444,19 +404,6 @@ export function SearchWidget({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setPickupLocation(returnLocation);
-                  setReturnLocation(pickupLocation);
-                }}
-                className="inline-flex h-9 min-w-[168px] items-center justify-center gap-2 rounded-full border border-[#0B3048]/15 bg-white/95 px-4 text-xs font-bold text-[#0B3048] shadow-2xs transition-colors hover:bg-[#0B3048] hover:text-[#B9F12F]"
-                title="Swap pickup and drop-off locations"
-              >
-                <span aria-hidden="true">&#8644;</span>
-                <span>Swap location</span>
-              </button>
-
               {cityWeather && wInfo && (
                 <span className="inline-flex h-9 min-w-[168px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#0B3048]/15 bg-white/95 px-4 text-xs font-bold text-[#0B3048] shadow-2xs">
                   <span aria-hidden="true">{wInfo.icon}</span>

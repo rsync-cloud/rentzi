@@ -52,7 +52,7 @@ export function MobileNav({
         aria-label="Open menu"
         aria-expanded={open}
         aria-controls="mobile-nav-drawer"
-        className="flex h-9 w-9 items-center justify-center rounded-lg border border-fog bg-white text-ink transition-colors hover:border-stone md:hidden"
+        className="neu-chrome-pill flex h-9 w-9 items-center justify-center rounded-xl md:hidden"
       >
         <svg
           viewBox="0 0 24 24"

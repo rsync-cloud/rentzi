@@ -82,7 +82,7 @@ export default async function HomePage() {
       id: "faq-2",
       question: "Can I pick up in Auckland and drop off in Hamilton (or vice versa)?",
       answer:
-        "Yes—one-way rentals between our Auckland and Hamilton branches are available with a flat $75 relocation fee shown upfront before you confirm.",
+        "Yes - one-way rentals between our Auckland and Hamilton branches are available with a flat $75 relocation fee shown upfront before you confirm.",
     },
     {
       id: "faq-3",
@@ -134,22 +134,22 @@ export default async function HomePage() {
   const displayFaqs = fallbackFaqs;
 
   return (
-    <div className="relative overflow-x-clip">
+    <div className="home-neu relative overflow-x-clip">
       <JsonLd data={homeJsonLd} />
 
       {/* Vibrant #B9F12F Water-Ripple Homepage Background */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-bone dark:bg-[#071E2E]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#ECEEF3] dark:bg-[#091E2D]" />
 
       {/* 1. TITLE / TAGLINE -> SEARCH BAR -> DISCOUNTS INFO */}
-      <section className="relative z-20 border-b border-[#0B3048]/10 bg-gradient-to-b from-[#EAE7DF] via-[#F2F0EA] to-[#F2F0EA] dark:border-white/10 dark:from-[#0C1119] dark:via-[#071E2E] dark:to-[#071E2E]">
+      <section className="relative z-20 border-b border-black/[0.04] bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 pt-10 pb-14 sm:px-6 lg:px-12 md:pt-14 md:pb-16">
           {/* Title & Tagline */}
-          <div className="max-w-4xl">
+          <div className="max-w-none">
             {reviewStats.count > 0 && (
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <Link
                   href="/reviews"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/80 dark:border-white/15 bg-white/85 dark:bg-[#0E3954]/90 px-3.5 text-xs font-bold text-[#0B3048] dark:text-[#F2F0EA] shadow-2xs backdrop-blur-md transition-colors hover:bg-white"
+                  className="neu-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold text-[#0B3048] dark:text-[#F2F0EA]"
                 >
                   <span aria-hidden="true">&#9733;</span>
                   <span className="price-mono">{reviewStats.avg.toFixed(1)}</span>
@@ -158,14 +158,14 @@ export default async function HomePage() {
               </div>
             )}
 
-            <h1 className="font-anton uppercase tracking-tight text-[#0B3048] dark:text-[#F2F0EA]">
-              Drive NZ,{" "}
-              <span className="inline-block rounded-2xl bg-[#0B3048] px-3.5 py-0.5 text-[#B9F12F] dark:bg-[#B9F12F] dark:text-[#0B3048]">
-                zero counter drama.
+            <h1 className="text-4xl font-extrabold tracking-tight text-[#0B3048] dark:text-[#F2F0EA] sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
+              Unlock Aotearoa.{" "}
+              <span className="inline-block rounded-2xl bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-4 py-1 text-[#B9F12F] shadow-[6px_6px_14px_rgba(11,48,72,0.22),-4px_-4px_10px_rgba(255,255,255,0.85)] dark:from-[#B9F12F] dark:to-[#4CE0B3] dark:text-[#071E2E] dark:shadow-none">
+                Zero counter drama.
               </span>
             </h1>
-            <p className="mt-3 max-w-3xl font-sans text-base font-semibold text-[#0B3048] dark:text-[#F2F0EA] md:text-lg">
-              Upfront NZD pricing with 15% GST included. Pick up in Auckland or Hamilton and hit the road in minutes.
+            <p className="mt-4 text-base font-medium leading-relaxed text-[#2A475C] dark:text-slate-300 md:text-lg">
+              Keys in hand in minutes - not hours. All-inclusive NZD rates with 15% GST, unlimited North Island kilometres, and instant Auckland &amp; Hamilton pickup.
             </p>
           </div>
 
@@ -190,7 +190,7 @@ export default async function HomePage() {
                     Multi-Day Savings
                   </span>
                   <span>
-                    Save automatically on 7+ day hires and off-peak Auckland &amp; Hamilton bookings—no promo code needed.
+                    Save automatically on 7+ day hires and off-peak Auckland &amp; Hamilton bookings - no promo code needed.
                   </span>
                 </div>
                 <Link
@@ -205,19 +205,21 @@ export default async function HomePage() {
         </div>
       </section>
       {/* 2. FEATURED FLEET */}
-      <section className="relative z-10 border-b border-[#0B3048]/10 bg-white dark:border-white/10 dark:bg-[#0A273B]">
+      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
           <FadeIn>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048] dark:text-[#B9F12F]">
-                  FEATURED FLEET
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
+                  CURATED FLEET
                 </p>
-                <h2 className="mt-1.5 text-[#0B3048] dark:text-[#F2F0EA]">Pick your ride.</h2>
+                <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
+                  Built for every Kiwi road trip.
+                </h2>
               </div>
               <Link
                 href="/fleet"
-                className="inline-flex h-10 items-center gap-1.5 self-start rounded-full border border-white/90 dark:border-white/15 bg-white/85 dark:bg-[#0E3954]/90 px-5 text-xs font-bold text-[#0B3048] dark:text-[#F2F0EA] shadow-sm backdrop-blur-xl transition-colors hover:bg-[#0B3048] hover:text-[#B9F12F] sm:self-auto"
+                className="neu-pill inline-flex h-10 items-center gap-1.5 self-start rounded-full px-5 text-xs font-bold text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:text-[#F2F0EA] sm:self-auto"
               >
                 <span>View all {categories.length} categories</span>
                 <span aria-hidden="true">&rarr;</span>
@@ -278,7 +280,7 @@ export default async function HomePage() {
                       </p>
                       <Link
                         href={`/booking/new?categoryId=${encodeURIComponent(cat.id)}`}
-                        className="rounded-full bg-[#0B3048] px-4 py-2.5 text-xs font-bold text-[#B9F12F] shadow-2xs transition-colors hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
+                        className="neu-cta rounded-full bg-[#0B3048] px-4 py-2.5 text-xs font-bold text-[#B9F12F] hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
                       >
                         Book now
                       </Link>
@@ -317,14 +319,16 @@ export default async function HomePage() {
       </section>
 
       {/* 3. DIFFERENT-LOCATION RETURNS, NO HIDDEN COSTS, UNLIMITED KMS */}
-      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#F2F0EA] dark:border-white/10 dark:bg-[#071E2E]">
+      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
           <FadeIn>
             <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048] dark:text-[#B9F12F]">
-                WHY DRIVE WITH RENTZI
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
+                THE RENTZI DIFFERENCE
               </p>
-              <h2 className="mt-1.5 text-[#0B3048] dark:text-[#F2F0EA]">Clear rules. Zero counter surprises.</h2>
+              <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
+                Transparent rates. Effortless pickup.
+              </h2>
             </div>
 
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -332,7 +336,7 @@ export default async function HomePage() {
                 {
                   badge: "One-Way Ready",
                   title: "Different-location returns",
-                  desc: "Pick up in Auckland and drop off in Hamilton—or the reverse—for a transparent $75 one-way fee.",
+                  desc: "Pick up in Auckland and drop off in Hamilton - or the reverse - for a transparent $75 one-way fee.",
                 },
                 {
                   badge: "All-In Pricing",
@@ -366,17 +370,17 @@ export default async function HomePage() {
       </section>
 
       {/* 4. ABOUT US */}
-      <section className="relative z-10 border-b border-[#0B3048]/10 bg-white dark:border-white/10 dark:bg-[#0A273B]">
+      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
           <FadeIn>
             <div className="home-glass-card rounded-[34px] p-7 md:p-10">
               <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
                 <div className="lg:col-span-7">
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048] dark:text-[#B9F12F]">
-                    ABOUT US
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
+                    LOCAL &amp; INDEPENDENT
                   </p>
-                  <h2 className="mt-2 text-[#0B3048] dark:text-[#F2F0EA]">
-                    Built in Aotearoa for straightforward road trips.
+                  <h2 className="mt-2 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
+                    Born in Aotearoa for smarter road trips.
                   </h2>
                   <p className="mt-3 text-sm leading-relaxed text-stone dark:text-slate-300 md:text-base">
                     Rentzi started with a simple goal: remove the fine-print fees, surprise bond holds, and slow airport queues from New Zealand car hire. Operating locally out of Auckland and Hamilton, every vehicle is late-model, safety-inspected, and backed by real local support.
@@ -384,7 +388,7 @@ export default async function HomePage() {
                   <div className="mt-6 flex flex-wrap gap-3">
                     <Link
                       href="/about"
-                      className="inline-flex h-10 items-center rounded-full bg-[#0B3048] px-5 text-xs font-bold text-[#B9F12F] transition-colors hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
+                      className="neu-cta inline-flex h-10 items-center rounded-full bg-[#0B3048] px-5 text-xs font-bold text-[#B9F12F] hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
                     >
                       Learn more about Rentzi &rarr;
                     </Link>
@@ -395,7 +399,7 @@ export default async function HomePage() {
                   {locations.map((l: LocItem) => (
                     <div
                       key={l.id}
-                      className="flex flex-col justify-between rounded-2xl border border-white/90 dark:border-white/15 bg-white/85 dark:bg-[#0E3954]/90 p-5 shadow-2xs"
+                      className="neu-well flex flex-col justify-between rounded-2xl p-5"
                     >
                       <div>
                         <span className="inline-flex rounded-full bg-[#B9F12F]/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0B3048] dark:text-[#F2F0EA]">
@@ -432,15 +436,17 @@ export default async function HomePage() {
       </section>
 
       {/* 5. BOOKING IN 60 SECONDS (01, 02, 03) */}
-      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#F2F0EA] dark:border-white/10 dark:bg-[#071E2E]">
+      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
           <FadeIn>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048] dark:text-[#B9F12F]">
-                  FAST &amp; LOCAL
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
+                  THREE SIMPLE STEPS
                 </p>
-                <h2 className="mt-1.5 text-[#0B3048] dark:text-[#F2F0EA]">Book in 60 seconds.</h2>
+                <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
+                  From click to keys in 60 seconds.
+                </h2>
               </div>
               <Link href="/insurance" className="text-xs font-bold text-[#0B3048] underline-offset-4 hover:underline dark:text-[#B9F12F]">
                 Compare cover &amp; bond options &rarr;
@@ -472,10 +478,12 @@ export default async function HomePage() {
             <FadeIn>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048] dark:text-[#B9F12F]">
-                    VERIFIED DRIVERS
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
+                    DRIVER STORIES
                   </p>
-                  <h2 className="mt-1.5 text-[#0B3048] dark:text-[#F2F0EA]">Real trips, zero fluff.</h2>
+                  <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
+                    Loved by Kiwi &amp; global travellers.
+                  </h2>
                 </div>
                 <Link href="/reviews" className="text-xs font-bold text-[#0B3048] underline-offset-4 hover:underline dark:text-[#B9F12F]">
                   Read all reviews &rarr;
@@ -510,7 +518,7 @@ export default async function HomePage() {
         </section>
 
       {/* 7. 3 FAQs */}
-      <section className="relative z-10 bg-[#F2F0EA] dark:bg-[#071E2E]">
+      <section className="relative z-10 bg-[#ECEEF3] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
           <FadeIn>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

@@ -78,8 +78,8 @@ export function CustomDropdown({
           hasError
             ? "border-error bg-bone/70 focus:border-error focus:ring-error/25"
             : open
-              ? "border-bush bg-white shadow-xs focus:ring-rust/25"
-              : "border-fog bg-bone/70 hover:border-bush/50 focus:ring-rust/25"
+              ? "border-bush bg-white shadow-xs focus:ring-rust/25 dark:border-[#B9F12F] dark:bg-[#10344D]"
+              : "border-fog bg-bone/70 hover:border-bush/50 focus:ring-rust/25 dark:border-white/15 dark:bg-[#0D2B40]"
         }`}
       >
         <span className="inline-flex min-w-0 items-center gap-2 truncate">
@@ -92,7 +92,7 @@ export function CustomDropdown({
               />
             </svg>
           )}
-          <span className={selectedOption ? "font-medium text-ink" : "text-stone"}>
+          <span className={selectedOption ? "font-medium text-ink dark:text-[#F2F0EA]" : "text-stone dark:text-slate-300"}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
         </span>
