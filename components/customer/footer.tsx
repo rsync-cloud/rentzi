@@ -24,9 +24,8 @@ const columns = [
     ],
   },
   {
-    title: "Legal & Cover",
+    title: "Legal",
     links: [
-      { href: "/insurance", label: "Insurance tiers" },
       { href: "/cancellation-policy", label: "Cancellation policy" },
       { href: "/terms", label: "Terms" },
       { href: "/privacy", label: "Privacy" },

@@ -448,9 +448,6 @@ export default async function HomePage() {
                   From click to keys in 60 seconds.
                 </h2>
               </div>
-              <Link href="/insurance" className="text-xs font-bold text-[#0B3048] underline-offset-4 hover:underline dark:text-[#B9F12F]">
-                Compare cover &amp; bond options &rarr;
-              </Link>
             </div>
 
             <div className="mt-8 grid gap-5 md:grid-cols-3">

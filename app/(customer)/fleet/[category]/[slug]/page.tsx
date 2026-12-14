@@ -256,12 +256,6 @@ export default async function VehiclePage({
                     : "Choose your preferred protection tier at checkout."}
                 </p>
               </div>
-              <Link
-                href="/insurance"
-                className="text-xs font-semibold text-rust hover:underline"
-              >
-                Compare all tiers &rarr;
-              </Link>
             </div>
             <div className="mt-5 grid gap-4 md:grid-cols-3">
               {tiers.map((t) => (

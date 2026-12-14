@@ -1,27 +1,21 @@
-import Link from "next/link";
+import { Header } from "@/components/customer/header";
+import { Footer } from "@/components/customer/footer";
+import { FormValidationEnhancer } from "@/components/customer/form-validation-enhancer";
+import { CustomerIdleGuard } from "@/components/customer/customer-idle-guard";
+import { NotFoundContent } from "@/components/customer/not-found-content";
 
-export default function NotFound() {
+export const metadata = { title: "Page Not Found" };
+
+export default function GlobalNotFound() {
   return (
-    <main className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-start justify-center px-6 py-16">
-      <p className="text-xs font-semibold uppercase tracking-widest text-stone">404</p>
-      <h1 className="mt-2 text-2xl font-semibold text-ink">Page not found</h1>
-      <p className="mt-2 text-sm text-stone">
-        The page you requested could not be found.
-      </p>
-      <div className="mt-6 flex flex-wrap gap-3 text-sm font-medium">
-        <Link
-          href="/"
-          className="rounded-xl bg-bush px-4 py-2.5 text-bone transition-opacity hover:opacity-90"
-        >
-          Back to home
-        </Link>
-        <Link
-          href="/fleet"
-          className="rounded-xl border border-fog px-4 py-2.5 text-ink transition-colors hover:bg-bone/60"
-        >
-          Browse fleet
-        </Link>
-      </div>
-    </main>
+    <div className="customer-neu flex min-h-dvh flex-col bg-[#ECEEF3] text-[#0B3048] dark:bg-[#091E2D] dark:text-[#F2F0EA]">
+      <CustomerIdleGuard />
+      <Header />
+      <main id="main-content" className="flex-1">
+        <NotFoundContent />
+      </main>
+      <Footer />
+      <FormValidationEnhancer />
+    </div>
   );
 }

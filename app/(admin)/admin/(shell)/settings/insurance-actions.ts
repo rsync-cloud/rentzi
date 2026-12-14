@@ -118,7 +118,6 @@ export async function saveInsuranceTiersAction(
   revalidatePath("/fleet");
   revalidatePath("/search");
   revalidatePath("/booking");
-  revalidatePath("/insurance");
   revalidatePath("/admin/settings");
   revalidatePath("/admin/bookings");
   revalidatePath("/admin/bookings/new");

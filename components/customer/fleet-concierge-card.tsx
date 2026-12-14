@@ -66,34 +66,24 @@ export function FleetConciergeCard() {
   return (
     <section
       aria-labelledby="fleet-concierge-heading"
-      className="relative mt-20 overflow-hidden rounded-3xl border border-bush/20 bg-bush text-bone shadow-xl"
+      className="relative mt-20 overflow-hidden rounded-3xl border border-[#0B3048]/20 bg-[#0B3048] text-[#F2F0EA] shadow-xl dark:border-[#B9F12F]/25"
     >
-      {/* Subtle architectural radial glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-rust/20 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-bone/10 blur-3xl"
-      />
-
       <div className="relative grid gap-8 p-7 md:p-11 lg:grid-cols-12 lg:items-center lg:gap-10">
         {/* Left: Editorial Pitch + Interactive Preset Selector */}
         <div className="lg:col-span-7">
-          <div className="inline-flex items-center gap-2 rounded-full border border-bone/20 bg-bone/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-bone">
-            <span className="h-1.5 w-1.5 rounded-full bg-rust" aria-hidden="true" />
-            <span>Sourcing Concierge</span>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#B9F12F]/45 bg-[#071E2E] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#B9F12F]" aria-hidden="true" />
+            <span className="text-[#B9F12F]">Sourcing Concierge</span>
           </div>
 
           <h2
             id="fleet-concierge-heading"
-            className="mt-4 font-display text-3xl font-semibold tracking-tight text-bone sm:text-4xl"
+            className="mt-4 font-display text-3xl font-semibold tracking-tight text-[#F2F0EA] sm:text-4xl"
           >
             Need a specific model not listed above?
           </h2>
 
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-bone/80 sm:text-base">
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-200 sm:text-base">
             Select a vehicle class below to preview sourcing availability across our
             Auckland and Hamilton partner network.
           </p>
@@ -115,8 +105,8 @@ export function FleetConciergeCard() {
                   onClick={() => setSelectedId(preset.id)}
                   className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 ${
                     isSelected
-                      ? "bg-bone text-bush shadow-sm"
-                      : "border border-bone/20 bg-bone/5 text-bone/85 hover:border-bone/45 hover:bg-bone/10 hover:text-bone"
+                      ? "bg-[#B9F12F] text-[#0B3048] shadow-sm"
+                      : "border border-white/20 bg-white/5 text-slate-200 hover:border-[#B9F12F]/60 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   {preset.label}
@@ -128,7 +118,7 @@ export function FleetConciergeCard() {
 
         {/* Right: Dynamic Live Spec Preview Card */}
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-bone/15 bg-black/20 p-6 backdrop-blur-md">
+          <div className="rounded-2xl border border-white/15 bg-[#071E2E]/85 p-6">
             <AnimatePresence mode="wait">
               <motion.div
                 key={active.id}
@@ -141,22 +131,22 @@ export function FleetConciergeCard() {
                   <span className="rounded-full bg-rust/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
                     {active.tag}
                   </span>
-                  <span className="price-mono text-xs text-bone/75">
-                    Callback: <strong className="text-bone">{active.turnaround}</strong>
+                  <span className="price-mono text-xs text-slate-300">
+                    Callback: <strong className="text-[#F2F0EA]">{active.turnaround}</strong>
                   </span>
                 </div>
 
-                <h3 className="mt-4 font-display text-xl font-semibold text-bone">
+                <h3 className="mt-4 font-display text-xl font-semibold text-[#F2F0EA]">
                   {active.label}
                 </h3>
 
-                <p className="mt-2 text-sm leading-relaxed text-bone/80">
+                <p className="mt-2 text-sm leading-relaxed text-slate-200">
                   {active.headline}
                 </p>
 
-                <div className="mt-5 flex items-center justify-between border-t border-bone/15 pt-4 text-xs text-bone/75">
+                <div className="mt-5 flex items-center justify-between border-t border-white/15 pt-4 text-xs text-slate-300">
                   <span>Pickup hubs</span>
-                  <span className="font-semibold text-bone">{active.branches}</span>
+                  <span className="font-semibold text-[#F2F0EA]">{active.branches}</span>
                 </div>
 
                 <div className="mt-5">
