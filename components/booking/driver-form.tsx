@@ -440,6 +440,7 @@ export function DriverForm({
               }`}
             >
               <DatePicker
+                id="d1-dob-picker"
                 value={d1Dob}
                 onChange={(val) => {
                   setD1Dob(val);
@@ -449,6 +450,7 @@ export function DriverForm({
                 fallbackViewIso={d1Dob || defaultAdultDob()}
                 ariaLabel="Primary driver date of birth"
                 mode="dob"
+                quickMonthYear
               />
             </div>
             {fieldErrors.d1_dob && (
@@ -502,6 +504,7 @@ export function DriverForm({
               fallbackViewIso={d1Expiry || minExpiry}
               ariaLabel="Primary driver licence expiry"
               mode="pickup"
+              quickMonthYear
             />
           </div>
 
@@ -694,8 +697,9 @@ export function DriverForm({
                 min={minExpiry}
                 fallbackViewIso={drv.licenceExpiry || minExpiry}
                 ariaLabel={`Additional driver ${idx + 1} licence expiry`}
-                mode="pickup"
-              />
+              mode="pickup"
+              quickMonthYear
+            />
             </div>
 
             <FormField

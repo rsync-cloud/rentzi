@@ -68,12 +68,18 @@ function CalendarHeader({
   viewMonth,
   minIso,
   maxIso,
+  quickMonthYear = false,
+  pickerOpen = false,
+  onTogglePicker,
   onChangeMonth,
 }: {
   viewYear: number;
   viewMonth: number;
   minIso?: string;
   maxIso?: string;
+  quickMonthYear?: boolean;
+  pickerOpen?: boolean;
+  onTogglePicker?: () => void;
   onChangeMonth: (year: number, month: number) => void;
 }) {
   function isMonthDisabled(y: number, m: number): boolean {
@@ -121,9 +127,25 @@ function CalendarHeader({
         &lsaquo;
       </button>
 
-      <span className="text-xs font-bold tracking-wide text-[#0B3048] dark:text-[#F2F0EA]">
-        {MONTHS[viewMonth - 1]} {viewYear}
-      </span>
+      {quickMonthYear ? (
+        <button
+          type="button"
+          onClick={onTogglePicker}
+          aria-expanded={pickerOpen}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0B3048]/15 bg-[#ECEEF3] px-3 text-xs font-bold tracking-wide text-[#0B3048] transition-colors hover:border-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:border-white/15 dark:bg-[#10344D] dark:text-[#F2F0EA] dark:hover:border-[#B9F12F] dark:hover:bg-[#B9F12F] dark:hover:text-[#071E2E]"
+        >
+          <span>
+            {MONTHS[viewMonth - 1]} {viewYear}
+          </span>
+          <span aria-hidden="true" className="text-[10px] opacity-80">
+            {pickerOpen ? "▴" : "▾"}
+          </span>
+        </button>
+      ) : (
+        <span className="text-xs font-bold tracking-wide text-[#0B3048] dark:text-[#F2F0EA]">
+          {MONTHS[viewMonth - 1]} {viewYear}
+        </span>
+      )}
 
       <button
         type="button"
@@ -150,6 +172,7 @@ export function DatePicker({
   rangeStartIso,
   mode = "pickup",
   align = "left",
+  quickMonthYear = false,
 }: {
   id?: string;
   value: string;
@@ -162,8 +185,10 @@ export function DatePicker({
   rangeStartIso?: string;
   mode?: "pickup" | "return" | "dob";
   align?: "left" | "right";
+  quickMonthYear?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const parsed = parseIso(value);
@@ -183,7 +208,10 @@ export function DatePicker({
   }, [value, fallbackViewIso]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPickerOpen(false);
+      return;
+    }
     function onDown(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -281,11 +309,154 @@ export function DatePicker({
             viewMonth={viewMonth}
             minIso={min}
             maxIso={max}
+            quickMonthYear={quickMonthYear}
+            pickerOpen={pickerOpen}
+            onTogglePicker={() => setPickerOpen((p) => !p)}
             onChangeMonth={(y, m) => {
               setViewYear(y);
               setViewMonth(m);
             }}
           />
+
+          {quickMonthYear && pickerOpen && (() => {
+            const nowYear = new Date().getFullYear();
+            const parsedMin = parseIso(min);
+            const parsedMax = parseIso(max);
+            const isDobMode = mode === "dob";
+            const minY = parsedMin?.year ?? (isDobMode ? 1926 : nowYear - 5);
+            const maxY =
+              parsedMax?.year ??
+              (isDobMode ? nowYear - 20 : Math.max(minY + 15, nowYear + 15));
+            const startY = Math.max(minY, maxY);
+            const endY = Math.min(minY, maxY);
+            const years: number[] = [];
+            if (isDobMode) {
+              for (let y = startY; y >= endY; y--) {
+                years.push(y);
+              }
+            } else {
+              for (let y = endY; y <= startY; y++) {
+                years.push(y);
+              }
+            }
+            const selectedYearValue = years.includes(viewYear)
+              ? viewYear
+              : (years[0] ?? viewYear);
+
+            function isYearAndMonthDisabled(y: number, m: number): boolean {
+              const lastDayIso = toIso(y, m, daysInMonth(y, m));
+              const firstDayIso = toIso(y, m, 1);
+              if (min && lastDayIso < min) return true;
+              if (max && firstDayIso > max) return true;
+              return false;
+            }
+
+            function jumpToYear(nextY: number) {
+              setViewYear(nextY);
+              if (isYearAndMonthDisabled(nextY, viewMonth)) {
+                const monthOrder = isDobMode
+                  ? Array.from({ length: 12 }, (_, idx) => 12 - idx)
+                  : Array.from({ length: 12 }, (_, idx) => idx + 1);
+                for (const m of monthOrder) {
+                  if (!isYearAndMonthDisabled(nextY, m)) {
+                    setViewMonth(m);
+                    break;
+                  }
+                }
+              }
+            }
+
+            const presets = isDobMode
+              ? [1970, 1985, 1995, startY]
+              : [nowYear + 1, nowYear + 3, nowYear + 5, nowYear + 10];
+
+            return (
+              <div className="mb-3 rounded-xl border border-[#0B3048]/15 bg-[#ECEEF3]/80 p-2.5 dark:border-white/15 dark:bg-[#071E2E]/90">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      htmlFor={`${id ?? "dob"}-jump-month`}
+                      className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-stone dark:text-slate-300"
+                    >
+                      Month
+                    </label>
+                    <select
+                      id={`${id ?? "dob"}-jump-month`}
+                      value={viewMonth}
+                      onChange={(e) => {
+                        const m = Number(e.target.value);
+                        if (!isYearAndMonthDisabled(selectedYearValue, m)) {
+                          setViewMonth(m);
+                        }
+                      }}
+                      className="h-8 w-full rounded-lg border border-[#0B3048]/20 bg-white px-2 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none dark:border-white/15 dark:bg-[#0D324B] dark:text-[#F2F0EA]"
+                    >
+                      {MONTHS.map((mName, idx) => {
+                        const mNum = idx + 1;
+                        const disabledM = isYearAndMonthDisabled(selectedYearValue, mNum);
+                        return (
+                          <option key={mName} value={mNum} disabled={disabledM}>
+                            {mName}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`${id ?? "dob"}-jump-year`}
+                      className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-stone dark:text-slate-300"
+                    >
+                      Year
+                    </label>
+                    <select
+                      id={`${id ?? "dob"}-jump-year`}
+                      value={selectedYearValue}
+                      onChange={(e) => jumpToYear(Number(e.target.value))}
+                      className="h-8 w-full rounded-lg border border-[#0B3048]/20 bg-white px-2 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none dark:border-white/15 dark:bg-[#0D324B] dark:text-[#F2F0EA]"
+                    >
+                      {years.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#0B3048]/10 pt-2 dark:border-white/10">
+                  <div className="flex flex-wrap gap-1">
+                    {presets.map((presetY) => {
+                      if (!years.includes(presetY)) return null;
+                      const activePreset = selectedYearValue === presetY;
+                      return (
+                        <button
+                          key={presetY}
+                          type="button"
+                          onClick={() => jumpToYear(presetY)}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                            activePreset
+                              ? "bg-[#0B3048] text-[#B9F12F] dark:bg-[#B9F12F] dark:text-[#071E2E]"
+                              : "bg-white/90 text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:bg-[#10344D] dark:text-[#F2F0EA] dark:hover:bg-[#B9F12F] dark:hover:text-[#071E2E]"
+                          }`}
+                        >
+                          {isDobMode ? `${presetY}s` : String(presetY)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(false)}
+                    className="rounded-md px-2 py-0.5 text-[10px] font-bold text-[#0B3048] underline-offset-2 hover:underline dark:text-[#B9F12F]"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-stone dark:text-slate-300">
             {WEEKDAYS.map((w) => (
