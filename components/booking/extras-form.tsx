@@ -109,19 +109,31 @@ export function ExtrasForm({
           return (
             <div
               key={e.id}
-              className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-all ${
+              role="button"
+              tabIndex={0}
+              aria-pressed={checked}
+              onClick={() => toggle(e.id)}
+              onKeyDown={(ev) => {
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  toggle(e.id);
+                }
+              }}
+              className={`flex cursor-pointer select-none flex-col justify-between gap-3 rounded-xl border p-3.5 transition-all focus:outline-none focus:ring-2 focus:ring-[#008B8B]/50 ${
                 checked
-                  ? "border-[#0B3048] bg-[#0B3048]/5 shadow-2xs"
-                  : "border-fog bg-bone/40 hover:border-stone/50 hover:bg-bone/75"
+                  ? "border-[#0B3048] bg-[#0B3048]/5 shadow-2xs dark:border-[#B9F12F] dark:bg-[#B9F12F]/10"
+                  : "border-fog bg-bone/40 hover:border-[#008B8B] hover:bg-bone/75 dark:hover:border-[#B9F12F]"
               }`}
             >
               <div className="flex items-start justify-between gap-3">
-                <label className="flex cursor-pointer items-start gap-3">
+                <div className="flex items-start gap-3">
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={() => toggle(e.id)}
-                    className="mt-0.5 h-4 w-4 rounded accent-[#0B3048]"
+                    onChange={() => {}}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className="pointer-events-none mt-0.5 h-4 w-4 rounded accent-[#0B3048]"
                   />
                   <span>
                     <span className="block text-sm font-semibold text-ink">{e.name}</span>
@@ -129,8 +141,8 @@ export function ExtrasForm({
                       <span className="mt-0.5 block text-xs text-stone">{e.description}</span>
                     )}
                   </span>
-                </label>
-                <span className="shrink-0 rounded-full border border-fog bg-white px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-ink">
+                </div>
+                <span className="shrink-0 rounded-full border border-fog bg-white px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-ink dark:text-[#F2F0EA]">
                   {e.flatPrice
                     ? `${formatNZD(e.flatPrice)} flat`
                     : `${formatNZD(e.pricePerDay ?? 0)}/day`}
@@ -138,7 +150,10 @@ export function ExtrasForm({
               </div>
 
               {checked && (
-                <div className="flex items-center justify-between gap-3 border-t border-fog/80 pt-2.5 text-xs">
+                <div
+                  onClick={(ev) => ev.stopPropagation()}
+                  className="flex cursor-default items-center justify-between gap-3 border-t border-fog/80 pt-2.5 text-xs"
+                >
                   <div className="flex items-center gap-2">
                     <span className="font-semibold uppercase tracking-wide text-stone">
                       Qty

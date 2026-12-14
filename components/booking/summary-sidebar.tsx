@@ -202,10 +202,10 @@ export function SummarySidebar({
                 setHighlightModify(false);
                 openEditor();
               }}
-              className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+              className={`neu-pill flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all ${
                 highlightModify
-                  ? "animate-pulse border-[#0B3048] bg-[#0B3048]/10 text-[#0B3048] ring-2 ring-[#B9F12F]/70 shadow-sm"
-                  : "border-fog bg-bone/70 text-ink hover:border-bush hover:bg-white hover:text-bush"
+                  ? "border-[#008B8B] bg-[#0B3048] text-[#B9F12F] dark:border-[#B9F12F] dark:bg-[#B9F12F] dark:text-[#071E2E]"
+                  : "border-white/80 bg-[#ECEEF3] text-[#0B3048] hover:border-[#008B8B] dark:border-white/15 dark:bg-[#0B2334] dark:text-[#F2F0EA] dark:hover:border-[#B9F12F]"
               }`}
             >
               <svg
@@ -230,14 +230,14 @@ export function SummarySidebar({
         <form
           onSubmit={handleSaveChanges}
           onFocusCapture={() => setHighlightModify(false)}
-          className={`space-y-3 rounded-xl border p-3.5 text-xs transition-all ${
+          className={`space-y-3 rounded-2xl border p-4 text-xs transition-all ${
             highlightModify
-              ? "animate-pulse border-[#0B3048] bg-[#0B3048]/[0.04] ring-2 ring-[#B9F12F]/70 shadow-sm"
-              : "border-bush/30 bg-bone/70"
+              ? "border-[#008B8B] bg-bone/80 ring-2 ring-[#008B8B]/25 dark:border-[#B9F12F] dark:ring-[#B9F12F]/25"
+              : "border-fog bg-bone/70"
           }`}
         >
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-bush">
+          <div className="flex items-center justify-between border-b border-fog/80 pb-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B3048] dark:text-[#B9F12F]">
               Modify rental details
             </p>
             <button
@@ -247,7 +247,7 @@ export function SummarySidebar({
                 setHighlightModify(false);
                 setEditError(null);
               }}
-              className="text-[11px] font-medium text-stone hover:text-ink"
+              className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-stone transition-colors hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
             >
               Cancel
             </button>
@@ -375,7 +375,7 @@ export function SummarySidebar({
           <button
             type="submit"
             disabled={isPending}
-            className="w-full rounded-lg bg-rust px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark disabled:opacity-50"
+            className="w-full rounded-xl bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-4 py-2.5 text-xs font-bold text-[#B9F12F] shadow-sm transition-all hover:brightness-110 disabled:opacity-50 dark:from-[#B9F12F] dark:to-[#4CE0B3] dark:text-[#071E2E]"
           >
             {isPending ? "Checking availability..." : "Update rental & pricing"}
           </button>

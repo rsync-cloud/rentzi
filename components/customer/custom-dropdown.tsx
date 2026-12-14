@@ -74,17 +74,17 @@ export function CustomDropdown({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs font-semibold transition-all focus:outline-none focus:ring-2 ${
+        className={`neu-picker-trigger flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
           hasError
-            ? "border-error bg-bone/70 focus:border-error focus:ring-error/25"
+            ? "border-error bg-white text-[#0B3048] focus:border-error focus:ring-error/25"
             : open
-              ? "border-bush bg-white shadow-xs focus:ring-rust/25 dark:border-[#B9F12F] dark:bg-[#10344D]"
-              : "border-fog bg-bone/70 hover:border-bush/50 focus:ring-rust/25 dark:border-white/15 dark:bg-[#0D2B40]"
+              ? "border-[#0B3048] bg-white text-[#0B3048] shadow-md"
+              : "border-[#0B3048]/15 bg-white/95 text-[#0B3048] hover:border-[#0B3048] hover:bg-white"
         }`}
       >
         <span className="inline-flex min-w-0 items-center gap-2 truncate">
           {showLocationPin && (
-            <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0 text-bush" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0 text-[#0B3048] dark:text-[#B9F12F]" aria-hidden="true">
               <path
                 fillRule="evenodd"
                 d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z"
@@ -92,7 +92,7 @@ export function CustomDropdown({
               />
             </svg>
           )}
-          <span className={selectedOption ? "font-medium text-ink dark:text-[#F2F0EA]" : "text-stone dark:text-slate-300"}>
+          <span className={selectedOption ? "truncate font-semibold text-[#0B3048]" : "truncate font-medium text-[#0B3048]/70"}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
         </span>
@@ -101,8 +101,8 @@ export function CustomDropdown({
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
-          className={`h-4 w-4 shrink-0 text-stone transition-transform ${
-            open ? "rotate-180 text-bush" : ""
+          className={`h-4 w-4 shrink-0 text-[#0B3048]/70 transition-transform ${
+            open ? "rotate-180 text-[#0B3048]" : ""
           }`}
           aria-hidden="true"
         >
@@ -125,9 +125,9 @@ export function CustomDropdown({
                   role="option"
                   aria-selected={selected}
                   onClick={() => handleSelect(opt.value)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                  className={`neu-listbox-option flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition-colors ${
                     selected
-                      ? "bg-[#B9F12F] font-bold text-[#0B3048]"
+                      ? "bg-[#B9F12F] text-[#0B3048]"
                       : "text-[#F2F0EA] hover:bg-white/10 hover:text-[#B9F12F]"
                   }`}
                 >

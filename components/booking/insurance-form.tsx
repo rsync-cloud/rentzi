@@ -67,7 +67,7 @@ export function InsuranceForm({
                 className={`flex h-full w-full flex-col rounded-2xl border p-5 text-left transition-all ${
                   active
                     ? "border-[#0B3048] bg-[#0B3048] text-[#F2F0EA] shadow-md ring-2 ring-[#B9F12F]/60"
-                    : "border-fog bg-white text-ink shadow-2xs hover:border-stone/70 hover:shadow-sm"
+                    : "insurance-tier-btn border-fog bg-white text-ink shadow-2xs hover:border-[#008B8B] hover:shadow-sm dark:hover:border-[#B9F12F]"
                 } disabled:opacity-60`}
               >
                 <div className="flex min-h-[20px] items-center justify-between gap-2">

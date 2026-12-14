@@ -239,15 +239,15 @@ export function DatePicker({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-[13px] transition-all focus:outline-none focus:ring-2 focus:ring-[#0F1217]/30 dark:focus:ring-[#46D60C]/40 ${
+        className={`neu-picker-trigger flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
           open
-            ? "border-[#0B3048] bg-white shadow-md dark:border-[#B9F12F] dark:bg-[#10344D]"
-            : "border-[#0B3048]/15 bg-white/95 hover:border-[#0B3048] hover:bg-white dark:border-white/15 dark:bg-[#0D2B40] dark:hover:border-[#B9F12F]/60 dark:hover:bg-[#10344D]"
+            ? "border-[#0B3048] bg-white text-[#0B3048] shadow-md"
+            : "border-[#0B3048]/15 bg-white/95 text-[#0B3048] hover:border-[#0B3048] hover:bg-white"
         }`}
       >
         <span
           className={`price-mono truncate font-semibold ${
-            value ? "text-[#0B3048] dark:text-[#F2F0EA]" : "font-sans font-normal text-stone dark:text-slate-300"
+            value ? "text-[#0B3048]" : "font-sans font-normal text-[#0B3048]/70"
           }`}
         >
           {formatDisplayDate(value, placeholder)}

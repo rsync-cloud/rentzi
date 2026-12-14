@@ -655,8 +655,7 @@ button:disabled,
   border-color: rgba(0, 168, 150, 0.55);
   box-shadow:
     inset 2px 2px 6px rgba(158, 172, 194, 0.32),
-    inset -2px -2px 6px rgba(255, 255, 255, 0.98),
-    0 0 0 3px rgba(0, 168, 150, 0.14);
+    inset -2px -2px 6px rgba(255, 255, 255, 0.98);
 }
 
 .home-neu .search-glass-surface button[aria-haspopup][aria-expanded="true"] {
@@ -687,7 +686,6 @@ button:disabled,
   background: #0C2638;
   border-color: rgba(185, 241, 47, 0.65);
   box-shadow:
-    0 0 0 3px rgba(185, 241, 47, 0.18),
     inset 2px 2px 6px rgba(2, 8, 14, 0.55);
 }
 
@@ -1038,7 +1036,7 @@ h1, h2, h3, .font-display, .font-anton {
 }
 
 /* Tactile neumorphic pills & secondary action buttons across all customer pages */
-.customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"] {
+.customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:not(.search-glass-surface *):not([aria-haspopup]):not(.insurance-tier-btn) {
   background: var(--c-neu-bg);
   border-color: var(--c-neu-rim);
   color: #0B3048;
@@ -1046,7 +1044,7 @@ h1, h2, h3, .font-display, .font-anton {
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
 
-.customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:hover {
+.customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:not(.search-glass-surface *):not([aria-haspopup]):not(.insurance-tier-btn):hover {
   background: linear-gradient(135deg, #0B3048 0%, #0E5468 100%);
   border-color: #0B3048;
   color: #FFFFFF;
@@ -1054,19 +1052,19 @@ h1, h2, h3, .font-display, .font-anton {
   box-shadow: 8px 8px 18px rgba(11, 48, 72, 0.24), -5px -5px 12px rgba(255, 255, 255, 0.95);
 }
 
-.customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:active {
+.customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:not(.search-glass-surface *):not([aria-haspopup]):not(.insurance-tier-btn):active {
   transform: scale(0.985);
   box-shadow: var(--c-neu-inset);
 }
 
-:is(.dark, [data-theme="dark"]) .customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"] {
+:is(.dark, [data-theme="dark"]) .customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:not(.search-glass-surface *):not([aria-haspopup]):not(.insurance-tier-btn) {
   background: #0B2334;
   border-color: rgba(255, 255, 255, 0.12);
   color: #F2F0EA;
   box-shadow: 6px 6px 14px rgba(2, 9, 15, 0.68), -4px -4px 10px rgba(24, 72, 104, 0.28);
 }
 
-:is(.dark, [data-theme="dark"]) .customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:hover {
+:is(.dark, [data-theme="dark"]) .customer-neu main :is(a, button)[class*="bg-white"][class*="rounded-"]:not(.search-glass-surface *):not([aria-haspopup]):not(.insurance-tier-btn):hover {
   background: linear-gradient(135deg, #B9F12F 0%, #4CE0B3 100%);
   border-color: rgba(255, 255, 255, 0.45);
   color: #071E2E;
@@ -1112,4 +1110,218 @@ h1, h2, h3, .font-display, .font-anton {
 :is(.dark, [data-theme="dark"]) .customer-neu main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, select):focus {
   border-color: #B9F12F;
   box-shadow: var(--c-neu-inset), 0 0 0 3px rgba(185, 241, 47, 0.16);
+}
+
+/* === Customer-Wide (.customer-neu) Search Console Parity with Homepage === */
+.customer-neu .search-glass-surface {
+  background: linear-gradient(145deg, #FFFFFF 0%, #F1F4FA 55%, #E7ECF4 100%);
+  border: 2px solid rgba(11, 48, 72, 0.22);
+  box-shadow:
+    0 22px 48px -12px rgba(11, 48, 72, 0.2),
+    14px 14px 32px rgba(154, 168, 190, 0.46),
+    -12px -12px 28px rgba(255, 255, 255, 0.98),
+    0 0 0 4px rgba(11, 48, 72, 0.04);
+  color: #0B3048;
+  transition: border-color 220ms ease, box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.customer-neu .search-glass-surface:hover {
+  border-color: #008B8B;
+  box-shadow:
+    0 26px 54px -12px rgba(11, 48, 72, 0.24),
+    16px 16px 36px rgba(154, 168, 190, 0.5),
+    -12px -12px 28px rgba(255, 255, 255, 1),
+    0 0 0 4px rgba(0, 139, 139, 0.12);
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface {
+  background: linear-gradient(145deg, #102F45 0%, #0B2233 55%, #081926 100%);
+  border: 2px solid rgba(185, 241, 47, 0.45);
+  box-shadow:
+    0 24px 56px -12px rgba(0, 0, 0, 0.78),
+    14px 14px 32px rgba(2, 9, 15, 0.75),
+    -10px -10px 24px rgba(26, 78, 112, 0.34),
+    0 0 0 4px rgba(185, 241, 47, 0.07);
+  color: #F2F0EA;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface:hover {
+  border-color: #B9F12F;
+  box-shadow:
+    0 28px 62px -12px rgba(0, 0, 0, 0.85),
+    16px 16px 36px rgba(2, 9, 15, 0.82),
+    -10px -10px 24px rgba(30, 88, 126, 0.4),
+    0 0 0 4px rgba(185, 241, 47, 0.15);
+}
+
+.customer-neu .search-glass-surface span.uppercase {
+  color: #2A475C;
+  letter-spacing: 0.08em;
+}
+
+.customer-neu .search-glass-surface span.uppercase > span {
+  color: #009E8E;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface span.uppercase {
+  color: #CBD5E1;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface span.uppercase > span {
+  color: #B9F12F;
+}
+
+.customer-neu .search-glass-surface button[aria-haspopup] {
+  background: #E9ECF2;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  color: #0B3048;
+  box-shadow:
+    inset 4px 4px 9px rgba(158, 172, 194, 0.45),
+    inset -4px -4px 9px rgba(255, 255, 255, 0.94);
+}
+
+.customer-neu .search-glass-surface button[aria-haspopup]:hover,
+.customer-neu .search-glass-surface button[aria-haspopup][aria-expanded="true"] {
+  background: #EFF2F7;
+  border-color: rgba(0, 168, 150, 0.65);
+  box-shadow:
+    inset 2px 2px 6px rgba(158, 172, 194, 0.32),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.98);
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface button[aria-haspopup] {
+  background: #071926;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #F2F0EA;
+  box-shadow:
+    inset 4px 4px 10px rgba(2, 8, 14, 0.72),
+    inset -3px -3px 8px rgba(23, 69, 100, 0.24);
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface button[aria-haspopup]:hover,
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface button[aria-haspopup][aria-expanded="true"] {
+  background: #0C2638;
+  border-color: rgba(185, 241, 47, 0.65);
+  box-shadow:
+    inset 2px 2px 6px rgba(2, 8, 14, 0.55);
+}
+
+.customer-neu .search-glass-surface button[type="submit"] {
+  background: linear-gradient(135deg, #0B3048 0%, #0E5468 55%, #008B8B 100%);
+  color: #B9F12F;
+  border: 1px solid rgba(185, 241, 47, 0.45);
+  box-shadow:
+    7px 7px 16px rgba(11, 48, 72, 0.34),
+    -5px -5px 12px rgba(255, 255, 255, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu .search-glass-surface button[type="submit"] {
+  background: linear-gradient(135deg, #B9F12F 0%, #4CE0B3 100%);
+  color: #071E2E;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow:
+    8px 8px 20px rgba(2, 8, 14, 0.72),
+    -4px -4px 12px rgba(185, 241, 47, 0.2);
+}
+
+/* === Booking Flow Dropdowns, Covers Hover Contrast & Full-Card Add-ons === */
+.customer-neu button.insurance-tier-btn:hover {
+  background: #F4F8FA;
+  border-color: #008B8B;
+  color: #0B3048;
+  transform: translateY(-1px);
+}
+
+.customer-neu button.insurance-tier-btn:hover p,
+.customer-neu button.insurance-tier-btn:hover li,
+.customer-neu button.insurance-tier-btn:hover span:not(.eyebrow) {
+  color: #0B3048;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu button.insurance-tier-btn:hover {
+  background: #0E2B40;
+  border-color: #B9F12F;
+  color: #F2F0EA;
+}
+
+:is(.dark, [data-theme="dark"]) .customer-neu button.insurance-tier-btn:hover p,
+:is(.dark, [data-theme="dark"]) .customer-neu button.insurance-tier-btn:hover li,
+:is(.dark, [data-theme="dark"]) .customer-neu button.insurance-tier-btn:hover span:not(.eyebrow) {
+  color: #F2F0EA;
+}
+
+/* Match Search bar dropdown & picker triggers cleanly */
+.customer-neu button.neu-picker-trigger {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-color: rgba(11, 48, 72, 0.15) !important;
+  color: #0B3048 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.customer-neu button.neu-picker-trigger:hover,
+.customer-neu button.neu-picker-trigger[aria-expanded="true"] {
+  background: #FFFFFF !important;
+  border-color: #0B3048 !important;
+  color: #0B3048 !important;
+  box-shadow: 0 4px 12px rgba(11, 48, 72, 0.12) !important;
+  transform: none !important;
+}
+
+.customer-neu button.neu-picker-trigger span,
+.customer-neu button.neu-picker-trigger svg {
+  color: #0B3048 !important;
+}
+
+/* Dark marine listbox menu & option buttons matching Search bar Pickup dropdown */
+.customer-neu ul[role="listbox"] {
+  background: #0B3048 !important;
+  border-color: rgba(185, 241, 47, 0.4) !important;
+  color: #F2F0EA !important;
+}
+
+.customer-neu ul[role="listbox"] li {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.customer-neu ul[role="listbox"] button[role="option"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #F2F0EA !important;
+  transform: none !important;
+}
+
+.customer-neu ul[role="listbox"] button[role="option"] span {
+  color: #F2F0EA !important;
+}
+
+.customer-neu ul[role="listbox"] button[role="option"][aria-selected="false"]:hover,
+.customer-neu ul[role="listbox"] button[role="option"][aria-selected="false"]:hover span {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #B9F12F !important;
+}
+
+.customer-neu ul[role="listbox"] button[role="option"][aria-selected="true"],
+.customer-neu ul[role="listbox"] button[role="option"][aria-selected="true"] span {
+  background: #B9F12F !important;
+  color: #0B3048 !important;
+}
+
+/* DatePicker calendar dialog contrast */
+.customer-neu div[role="dialog"] {
+  background: #FFFFFF !important;
+  border-color: rgba(11, 48, 72, 0.15) !important;
+  color: #0B3048 !important;
+  box-shadow: 0 20px 44px -10px rgba(11, 48, 72, 0.24) !important;
+}
+
+.customer-neu div[role="dialog"] button:not([aria-selected="true"]):not(:disabled):hover {
+  background: #ECEEF3 !important;
+  color: #0B3048 !important;
+  transform: none !important;
 }
