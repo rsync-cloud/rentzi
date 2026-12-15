@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";

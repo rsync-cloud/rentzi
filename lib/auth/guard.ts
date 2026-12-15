@@ -1,5 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { getActiveSession } from "./session";
 
 export type StaffRole = "super_admin" | "manager" | "staff" | "read_only";
 
@@ -10,31 +10,36 @@ export type AuthResult =
   | { ok: false; reason: "unauthenticated" | "forbidden" | "mfa_required"; redirectTo?: string };
 
 export async function getCurrentUser() {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return null;
-  return user;
+  const session = await getActiveSession();
+  if (!session) return null;
+  return {
+    id: session.id,
+    email: session.email,
+    role: session.role,
+    mfaLevel: session.mfaLevel,
+  };
 }
 
 export async function getCurrentProfile() {
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const session = await getActiveSession();
+  if (!session) return null;
   const profile = await prisma.profile.findUnique({
-    where: { id: user.id },
-    select: { id: true, email: true, role: true },
+    where: { id: session.id },
+    select: { id: true, email: true, role: true, deletedAt: true },
   });
-  if (!profile) return null;
-  return { ...profile, supabaseUserId: user.id };
+  if (!profile || profile.deletedAt) return null;
+  return { ...profile, supabaseUserId: profile.id };
 }
 
 async function mfaOk(): Promise<boolean> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return false;
-  const hasVerified = (user.factors ?? []).some((f) => f.status === "verified");
-  if (!hasVerified) return true; // no MFA enrolled → allow
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  return aal?.currentLevel === "aal2";
+  const session = await getActiveSession();
+  if (!session) return false;
+  const verifiedFactor = await prisma.mfaFactor.findFirst({
+    where: { userId: session.id, verified: true },
+    select: { id: true },
+  });
+  if (!verifiedFactor) return true;
+  return session.mfaLevel === "aal2";
 }
 
 export async function requireRead(): Promise<AuthResult> {
@@ -43,11 +48,7 @@ export async function requireRead(): Promise<AuthResult> {
   if (![...WRITE_ROLES, "read_only"].includes(profile.role as StaffRole)) {
     return { ok: false, reason: "forbidden" };
   }
-  return {
-    ok: true,
-    user: { id: profile.id, email: profile.email },
-    role: profile.role as StaffRole,
-  };
+  return { ok: true, user: { id: profile.id, email: profile.email }, role: profile.role as StaffRole };
 }
 
 export async function requireWrite(): Promise<AuthResult> {
@@ -58,11 +59,7 @@ export async function requireWrite(): Promise<AuthResult> {
   }
   const ok = await mfaOk();
   if (!ok) return { ok: false, reason: "mfa_required", redirectTo: "/admin/mfa" };
-  return {
-    ok: true,
-    user: { id: profile.id, email: profile.email },
-    role: profile.role as StaffRole,
-  };
+  return { ok: true, user: { id: profile.id, email: profile.email }, role: profile.role as StaffRole };
 }
 
 export async function requireRole(allowed: StaffRole[]): Promise<AuthResult> {
@@ -73,11 +70,7 @@ export async function requireRole(allowed: StaffRole[]): Promise<AuthResult> {
   }
   const ok = await mfaOk();
   if (!ok) return { ok: false, reason: "mfa_required", redirectTo: "/admin/mfa" };
-  return {
-    ok: true,
-    user: { id: profile.id, email: profile.email },
-    role: profile.role as StaffRole,
-  };
+  return { ok: true, user: { id: profile.id, email: profile.email }, role: profile.role as StaffRole };
 }
 
 export async function requireSuperAdmin(): Promise<AuthResult> {

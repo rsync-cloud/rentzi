@@ -96,6 +96,7 @@ export function CategoryGalleryLightbox({
               src={currentSrc}
               alt={`${alt} (${currentIndex + 1} of ${count})`}
               fill
+              unoptimized
               priority
               sizes="(max-width: 1024px) 100vw, 55vw"
               className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
@@ -150,6 +151,7 @@ export function CategoryGalleryLightbox({
                     src={src}
                     alt={`${alt} thumbnail ${idx + 1}`}
                     fill
+              unoptimized
                     sizes="96px"
                     className="object-cover"
                   />
@@ -233,6 +235,7 @@ export function CategoryGalleryLightbox({
                 src={currentSrc}
                 alt={`${alt} slide ${currentIndex + 1}`}
                 fill
+              unoptimized
                 sizes="100vw"
                 className="object-contain select-none"
               />

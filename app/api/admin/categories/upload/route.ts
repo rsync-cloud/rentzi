@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/guard";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { putR2Object } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,39 +63,12 @@ export async function POST(req: NextRequest) {
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 40) || "category";
-    const path = `categories/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeBase}.${ext}`;
+    const key = `categories/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeBase}.${ext}`;
 
-    const supabase = createSupabaseAdminClient();
-    const bucket = process.env.NEXT_PUBLIC_CATEGORY_BUCKET || "vehicles";
-
-    const { data: buckets } = await supabase.storage.listBuckets();
-    const bucketExists = Boolean(buckets?.some((b: { name: string }) => b.name === bucket));
-    if (!bucketExists) {
-      const { error: createErr } = await supabase.storage.createBucket(bucket, {
-        public: true,
-      });
-      if (createErr && !createErr.message.toLowerCase().includes("already exists")) {
-        return NextResponse.json(
-          { error: `Storage bucket setup failed: ${createErr.message}` },
-          { status: 500 },
-        );
-      }
-    }
-
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const { error: uploadError } = await supabase.storage
-      .from(bucket)
-      .upload(path, bytes, { contentType: mime, upsert: false });
-
-    if (uploadError) {
-      return NextResponse.json(
-        { error: `Storage upload failed: ${uploadError.message}` },
-        { status: 500 },
-      );
-    }
-
-    const { data: pub } = supabase.storage.from(bucket).getPublicUrl(path);
-    return NextResponse.json({ url: pub.publicUrl }, { status: 201 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const stored = await putR2Object(key, bytes, mime);
+    const url = typeof stored === "string" ? stored : stored.url;
+    return NextResponse.json({ url, key }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Unexpected upload error." },

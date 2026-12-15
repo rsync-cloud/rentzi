@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { fraunces, instrumentSans, jetbrainsMono } from "@/lib/fonts";
 import "./globals.css";

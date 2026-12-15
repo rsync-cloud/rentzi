@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -61,9 +62,9 @@ export default async function VehiclesListPage({
       ...(sp.q
         ? {
             OR: [
-              { rego: { contains: sp.q, mode: "insensitive" } },
-              { make: { contains: sp.q, mode: "insensitive" } },
-              { model: { contains: sp.q, mode: "insensitive" } },
+              { rego: { contains: sp.q } },
+              { make: { contains: sp.q } },
+              { model: { contains: sp.q } },
             ],
           }
         : {}),

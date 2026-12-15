@@ -1,24 +1,46 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "rentzi-staging",
-  "main": ".open-next/worker.js",
-  "upload_source_maps": true,
-  "compatibility_date": "2026-12-09",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
-  "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
-  },
-  "observability": {
-    "enabled": true
-  },
-  "images": {
-    "binding": "IMAGES"
-  },
-  "vars": {
-    "NEXT_PUBLIC_APP_URL": "https://rentzi-staging.rsync127001.workers.dev",
-    "ADMIN_HOST": "rentzi-staging.rsync127001.workers.dev"
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "rentzi",
+	"main": ".open-next/worker.js",
+	"upload_source_maps": true,
+	"compatibility_date": "2026-12-09",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"images": {
+		"binding": "IMAGES"
+	},
+	"vars": {
+		"NEXT_PUBLIC_APP_URL": "https://rentzi.co.nz",
+		"ADMIN_HOST": "admin.rentzi.co.nz",
+		"RESEND_FROM_EMAIL": "noreply@rentzi.co.nz",
+		"EMAIL_FROM": "Rentzi <noreply@rentzi.co.nz>",
+		"TWILIO_TEST_MODE": "true"
+	},
+	"d1_databases": [
+		{
+			"binding": "rentzi_prod",
+			"database_name": "rentzi-prod",
+			"database_id": "0febce6c-bb8e-4396-89b0-ef8dfe9c2f2d",
+			"migrations_dir": "prisma/migrations",
+			"remote": true
+		}
+	],
+	"r2_buckets": [
+		{
+			"bucket_name": "rentzi-prod-media",
+			"binding": "rentzi_prod_media",
+			"remote": true
+		}
+	],
+	"placement": {
+		"mode": "smart"
+	}
 }

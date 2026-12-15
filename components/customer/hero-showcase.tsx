@@ -59,6 +59,7 @@ export function HeroShowcase({ categories }: { categories: HeroCategorySlide[] }
         <div className="relative aspect-[16/11] h-full min-h-[250px] w-full overflow-hidden">
           {current.samplePhoto ? (
             <Image
+                        unoptimized
               key={current.id}
               src={current.samplePhoto}
               alt={current.name}

@@ -3,85 +3,37 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { signOutAllAction } from "@/app/(admin)/admin/(shell)/profile/sessions/actions";
-import { createClient } from "@/lib/supabase/client";
-
-function isStaleActionError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err ?? "");
-  return (
-    msg.includes("Failed to fetch") ||
-    msg.includes("UnrecognizedActionError") ||
-    msg.includes("Server Action")
-  );
-}
 
 export function SessionRevokeForm() {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [staleBuild, setStaleBuild] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function executeSignOutAll() {
     setError(null);
-    setStaleBuild(false);
     startTransition(async () => {
-      try {
-        const res = await signOutAllAction();
-        if (!res.ok) {
-          setError(res.error);
-          return;
-        }
-        try {
-          const supabase = createClient();
-          await supabase.auth.signOut();
-          sessionStorage.removeItem("__rentzi_last_activity");
-        } catch {}
-        router.push("/admin/login");
-        router.refresh();
-      } catch (err) {
-        if (isStaleActionError(err)) {
-          setStaleBuild(true);
-          setError(
-            "App action manifest changed after an update. Reload the page to refresh actions.",
-          );
-        } else {
-          setError("Network error while revoking sessions. Please try again.");
-        }
+      const res = await signOutAllAction();
+      if (!res.ok) {
+        setError(res.error);
+        return;
       }
+      sessionStorage.removeItem("__rentzi_last_activity");
+      router.push("/admin/login");
+      router.refresh();
     });
   }
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-stone">
-        This signs you out on every device, including this browser session. You will need to sign in again to continue.
+        This signs you out on every device, including this browser session.
       </p>
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950"
-        >
-          <p>{error}</p>
-          {staleBuild && (
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-2 rounded-lg border border-rose-500 bg-white px-3 py-1 text-xs font-semibold text-rose-950 hover:bg-rose-100"
-            >
-              Reload page now
-            </button>
-          )}
-        </div>
-      )}
-
+      {error && <p role="alert" className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950">{error}</p>}
       {!confirming ? (
         <button
           type="button"
-          onClick={() => {
-            setError(null);
-            setConfirming(true);
-          }}
+          onClick={() => setConfirming(true)}
           disabled={pending}
           className="rounded-full border border-rose-500 px-5 py-2.5 text-sm font-semibold text-rose-900 transition-colors hover:bg-rose-600 hover:text-white disabled:opacity-60"
         >

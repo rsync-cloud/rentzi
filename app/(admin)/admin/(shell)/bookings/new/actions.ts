@@ -282,84 +282,89 @@ export async function createManualBooking(input: {
   const accessToken = randomBytes(24).toString("base64url");
   const reference = makeReference();
 
-  const booking = await prisma.$transaction(async (tx) => {
-    const created = await tx.booking.create({
-      data: {
-        reference,
-        vehicleId: assignedVehicleId,
-        categoryId: category.id,
-        pickupLocationId: pickupLoc.id,
-        returnLocationId: returnLoc.id,
-        pickupDate: pickupAt,
-        pickupTime: input.pickupTime,
-        returnDate: returnAt,
-        returnTime: input.returnTime,
-        status: "Confirmed",
-        source: "Manual",
-        insuranceTierId: tier ? tier.id : null,
-        guestName: primaryName,
-        guestEmail: primaryEmail || null,
-        guestPhone: primaryPhone,
-        hasSecondDriver: hasSecond,
-        driverJson,
-        driver2Json,
-        baseAmount: pricing.baseAmount,
-        lengthDiscount: pricing.lengthDiscount,
-        promoDiscount: 0,
-        extrasAmount: pricing.extrasAmount,
-        insuranceAmount: pricing.insuranceAmount,
-        oneWayFee: pricing.oneWayFee,
-        outOfHoursFee: pricing.outOfHoursFee,
-        gstAmount: pricing.gstAmount,
-        totalAmount: pricing.total,
-        paidAmount: capturedAmount,
-        depositPaidAmount: paymentStatus === "deposit_paid" ? capturedAmount : 0,
-        paymentStatus,
-        appliedDiscountKind: pricing.appliedDiscountKind,
-        appliedDiscountLabel: pricing.appliedDiscountLabel,
-        appliedDiscountAmount: pricing.appliedDiscountAmount,
-        notesInternal: mergedNotes,
-        createdBy: auth.user.email,
-        accessToken,
-        accessTokenExpiresAt: new Date(Date.now() + 24 * 3_600_000),
-      },
-    });
+  const booking = await prisma.booking.create({
+    data: {
+      reference,
+      vehicleId: assignedVehicleId,
+      categoryId: category.id,
+      pickupLocationId: pickupLoc.id,
+      returnLocationId: returnLoc.id,
+      pickupDate: pickupAt,
+      pickupTime: input.pickupTime,
+      returnDate: returnAt,
+      returnTime: input.returnTime,
+      status: "Confirmed",
+      source: "Manual",
+      insuranceTierId: tier ? tier.id : null,
+      guestName: primaryName,
+      guestEmail: primaryEmail || null,
+      guestPhone: primaryPhone,
+      hasSecondDriver: hasSecond,
+      driverJson,
+      driver2Json,
+      baseAmount: pricing.baseAmount,
+      lengthDiscount: pricing.lengthDiscount,
+      promoDiscount: 0,
+      extrasAmount: pricing.extrasAmount,
+      insuranceAmount: pricing.insuranceAmount,
+      oneWayFee: pricing.oneWayFee,
+      outOfHoursFee: pricing.outOfHoursFee,
+      gstAmount: pricing.gstAmount,
+      totalAmount: pricing.total,
+      paidAmount: capturedAmount,
+      depositPaidAmount: paymentStatus === "deposit_paid" ? capturedAmount : 0,
+      paymentStatus,
+      appliedDiscountKind: pricing.appliedDiscountKind,
+      appliedDiscountLabel: pricing.appliedDiscountLabel,
+      appliedDiscountAmount: pricing.appliedDiscountAmount,
+      notesInternal: mergedNotes,
+      createdBy: auth.user.email,
+      accessToken,
+      accessTokenExpiresAt: new Date(Date.now() + 24 * 3_600_000),
+    },
+  });
 
-    for (const sel of selectedExtras) {
-      const row = extraRows.find((r) => r.id === sel.extraId);
-      if (!row || row.name === "After-hours pickup / drop-off") continue;
-      const unitPrice = row.flatPrice
-        ? row.flatPrice
-        : (row.pricePerDay ?? 0) * pricing.days;
-      const totalPrice = unitPrice * sel.quantity;
-      await tx.bookingItem.create({
+  const childOps = [];
+  for (const sel of selectedExtras) {
+    const row = extraRows.find((r) => r.id === sel.extraId);
+    if (!row || row.name === "After-hours pickup / drop-off") continue;
+    const unitPrice = row.flatPrice
+      ? row.flatPrice
+      : (row.pricePerDay ?? 0) * pricing.days;
+    const totalPrice = unitPrice * sel.quantity;
+    childOps.push(
+      prisma.bookingItem.create({
         data: {
-          bookingId: created.id,
+          bookingId: booking.id,
           extraId: row.id,
           quantity: sel.quantity,
           unitPrice,
           totalPrice,
         },
-      });
-    }
+      }),
+    );
+  }
 
-    if (shouldCapture && capturedAmount > 0 && input.payment) {
-      const method = input.payment.method || "card";
-      const extId = `manual_${method}_${Date.now()}_${randomBytes(3).toString("hex")}`;
-      await tx.payment.create({
+  if (shouldCapture && capturedAmount > 0 && input.payment) {
+    const method = input.payment.method || "card";
+    const extId = `manual_${method}_${Date.now()}_${randomBytes(3).toString("hex")}`;
+    childOps.push(
+      prisma.payment.create({
         data: {
-          bookingId: created.id,
+          bookingId: booking.id,
           stripeIntentId: extId,
           amount: capturedAmount,
           currency: "nzd",
           status: "succeeded",
           method,
         },
-      });
-    }
+      }),
+    );
+  }
 
-    return created;
-  });
+  if (childOps.length > 0) {
+    await prisma.$transaction(childOps);
+  }
 
   await writeAuditLog({
     userId: auth.user.id,

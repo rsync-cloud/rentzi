@@ -1,5 +1,6 @@
 "use server";
 
+import { serializeStringArray } from "@/lib/json-array";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth/guard";
@@ -50,8 +51,8 @@ export async function createPromoCodeAction(input: unknown): Promise<
       perCustomerLimit: d.perCustomerLimit || null,
       minDays: d.minDays || null,
       minSpend: d.minSpend || null,
-      eligibleLocations: d.eligibleLocations,
-      eligibleCategories: d.eligibleCategories,
+      eligibleLocations: serializeStringArray(d.eligibleLocations),
+      eligibleCategories: serializeStringArray(d.eligibleCategories),
       active: d.active,
     },
   });
@@ -100,8 +101,8 @@ export async function updatePromoCodeAction(
       perCustomerLimit: d.perCustomerLimit || null,
       minDays: d.minDays || null,
       minSpend: d.minSpend || null,
-      eligibleLocations: d.eligibleLocations,
-      eligibleCategories: d.eligibleCategories,
+      eligibleLocations: serializeStringArray(d.eligibleLocations),
+      eligibleCategories: serializeStringArray(d.eligibleCategories),
       active: d.active,
     },
   });

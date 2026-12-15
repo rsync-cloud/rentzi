@@ -25,14 +25,14 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
   directives.push("style-src 'self' 'unsafe-inline'");
 
   // Images: same-origin, data: URIs, blob: (canvas), Supabase Storage.
-  directives.push("img-src 'self' data: blob: https://*.supabase.co");
+  directives.push("img-src 'self' data: blob: https://rentzi.co.nz https://admin.rentzi.co.nz");
 
   // Fonts: same-origin (next/font self-hosts Google Fonts).
   directives.push("font-src 'self' data:");
 
   // Fetch/XHR/WebSocket: same-origin, Supabase (REST + realtime), Stripe API.
   directives.push(
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://*.sentry.io",
+    "connect-src 'self' https://rentzi.co.nz https://admin.rentzi.co.nz https://api.stripe.com https://*.sentry.io",
   );
 
   // Iframes: Stripe Elements UI + Google Maps embeds on locations page.
@@ -48,7 +48,7 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
   directives.push("worker-src 'self' blob:");
 
   directives.push("manifest-src 'self'");
-  directives.push("media-src 'self' https://*.supabase.co");
+  directives.push("media-src 'self' https://rentzi.co.nz https://admin.rentzi.co.nz");
 
   // Block Flash/Java applets entirely (dead tech, but historic XSS vector).
   directives.push("object-src 'none'");
@@ -75,7 +75,7 @@ const nextConfig: NextConfig = {
   // Serverless tracing drops non-JS files, so we mark pdfkit as external
   // and explicitly trace the font metrics. See:
   // https://nextjs.org/docs/app/api-reference/config/next-config-js/serverExternalPackages
-  serverExternalPackages: ["pdfkit", "@react-pdf/renderer", "pg", "@prisma/adapter-pg", "@prisma/client", ".prisma/client"],
+  serverExternalPackages: ["pdfkit", "@react-pdf/renderer", "@prisma/client", ".prisma/client"],
   outputFileTracingIncludes: {
     "/api/quotes/**": [
       // AFM data files (metric data for standard fonts)
@@ -94,7 +94,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
   images: {
     formats: ["image/avif", "image/webp"],
-    remotePatterns: [{ protocol: "https", hostname: "*.supabase.co" }],
+    remotePatterns: [{ protocol: "https", hostname: "rentzi.co.nz" }, { protocol: "https", hostname: "admin.rentzi.co.nz" }],
   },
   allowedDevOrigins: ["*.ngrok-free.app"],
 

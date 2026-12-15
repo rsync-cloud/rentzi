@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/guard";
@@ -6,7 +8,13 @@ import { CategoryCatalogManager, type CategoryRow } from "@/components/admin/cat
 
 export const metadata = { title: "Category" };
 
-export default async function CategoriesPage() {
+export default async function CategoriesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ new?: string }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
+  const openCreateInitially = sp?.new === "1" || sp?.new === "true";
   const auth = await requireRole(["super_admin", "manager"]);
   if (!auth.ok) {
     redirect(
@@ -37,7 +45,7 @@ export default async function CategoriesPage() {
     oneWayEligible: c.oneWayEligible,
     active: c.active,
     sortOrder: c.sortOrder,
-    images: c.images ?? [],
+    images: parseStringArray(c.images) ?? [],
     coverImage: c.coverImage ?? null,
     description: c.description,
     vehicleCount: c._count.vehicles,
@@ -55,7 +63,7 @@ export default async function CategoriesPage() {
         </p>
       </header>
 
-      <CategoryCatalogManager categories={rows} />
+      <CategoryCatalogManager categories={rows} initialOpenCreate={openCreateInitially} />
 
       <p className="text-xs text-stone">
         <strong className="text-ink">Audit trail:</strong> Category updates are recorded automatically. View history in the{" "}

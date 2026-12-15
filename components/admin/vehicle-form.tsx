@@ -1,5 +1,6 @@
 "use client";
 
+import { parseStringArray } from "@/lib/json-array";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Vehicle, VehicleCategory, Location, InsuranceTier, Extra } from "@prisma/client";
@@ -64,8 +65,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function VehicleForm({ categories, locations, tiers, extras, vehicle, mode }: Props) {
   const router = useRouter();
-  const [photos, setPhotos] = useState<string[]>(vehicle?.photos ?? []);
+  const [photos, setPhotos] = useState<string[]>(parseStringArray(vehicle?.photos));
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [rego, setRego] = useState(vehicle?.rego ?? "");
 
@@ -98,21 +100,74 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
     vehicle?.purchaseDate ? vehicle.purchaseDate.toISOString().slice(0, 10) : "",
   );
 
-  const categoryOptions: DropdownOption[] = categories.map((c) => ({
-    value: c.id,
-    label: c.name,
-  }));
-  const locationOptions: DropdownOption[] = locations.map((l) => ({
-    value: l.id,
-    label: l.name,
-  }));
+  const categoryOptions: DropdownOption[] =
+    categories.length > 0
+      ? categories.map((c) => ({ value: c.id, label: c.name }))
+      : [{ value: "", label: "No active categories available — create one in Categories first" }];
+  const locationOptions: DropdownOption[] =
+    locations.length > 0
+      ? locations.map((l) => ({ value: l.id, label: l.name }))
+      : [{ value: "", label: "No active locations available — add a location in D1/Settings first" }];
+
+  function renderFieldError(key: string) {
+    const msg = fieldErrors[key];
+    if (!msg) return null;
+    return <p className="mt-1 text-xs font-medium text-rose-700">{msg}</p>;
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
     setError(null);
+    setFieldErrors({});
     try {
       const fd = new FormData(e.currentTarget);
+      const nextFieldErrors: Record<string, string> = {};
+      const regoVal = String(fd.get("rego") ?? "").trim();
+      const yearVal = String(fd.get("year") ?? "").trim();
+      const makeVal = String(fd.get("make") ?? "").trim();
+      const modelVal = String(fd.get("model") ?? "").trim();
+      const typeVal = String(fd.get("type") ?? "").trim();
+      const seatsVal = String(fd.get("seats") ?? "").trim();
+      const doorsVal = String(fd.get("doors") ?? "").trim();
+      const depositVal = String(fd.get("deposit") ?? "").trim();
+      const odometerVal = String(fd.get("odometer") ?? "").trim();
+      const serviceDueOdoVal = String(fd.get("serviceDueOdometer") ?? "").trim();
+      const tierIds = fd.getAll("insuranceTierIds").map(String).filter(Boolean);
+
+      if (!regoVal) nextFieldErrors.rego = "Rego is required.";
+      if (!yearVal || Number.isNaN(Number(yearVal))) nextFieldErrors.year = "Year is required.";
+      if (!makeVal) nextFieldErrors.make = "Make is required.";
+      if (!modelVal) nextFieldErrors.model = "Model is required.";
+      if (!categoryId) {
+        nextFieldErrors.categoryId =
+          categories.length === 0
+            ? "Category is required. No active categories exist yet — add one under Categories."
+            : "Category is required.";
+      }
+      if (!typeVal) nextFieldErrors.type = "Type is required.";
+      if (!seatsVal || Number(seatsVal) < 2) nextFieldErrors.seats = "Seats (2-12) is required.";
+      if (!doorsVal || Number(doorsVal) < 2) nextFieldErrors.doors = "Doors (2-6) is required.";
+      if (!depositVal || Number.isNaN(Number(depositVal))) nextFieldErrors.deposit = "Deposit is required.";
+      if (!locationId) {
+        nextFieldErrors.locationId =
+          locations.length === 0
+            ? "Location is required. No active locations exist yet — add a branch location first."
+            : "Location is required.";
+      }
+      if (!odometerVal || Number.isNaN(Number(odometerVal))) nextFieldErrors.odometer = "Odometer (km) is required.";
+      if (!wofExpiry) nextFieldErrors.wofExpiry = "WOF expiry is required.";
+      if (!regoExpiry) nextFieldErrors.regoExpiry = "Registration expiry is required.";
+      if (!serviceDueDate) nextFieldErrors.serviceDueDate = "Service due date is required.";
+      if (!serviceDueOdoVal || Number.isNaN(Number(serviceDueOdoVal))) {
+        nextFieldErrors.serviceDueOdometer = "Service due odometer is required.";
+      }
+      if (tierIds.length === 0) {
+        nextFieldErrors.insuranceTierIds =
+          tiers.length === 0
+            ? "Select at least one insurance tier. No active insurance tiers exist yet — add one under Settings."
+            : "Select at least one insurance tier.";
+      }
       const payload = {
         rego: fd.get("rego"),
         vin: fd.get("vin") ?? "",
@@ -154,6 +209,13 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         internalNotes: fd.get("internalNotes") ?? "",
       };
 
+      if (Object.keys(nextFieldErrors).length > 0) {
+        setFieldErrors(nextFieldErrors);
+        const uniqueMsgs = Array.from(new Set(Object.values(nextFieldErrors)));
+        setError(`Please fix the following required fields: ${uniqueMsgs.join(" ")}`);
+        return;
+      }
+
       const res =
         mode === "create"
           ? await createVehicle(payload)
@@ -161,6 +223,29 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
 
       if (!res.ok) {
         setError(res.error);
+        const mapped: Record<string, string> = { ...nextFieldErrors };
+        const parts = res.error.split(". ").map((s) => s.trim()).filter(Boolean);
+        for (const msg of parts) {
+          const lower = msg.toLowerCase();
+          if (lower.includes("rego") && !lower.includes("registration expiry")) mapped.rego = mapped.rego || msg;
+          if (lower.includes("make")) mapped.make = mapped.make || msg;
+          if (lower.includes("model")) mapped.model = mapped.model || msg;
+          if (lower.includes("year")) mapped.year = mapped.year || msg;
+          if (lower.includes("category")) mapped.categoryId = mapped.categoryId || msg;
+          if (lower.includes("type") && !lower.includes("fuel")) mapped.type = mapped.type || msg;
+          if (lower.includes("seats")) mapped.seats = mapped.seats || msg;
+          if (lower.includes("doors")) mapped.doors = mapped.doors || msg;
+          if (lower.includes("deposit")) mapped.deposit = mapped.deposit || msg;
+          if (lower.includes("location")) mapped.locationId = mapped.locationId || msg;
+          if (lower.includes("odometer") && !lower.includes("service due")) mapped.odometer = mapped.odometer || msg;
+          if (lower.includes("wof")) mapped.wofExpiry = mapped.wofExpiry || msg;
+          if (lower.includes("registration expiry")) mapped.regoExpiry = mapped.regoExpiry || msg;
+          if (lower.includes("service due date")) mapped.serviceDueDate = mapped.serviceDueDate || msg;
+          if (lower.includes("service due odometer")) mapped.serviceDueOdometer = mapped.serviceDueOdometer || msg;
+          if (lower.includes("insurance tier")) mapped.insuranceTierIds = mapped.insuranceTierIds || msg;
+          if (lower.includes("invalid url") || lower.includes("photo")) mapped.photos = mapped.photos || msg;
+        }
+        setFieldErrors(mapped);
         return;
       }
       router.push(`/admin/vehicles/${res.id}`);
@@ -171,7 +256,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form onSubmit={onSubmit} noValidate className="space-y-6">
       <Section title="IDENTITY">
         <div>
           <Label required>
@@ -180,40 +265,40 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
           </Label>
           <Input
             name="rego"
-            required
             maxLength={10}
             value={rego}
             onChange={(e) => setRego(e.target.value.toUpperCase())}
             className="mt-1 rounded-xl uppercase"
           />
+          {renderFieldError("rego")}
         </div>
         <div>
           <Label required>Year</Label>
           <Input
             name="year"
             type="number"
-            required
             defaultValue={vehicle?.year ?? new Date().getFullYear()}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("year")}
         </div>
         <div>
           <Label required>Make</Label>
           <Input
             name="make"
-            required
             defaultValue={vehicle?.make}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("make")}
         </div>
         <div>
           <Label required>Model</Label>
           <Input
             name="model"
-            required
             defaultValue={vehicle?.model}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("model")}
         </div>
         <div>
           <Label required>Category</Label>
@@ -225,16 +310,20 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               onChange={setCategoryId}
             />
           </div>
+          {categories.length === 0 && (
+            <p className="mt-1 text-xs text-amber-800">No active categories found. Create one under Categories first.</p>
+          )}
+          {renderFieldError("categoryId")}
         </div>
         <div>
           <Label required>Type</Label>
           <Input
             name="type"
-            required
             defaultValue={vehicle?.type}
             placeholder="Sedan, SUV, Ute..."
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("type")}
         </div>
         <div>
           <Label>Colour</Label>
@@ -274,10 +363,10 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             type="number"
             min={2}
             max={12}
-            required
             defaultValue={vehicle?.seats}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("seats")}
         </div>
         <div>
           <Label required>Doors (2-6)</Label>
@@ -286,10 +375,10 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             type="number"
             min={2}
             max={6}
-            required
             defaultValue={vehicle?.doors}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("doors")}
         </div>
         <div>
           <Label required>Transmission</Label>
@@ -318,7 +407,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
           <Textarea
             name="features"
             rows={4}
-            defaultValue={vehicle?.features.join("\n")}
+            defaultValue={parseStringArray(vehicle?.features).join("\n")}
             placeholder={"Bluetooth\nReversing camera"}
             className="mt-1 rounded-xl"
           />
@@ -335,10 +424,10 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             name="deposit"
             type="number"
             min={0}
-            required
             defaultValue={vehicle ? vehicle.deposit / 100 : 0}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("deposit")}
         </div>
       </Section>
 
@@ -353,6 +442,10 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               onChange={setLocationId}
             />
           </div>
+          {locations.length === 0 && (
+            <p className="mt-1 text-xs text-amber-800">No active locations found. Add a branch location (e.g. Auckland, Hamilton) in D1 or Settings first.</p>
+          )}
+          {renderFieldError("locationId")}
         </div>
         <div>
           <Label required>Status</Label>
@@ -382,10 +475,10 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             name="odometer"
             type="number"
             min={0}
-            required
             defaultValue={vehicle?.odometer ?? 0}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("odometer")}
         </div>
         <div>
           <Label required>Fuel level</Label>
@@ -412,6 +505,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               align="left"
             />
           </div>
+          {renderFieldError("wofExpiry")}
         </div>
         <div>
           <Label required>
@@ -442,6 +536,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               align="left"
             />
           </div>
+          {renderFieldError("regoExpiry")}
         </div>
         <div>
           <Label required>
@@ -455,6 +550,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             defaultValue={vehicle?.serviceDueOdometer ?? undefined}
             className="mt-1 rounded-xl"
           />
+          {renderFieldError("serviceDueOdometer")}
         </div>
         <div>
           <Label>
@@ -478,6 +574,9 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
           <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone">
             Insurance tiers eligible (at least 1)
           </legend>
+          {tiers.length === 0 && (
+            <p className="mb-2 text-xs text-amber-800">No active insurance tiers found. Add insurance tiers under Settings → Insurance first.</p>
+          )}
           <div className="grid gap-2 sm:grid-cols-3">
             {tiers.map((t) => (
               <label
@@ -493,6 +592,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               </label>
             ))}
           </div>
+          {renderFieldError("insuranceTierIds")}
         </fieldset>
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone">
@@ -578,6 +678,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       <Section title="PHOTOS">
         <div className="sm:col-span-2">
           <ImageUploader rego={rego} photos={photos} onChange={setPhotos} />
+          {renderFieldError("photos")}
         </div>
       </Section>
 
@@ -603,6 +704,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
           />
         </div>
       </Section>
+
 
       {error && (
         <div

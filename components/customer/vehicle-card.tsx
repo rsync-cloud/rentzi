@@ -18,6 +18,7 @@ export function VehicleCard({ vehicle }: { vehicle: V }) {
       <div className="relative aspect-[16/10] overflow-hidden bg-fog/40">
         {hero ? (
           <Image
+                        unoptimized
             src={hero}
             alt={`${vehicle.make} ${vehicle.model}`}
             fill

@@ -319,6 +319,7 @@ export function FleetExperience({
                     >
                       {cat.samplePhoto ? (
                         <Image
+                        unoptimized
                           src={cat.samplePhoto}
                           alt={cat.name}
                           fill

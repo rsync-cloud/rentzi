@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRead } from "@/lib/auth/guard";
 import { getCustomersList } from "@/lib/admin/customers-data";

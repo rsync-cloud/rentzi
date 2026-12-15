@@ -1,37 +1,21 @@
+export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { requireCustomer } from "@/lib/auth/customer";
 import { prisma } from "@/lib/prisma";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSignedR2ReadUrl, extractR2KeyFromStoredValue } from "@/lib/storage";
 import { LicenceUploader } from "@/components/customer/licence-uploader";
 
 export const metadata = { title: "Documents" };
 
-const BUCKET = "customer-documents";
-
-function extractPath(storedValue: string | null): string | null {
-  if (!storedValue) return null;
-  const trimmed = storedValue.trim();
-  if (!trimmed) return null;
-
-  if (trimmed.startsWith("http")) {
-    const match = trimmed.match(/\/object\/(?:public|sign|authenticated)\/[^/]+\/([^?]+)/);
-    if (!match) return null;
-    return decodeURIComponent(match[1]);
-  }
-  return trimmed;
-}
-
 async function getSignedReadUrl(storedValue: string | null): Promise<string | null> {
-  const path = extractPath(storedValue);
-  if (!path) return null;
-
-  const admin = createSupabaseAdminClient();
-  const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(path, 3600);
-  if (error || !data) {
-    console.error("[documents] signed read URL failed for", path, error?.message);
+  const key = extractR2KeyFromStoredValue(storedValue);
+  if (!key) return null;
+  try {
+    return await createSignedR2ReadUrl(key, 3600);
+  } catch (err) {
+    console.error("[documents] signed read URL failed for", key, err);
     return null;
   }
-  return data.signedUrl;
 }
 
 export default async function DocumentsPage() {

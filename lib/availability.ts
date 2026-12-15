@@ -1,3 +1,4 @@
+import { parseStringArray } from "@/lib/json-array";
 import { prisma } from "@/lib/prisma";
 import { getBookingBufferMinutes, getReservationSettings } from "@/lib/settings";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
@@ -248,10 +249,14 @@ export async function findAvailableCategories(
         ? pool.some((v) => v.oneWayEligible) || category.oneWayEligible
         : category.oneWayEligible;
 
+    const catImgs = parseStringArray(category.images);
+    const firstVehPhoto = pool
+      .map((v) => parseStringArray(v.photos)[0])
+      .find((p): p is string => Boolean(p));
     const samplePhoto =
       category.coverImage ||
-      category.images[0] ||
-      pool.find((v) => v.photos.length > 0)?.photos[0] ||
+      catImgs[0] ||
+      firstVehPhoto ||
       null;
 
     available.push({

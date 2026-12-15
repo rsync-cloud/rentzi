@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { getApprovedReviews } from "@/lib/data";
 import { FadeIn } from "@/components/motion/fade-in";

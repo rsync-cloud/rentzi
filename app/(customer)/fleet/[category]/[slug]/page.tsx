@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { VehicleGallery } from "@/components/customer/vehicle-gallery";
@@ -117,7 +119,7 @@ export default async function VehiclePage({
       rego: v.rego,
       dailyRate: v.category.defaultDailyRate,
       deposit: v.deposit,
-      photos: v.photos,
+      photos: parseStringArray(v.photos),
       description: v.description,
       seats: v.seats,
       doors: v.doors,
@@ -158,7 +160,7 @@ export default async function VehiclePage({
       <div className="grid gap-10 lg:grid-cols-12">
         {/* Left Main Content (7 cols on lg) */}
         <div className="lg:col-span-7">
-          <VehicleGallery photos={v.photos} alt={`${v.make} ${v.model}`} />
+          <VehicleGallery photos={Array.isArray(v.photos) ? v.photos : v.photos ? [v.photos] : []} alt={`${v.make} ${v.model}`} />
 
           {/* Vehicle Header & Quick-Spec Strip */}
           <div className="mt-8 border-b border-fog pb-8">
@@ -230,7 +232,7 @@ export default async function VehiclePage({
             <section className="mt-10">
               <h2 className="text-xl font-semibold text-ink">Included features</h2>
               <ul className="mt-4 grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-3">
-                {v.features.map((f) => (
+                {parseStringArray(v.features).map((f) => (
                   <li
                     key={f}
                     className="flex items-center gap-2 rounded-xl border border-fog bg-white px-3.5 py-2.5 text-xs font-medium text-ink shadow-2xs"
@@ -289,7 +291,7 @@ export default async function VehiclePage({
                       </span>
                     </div>
                     <ul className="mt-3 space-y-1.5 text-xs text-stone">
-                      {t.inclusions.slice(0, 3).map((i) => (
+                      {parseStringArray(t.inclusions).slice(0, 3).map((i) => (
                         <li key={i} className="flex items-start gap-1.5">
                           <span className="text-bush" aria-hidden="true">
                             ✓

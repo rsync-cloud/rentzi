@@ -1,3 +1,4 @@
+import { parseStringArray } from "@/lib/json-array";
 import { prisma } from "@/lib/prisma";
 import { computeOutOfHoursFee } from "@/lib/business-hours";
 import { getDiscountRule, computeDiscountAmount, getLengthDiscountTiers, type LengthTier } from "@/lib/discounts";
@@ -240,7 +241,7 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
       promo.eligibleLocations.length > 0 &&
       !promo.eligibleLocations.includes(input.pickupLocationName)
     ) {
-      promoError = `This promo is only valid for ${promo.eligibleLocations.join(" or ")} pickups.`;
+      promoError = `This promo is only valid for ${parseStringArray(promo.eligibleLocations).join(" or ")} pickups.`;
     } else if (promo.eligibleCategories.length > 0) {
       // Fail closed if we don't know the category slug
       if (!input.vehicle.categorySlug) {

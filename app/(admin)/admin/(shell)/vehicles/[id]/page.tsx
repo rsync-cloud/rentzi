@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -92,14 +94,6 @@ export default async function VehicleDetailPage({
           >
             Edit vehicle
           </Link>
-          <Link
-            href={`/fleet/${v.category.slug}/${v.slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-white"
-          >
-            View public &rarr;
-          </Link>
         </div>
       </header>
 
@@ -107,7 +101,7 @@ export default async function VehicleDetailPage({
         <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
           <p className="eyebrow mb-3 text-stone">GALLERY</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            {v.photos.map((src) => (
+            {parseStringArray(v.photos).map((src) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={src}

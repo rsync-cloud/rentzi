@@ -1,5 +1,6 @@
 "use server";
 
+import { serializeStringArray } from "@/lib/json-array";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -62,39 +63,37 @@ export async function saveInsuranceTiersAction(
   });
 
   try {
-    await prisma.$transaction(async (tx) => {
-      // Clear popular flags first so there are no transient conflicts
-      await tx.insuranceTier.updateMany({ data: { popular: false } });
+    // Clear popular flags first so there are no transient conflicts (D1-safe)
+    await prisma.insuranceTier.updateMany({ data: { popular: false } });
 
-      for (const tier of normalizedTiers) {
-        if (tier.id) {
-          await tx.insuranceTier.update({
-            where: { id: tier.id },
-            data: {
-              name: tier.name,
-              pricePerDay: tier.pricePerDay,
-              excess: tier.excess,
-              bond: tier.bond,
-              inclusions: tier.inclusions,
-              popular: tier.popular,
-              active: tier.active,
-            },
-          });
-        } else {
-          await tx.insuranceTier.create({
-            data: {
-              name: tier.name,
-              pricePerDay: tier.pricePerDay,
-              excess: tier.excess,
-              bond: tier.bond,
-              inclusions: tier.inclusions,
-              popular: tier.popular,
-              active: tier.active,
-            },
-          });
-        }
+    for (const tier of normalizedTiers) {
+      if (tier.id) {
+        await prisma.insuranceTier.update({
+          where: { id: tier.id },
+          data: {
+            name: tier.name,
+            pricePerDay: tier.pricePerDay,
+            excess: tier.excess,
+            bond: tier.bond,
+            inclusions: serializeStringArray(tier.inclusions),
+            popular: tier.popular,
+            active: tier.active,
+          },
+        });
+      } else {
+        await prisma.insuranceTier.create({
+          data: {
+            name: tier.name,
+            pricePerDay: tier.pricePerDay,
+            excess: tier.excess,
+            bond: tier.bond,
+            inclusions: serializeStringArray(tier.inclusions),
+            popular: tier.popular,
+            active: tier.active,
+          },
+        });
       }
-    });
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to save insurance tiers.";
     return { ok: false, error: msg.includes("Unique") ? "Tier names must be unique." : msg };

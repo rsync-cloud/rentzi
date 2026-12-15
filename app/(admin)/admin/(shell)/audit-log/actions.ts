@@ -48,7 +48,7 @@ export async function exportAuditLogCsvAction(filters: {
     where: {
       ...(filters.entity ? { entity: filters.entity } : {}),
       ...(filters.action
-        ? { action: { contains: filters.action, mode: "insensitive" as const } }
+        ? { action: { contains: filters.action } }
         : {}),
       ...(userId ? { userId } : {}),
       ...(fromDate || toDate
@@ -76,7 +76,7 @@ export async function exportAuditLogCsvAction(filters: {
   ];
   const rows = logs.map((l) => [
     l.createdAt.toISOString(),
-    l.user?.email ?? "system",
+    l.userId ?? "system",
     l.action,
     l.entity,
     l.entityId ?? "",

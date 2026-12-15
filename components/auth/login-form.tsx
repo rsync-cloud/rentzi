@@ -2,7 +2,6 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { AuthErrorBanner } from "./auth-error-banner";
 
 function isValidEmail(v: string): boolean {
@@ -38,16 +37,9 @@ export function LoginForm() {
 
     const errs: Record<string, string> = {};
     const trimmedEmail = email.trim();
-
-    if (!trimmedEmail) {
-      errs.email = "Email is required.";
-    } else if (!isValidEmail(trimmedEmail)) {
-      errs.email = "Enter a valid email address (e.g. name@example.com).";
-    }
-
-    if (!password) {
-      errs.password = "Password is required.";
-    }
+    if (!trimmedEmail) errs.email = "Email is required.";
+    else if (!isValidEmail(trimmedEmail)) errs.email = "Enter a valid email address.";
+    if (!password) errs.password = "Password is required.";
 
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
@@ -55,13 +47,14 @@ export function LoginForm() {
     }
 
     setPending(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email: trimmedEmail,
-      password,
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: trimmedEmail, password }),
     });
-    if (error) {
-      setServerError(error.message);
+    const data = await res.json().catch(() => ({})) as { error?: string };
+    if (!res.ok) {
+      setServerError(data.error ?? "Sign-in failed.");
       setPending(false);
       return;
     }
@@ -82,10 +75,7 @@ export function LoginForm() {
       )}
 
       <div>
-        <label
-          htmlFor="email"
-          className="mb-1.5 block text-xs font-medium text-stone"
-        >
+        <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-stone">
           Email <span className="text-rust">*</span>
         </label>
         <input
@@ -99,11 +89,7 @@ export function LoginForm() {
           }}
           placeholder="name@example.com"
           autoComplete="email"
-          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
-            fieldErrors.email
-              ? "border-error focus:border-error focus:ring-error/25"
-              : "border-fog focus:border-rust focus:ring-rust/25"
-          }`}
+          className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
         />
         {fieldErrors.email && (
           <p role="alert" className="mt-1 text-xs font-medium text-error">
@@ -114,16 +100,10 @@ export function LoginForm() {
 
       <div>
         <div className="mb-1.5 flex items-baseline justify-between">
-          <label
-            htmlFor="password"
-            className="block text-xs font-medium text-stone"
-          >
+          <label htmlFor="password" className="block text-xs font-medium text-stone">
             Password <span className="text-rust">*</span>
           </label>
-          <a
-            href="/forgot-password"
-            className="text-xs font-medium text-rust hover:underline"
-          >
+          <a href="/forgot-password" className="text-xs font-medium text-rust hover:underline">
             Forgot Password?
           </a>
         </div>
@@ -137,11 +117,7 @@ export function LoginForm() {
             clearField("password");
           }}
           autoComplete="current-password"
-          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
-            fieldErrors.password
-              ? "border-error focus:border-error focus:ring-error/25"
-              : "border-fog focus:border-rust focus:ring-rust/25"
-          }`}
+          className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
         />
         {fieldErrors.password && (
           <p role="alert" className="mt-1 text-xs font-medium text-error">
@@ -151,10 +127,7 @@ export function LoginForm() {
       </div>
 
       {serverError && (
-        <p
-          role="alert"
-          className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error"
-        >
+        <p role="alert" className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error">
           {serverError}
         </p>
       )}

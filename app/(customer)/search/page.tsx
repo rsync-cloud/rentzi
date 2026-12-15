@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
 import Image from "next/image";
@@ -265,6 +266,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                 >
                   {slot.samplePhoto ? (
                     <Image
+                        unoptimized
                       src={slot.samplePhoto}
                       alt={slot.category.name}
                       fill

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { useIdleTimeout, broadcastIdleSignOut } from "@/lib/hooks/use-idle-timeout";
 import {
   INACTIVITY_TIMEOUT_MINUTES,
@@ -19,14 +18,11 @@ export function AdminIdleGuard() {
     setSigningOut(true);
     broadcastIdleSignOut();
     try {
-      const supabase = createClient();
       await Promise.race([
-        supabase.auth.signOut(),
+        fetch("/api/auth/logout", { method: "POST" }),
         new Promise((resolve) => setTimeout(resolve, 2500)),
       ]);
-    } catch {
-      // Proceed to login redirect even if signOut request fails
-    }
+    } catch {}
     window.location.replace("/admin/login?reason=idle");
   }, []);
 

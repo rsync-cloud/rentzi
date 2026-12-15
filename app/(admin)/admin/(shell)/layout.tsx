@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
 import { Sidebar } from "@/components/admin/sidebar";

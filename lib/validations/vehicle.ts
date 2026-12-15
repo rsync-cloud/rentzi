@@ -20,7 +20,7 @@ export const vehicleInputSchema = z.object({
   oneWayEligible: z.boolean().default(false),
   insuranceTierIds: z.array(z.string()).min(1, "Select at least one insurance tier"),
   extraIds: z.array(z.string()).default([]),
-  photos: z.array(z.string().url()).max(10).default([]),
+  photos: z.array(z.string().trim().min(1, "Invalid URL").refine((v) => v.startsWith("/") || /^https?:\/\//i.test(v), "Invalid URL")).max(10).default([]),
   description: z.string().max(2000).optional().or(z.literal("")),
   features: z.array(z.string()).default([]),
   odometer: z.coerce.number().int().min(0),

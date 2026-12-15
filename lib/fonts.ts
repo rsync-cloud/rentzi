@@ -1,21 +1,29 @@
-import { Outfit, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+type FontSpec = {
+  className: string;
+  variable: string;
+  style: { fontFamily: string };
+};
 
-export const fraunces = Outfit({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  display: "swap",
-  variable: "--font-fraunces",
-});
+function createFont(variable: string, fontFamily: string): FontSpec {
+  const token = variable.replace(/^--/, "");
+  return {
+    className: `font-${token}`,
+    variable,
+    style: { fontFamily },
+  };
+}
 
-export const instrumentSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-  variable: "--font-instrument-sans",
-});
+export const fraunces = createFont(
+  "--font-fraunces",
+  '"Outfit", ui-sans-serif, system-ui, -apple-system, sans-serif',
+);
 
-export const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-jetbrains-mono",
-});
+export const instrumentSans = createFont(
+  "--font-instrument-sans",
+  '"Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif',
+);
+
+export const jetbrainsMono = createFont(
+  "--font-jetbrains-mono",
+  '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+);

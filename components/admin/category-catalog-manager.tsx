@@ -138,11 +138,12 @@ function CategoryMediaEditor({
           method: "POST",
           body: fd,
         });
-        const data = (await res.json()) as { url?: string; error?: string };
-        if (!res.ok || !data.url) {
+        const data = (await res.json()) as { url?: unknown; error?: string };
+        const uploadedUrl = typeof data.url === "string" ? data.url : typeof (data.url as { url?: unknown } | undefined)?.url === "string" ? (data.url as { url: string }).url : "";
+        if (!res.ok || !uploadedUrl) {
           throw new Error(data.error || "Image upload failed.");
         }
-        uploadedUrls.push(data.url);
+        uploadedUrls.push(uploadedUrl);
       }
 
       const nextImages = [...images, ...uploadedUrls].slice(0, MAX_IMAGES);
@@ -321,7 +322,7 @@ function EditCategoryRowForm({
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible,
         active,
-        images,
+        images: images.filter((u): u is string => typeof u === "string" && u.trim().length > 0),
         coverImage,
         description: cat.description,
       });
@@ -473,7 +474,13 @@ function EditCategoryRowForm({
   );
 }
 
-export function CategoryCatalogManager({ categories }: { categories: CategoryRow[] }) {
+export function CategoryCatalogManager({
+  categories,
+  initialOpenCreate = false,
+}: {
+  categories: CategoryRow[];
+  initialOpenCreate?: boolean;
+}) {
   const router = useRouter();
   const [orderedList, setOrderedList] = useState<CategoryRow[]>(categories);
   useEffect(() => {
@@ -490,7 +497,7 @@ export function CategoryCatalogManager({ categories }: { categories: CategoryRow
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(initialOpenCreate);
   const [createImages, setCreateImages] = useState<string[]>([]);
   const [createCover, setCreateCover] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -585,7 +592,7 @@ export function CategoryCatalogManager({ categories }: { categories: CategoryRow
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible: fd.get("oneWayEligible") === "on",
         active: fd.get("active") === "on",
-        images: createImages,
+        images: createImages.filter((u): u is string => typeof u === "string" && u.trim().length > 0),
         coverImage: createCover ?? createImages[0] ?? null,
         description: String(fd.get("description") || "").trim() || null,
       });
@@ -1013,17 +1020,27 @@ export function CategoryCatalogManager({ categories }: { categories: CategoryRow
                       {formatNZD(cat.defaultDailyRate)}
                     </td>
                     <td className="whitespace-nowrap p-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError(null);
-                          setShowCreate(false);
-                          setEditingId(cat.id);
-                        }}
-                        className="rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust"
-                      >
-                        Edit
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError(null);
+                            setShowCreate(false);
+                            setEditingId(cat.id);
+                          }}
+                          className="rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust"
+                        >
+                          Edit
+                        </button>
+                        <a
+                          href={`${(process.env.NEXT_PUBLIC_APP_URL || "https://rentzi.co.nz").replace(/\/$/, "")}/fleet/${cat.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full border border-fog bg-bone px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-white"
+                        >
+                          View public &rarr;
+                        </a>
+                      </div>
                     </td>
                   </tr>
                 );

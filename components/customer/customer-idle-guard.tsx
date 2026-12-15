@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { useIdleTimeout, broadcastIdleSignOut } from "@/lib/hooks/use-idle-timeout";
 import {
   INACTIVITY_TIMEOUT_MINUTES,
@@ -19,14 +18,11 @@ function ActiveCustomerIdleTimer() {
     setSigningOut(true);
     broadcastIdleSignOut();
     try {
-      const supabase = createClient();
       await Promise.race([
-        supabase.auth.signOut(),
+        fetch("/api/auth/logout", { method: "POST" }),
         new Promise((resolve) => setTimeout(resolve, 2500)),
       ]);
-    } catch {
-      // Proceed to login redirect even if signOut request fails
-    }
+    } catch {}
     window.location.replace("/login?reason=idle");
   }, []);
 
@@ -74,20 +70,14 @@ export function CustomerIdleGuard() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
-    const supabase = createClient();
     let active = true;
-
-    supabase.auth.getUser().then(({ data }) => {
-      if (active) setIsLoggedIn(Boolean(data.user));
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) setIsLoggedIn(Boolean(session?.user));
-    });
-
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((raw) => { const d = raw as { authenticated?: boolean }; {
+        if (active) setIsLoggedIn(Boolean(d?.authenticated)); } })
+      .catch(() => {});
     return () => {
       active = false;
-      sub.subscription.unsubscribe();
     };
   }, []);
 

@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { requireCustomer } from "@/lib/auth/customer";
 import { DataExportButton } from "@/components/customer/data-export-button";
 import { DeleteAccountForm } from "@/components/customer/delete-account-form";

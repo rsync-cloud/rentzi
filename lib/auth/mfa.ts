@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
+import { getActiveSession } from "./session";
 
 export type MfaStatus =
   | { state: "not_enrolled" }
@@ -6,16 +7,13 @@ export type MfaStatus =
   | { state: "verified" };
 
 export async function getMfaStatus(): Promise<MfaStatus> {
-  const supabase = await createClient();
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { state: "not_enrolled" };
-
-  const factors = (user.factors ?? []).filter((f) => f.status === "verified");
-  if (factors.length === 0) return { state: "not_enrolled" };
-
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel === "aal2") return { state: "verified" };
-
-  return { state: "enrolled_needs_verification", factorId: factors[0].id };
+  const session = await getActiveSession();
+  if (!session) return { state: "not_enrolled" };
+  const factor = await prisma.mfaFactor.findFirst({
+    where: { userId: session.id, verified: true },
+    select: { id: true },
+  });
+  if (!factor) return { state: "not_enrolled" };
+  if (session.mfaLevel === "aal2") return { state: "verified" };
+  return { state: "enrolled_needs_verification", factorId: factor.id };
 }

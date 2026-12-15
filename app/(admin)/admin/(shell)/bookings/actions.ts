@@ -1,5 +1,6 @@
 "use server";
 
+import { serializeStringArray } from "@/lib/json-array";
 import { randomBytes } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
@@ -7,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { requireWrite, requireRole } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { getStripe } from "@/lib/stripe";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSignedR2ReadUrl, createSignedR2UploadUrl, extractR2KeyFromStoredValue } from "@/lib/storage";
 import { isFuelLevel } from "@/lib/booking-inspection";
 import { z } from "zod";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
@@ -65,8 +66,8 @@ export async function markBookingHired(input: {
   }
 
   const now = new Date();
-  await prisma.$transaction(async (tx) => {
-    await tx.booking.update({
+  await prisma.$transaction([
+    prisma.booking.update({
       where: { id: input.bookingId },
       data: {
         status: "Hired",
@@ -74,15 +75,15 @@ export async function markBookingHired(input: {
         pickupFuelLevel: d.fuelLevel,
         pickupInspectedAt: now,
         pickupInspectedBy: auth.user.id,
-        pickupPhotoPaths: d.photoPaths ?? [],
+        pickupPhotoPaths: serializeStringArray(d.photoPaths),
         pickupNotes: d.notes || null,
       },
-    });
-    await tx.vehicle.update({
+    }),
+    prisma.vehicle.update({
       where: { id: booking.vehicleId! },
       data: { status: "On hire", odometer: d.odometer },
-    });
-  });
+    }),
+  ]);
 
   await writeAuditLog({
     userId: auth.user.id,
@@ -138,8 +139,8 @@ export async function markBookingReturned(input: {
   }
 
   const now = new Date();
-  await prisma.$transaction(async (tx) => {
-    await tx.booking.update({
+  await prisma.$transaction([
+    prisma.booking.update({
       where: { id: input.bookingId },
       data: {
         status: "Returned",
@@ -147,19 +148,21 @@ export async function markBookingReturned(input: {
         returnFuelLevel: d.fuelLevel,
         returnInspectedAt: now,
         returnInspectedBy: auth.user.id,
-        returnPhotoPaths: d.photoPaths ?? [],
+        returnPhotoPaths: serializeStringArray(d.photoPaths),
         returnNotes: d.notes || null,
         // Generate review token now so the review-request cron can use it
         reviewToken: booking.reviewToken ?? randomBytes(24).toString("base64url"),
       },
-    });
-    if (booking.vehicleId) {
-      await tx.vehicle.update({
-        where: { id: booking.vehicleId },
-        data: { status: "Available", odometer: d.odometer },
-      });
-    }
-  });
+    }),
+    ...(booking.vehicleId
+      ? [
+          prisma.vehicle.update({
+            where: { id: booking.vehicleId },
+            data: { status: "Available", odometer: d.odometer },
+          }),
+        ]
+      : []),
+  ]);
 
   await prisma.notification.create({
     data: {
@@ -262,33 +265,37 @@ export async function cancelBookingAdmin(
 
   const paidPayment = booking.payments.find((p) => p.status === "succeeded" && p.amount > 0);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.booking.update({
+  await prisma.$transaction([
+    prisma.booking.update({
       where: { id: bookingId },
       data: {
         status: "Cancelled",
         cancelledAt: new Date(),
         cancellationReason: reason || "Cancelled by staff",
       },
-    });
-    if (refundAmount > 0 && paidPayment) {
-      await tx.refund.create({
-        data: {
-          bookingId,
-          paymentId: paidPayment.id,
-          amount: refundAmount,
-          reason: reason || "Cancelled by staff",
-          stripeRefundId,
-        },
-      });
-    }
-    if ((booking.status === "Hired" || booking.status === "Overdue") && booking.vehicleId) {
-      await tx.vehicle.update({
-        where: { id: booking.vehicleId },
-        data: { status: "Available" },
-      });
-    }
-  });
+    }),
+    ...(refundAmount > 0 && paidPayment
+      ? [
+          prisma.refund.create({
+            data: {
+              bookingId,
+              paymentId: paidPayment.id,
+              amount: refundAmount,
+              reason: reason || "Cancelled by staff",
+              stripeRefundId,
+            },
+          }),
+        ]
+      : []),
+    ...((booking.status === "Hired" || booking.status === "Overdue") && booking.vehicleId
+      ? [
+          prisma.vehicle.update({
+            where: { id: booking.vehicleId },
+            data: { status: "Available" },
+          }),
+        ]
+      : []),
+  ]);
 
   await writeAuditLog({
     userId: auth.user.id,
@@ -420,26 +427,25 @@ export async function requestInspectionPhotoUploadUrls(
     if (f.size > 10 * 1024 * 1024) return { ok: false, error: `${f.name} exceeds 10 MB` };
   }
 
-  const admin = createSupabaseAdminClient();
-  const bucket = "customer-documents";
   const stamp = Date.now();
 
   const urls = await Promise.all(
     files.map(async (f, i) => {
       const ext = f.name.split(".").pop()?.toLowerCase() ?? "jpg";
       const path = `inspections/${bookingId}/${mode}-${stamp}-${i}.${ext}`;
-      const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(path);
-      if (error || !data) throw new Error(error?.message ?? "Sign failed");
-      // Separate try for the read URL - if it fails the upload still succeeded
+      const signedUrl = await createSignedR2UploadUrl({
+        key: path,
+        contentType: f.type,
+        maxBytes: 10 * 1024 * 1024,
+      });
       let signedReadUrl: string | null = null;
       try {
-        const signed = await admin.storage.from(bucket).createSignedUrl(path, 3600);
-        signedReadUrl = signed.data?.signedUrl ?? null;
+        signedReadUrl = await createSignedR2ReadUrl(path, 3600);
       } catch (e) {
         console.error("[inspection] read sign failed for", path, e);
       }
       return {
-        signedUrl: data.signedUrl,
+        signedUrl,
         path,
         signedReadUrl,
       };
@@ -450,12 +456,13 @@ export async function requestInspectionPhotoUploadUrls(
 }
 
 export async function getInspectionPhotoUrl(path: string): Promise<string | null> {
-  const admin = createSupabaseAdminClient();
-  const { data, error } = await admin.storage
-    .from("customer-documents")
-    .createSignedUrl(path, 3600);
-  if (error || !data) return null;
-  return data.signedUrl;
+  const key = extractR2KeyFromStoredValue(path);
+  if (!key) return null;
+  try {
+    return await createSignedR2ReadUrl(key, 3600);
+  } catch {
+    return null;
+  }
 }
 
 

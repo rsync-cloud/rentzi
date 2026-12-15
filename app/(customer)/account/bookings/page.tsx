@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { requireCustomer } from "@/lib/auth/customer";
 import { prisma } from "@/lib/prisma";

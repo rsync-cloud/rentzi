@@ -53,7 +53,15 @@ export function ImageUploader({
           }),
         ),
       );
-      onChange([...photos, ...res.urls.map((u) => u.publicUrl)]);
+      onChange([
+        ...photos,
+        ...res.urls.map((u) => {
+          const raw = (u.publicUrl || u.path || "").trim();
+          if (raw.startsWith("/") || /^https?:\/\//i.test(raw)) return raw;
+          const cleanKey = raw.replace(/^documents\//, "").replace(/^\/+/, "");
+          return `/api/storage/read?key=${encodeURIComponent(cleanKey)}`;
+        }),
+      ]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -90,7 +98,18 @@ export function ImageUploader({
               key={url}
               className={`group relative aspect-square overflow-hidden rounded-sm border ${isCover ? "border-rust" : "border-fog"}`}
             >
-              <Image src={url} alt="" fill sizes="150px" className="object-cover" />
+              <Image
+                src={
+                  url.startsWith("/") || /^https?:\/\//i.test(url)
+                    ? url
+                    : `/api/storage/read?key=${encodeURIComponent(url.replace(/^documents\//, "").replace(/^\/+/, ""))}`
+                }
+                alt={`Vehicle photo ${i + 1}`}
+                fill
+                unoptimized
+                sizes="150px"
+                className="object-cover"
+              />
 
               {isCover && (
                 <span className="absolute left-1 top-1 rounded-sm bg-rust px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white">

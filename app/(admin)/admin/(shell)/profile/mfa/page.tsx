@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser, requireWrite } from "@/lib/auth/guard";
@@ -14,7 +15,7 @@ export default async function MfaEnrolPage() {
   }
   if (!auth.ok) redirect("/");
 
-  const factors = (user.factors ?? []).filter((f) => f.status === "verified");
+  const factors: Array<{ id: string; friendly_name?: string | null; factor_type?: string }> = [];
   const enrolled = factors.length > 0;
 
   return (

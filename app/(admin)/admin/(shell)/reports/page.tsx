@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/guard";
 import { getReportsData, type ReportGroupBy } from "@/lib/admin/reports-data";

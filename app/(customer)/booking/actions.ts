@@ -624,7 +624,16 @@ export async function createOrRetrievePaymentIntent(
     }
   }
 
-  const stripe = getStripe();
+  let stripe: ReturnType<typeof getStripe>;
+  try {
+    stripe = getStripe();
+  } catch (e) {
+    console.error("[createOrRetrievePaymentIntent] Stripe init failed:", e);
+    return {
+      ok: false,
+      error: "Online card payments are temporarily unavailable. Please choose Reserve Now or contact hello@rentzi.co.nz.",
+    };
+  }
 
   // Re-check availability - must use the SAME filter as the availability
   // engine, otherwise expired drafts falsely block payment.
@@ -706,21 +715,33 @@ export async function createOrRetrievePaymentIntent(
     }
   }
 
-  const pi = await stripe.paymentIntents.create(
-    {
-    amount: targetAmount,
-    currency: "nzd",
-    automatic_payment_methods: { enabled: true },
-    metadata: {
-      bookingId: access.id,
-      reference: access.reference,
-      paymentMode: mode,
-    },
-    description: `Rentzi booking ${access.reference}${mode === "deposit" ? " (deposit)" : ""}`,
-    receipt_email: access.guestEmail ?? undefined,
-  },
-    { idempotencyKey: `pi_${access.id}_${mode}_${randomUUID()}` }
-  );
+  let pi: Awaited<ReturnType<typeof stripe.paymentIntents.create>>;
+  try {
+    pi = await stripe.paymentIntents.create(
+      {
+        amount: targetAmount,
+        currency: "nzd",
+        automatic_payment_methods: { enabled: true },
+        metadata: {
+          bookingId: access.id,
+          reference: access.reference,
+          paymentMode: mode,
+        },
+        description: `Rentzi booking ${access.reference}${mode === "deposit" ? " (deposit)" : ""}`,
+        receipt_email: access.guestEmail ?? undefined,
+      },
+      { idempotencyKey: `pi_${access.id}_${mode}_${randomUUID()}` }
+    );
+  } catch (e) {
+    console.error("[createOrRetrievePaymentIntent] paymentIntents.create failed:", e);
+    return {
+      ok: false,
+      error:
+        e instanceof Error && e.message
+          ? `Payment setup failed: ${e.message}`
+          : "Unable to initialize payment. Please try again or contact hello@rentzi.co.nz.",
+    };
+  }
 
   await prisma.booking.update({
     where: { id: bookingId },

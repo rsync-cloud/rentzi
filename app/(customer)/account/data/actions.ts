@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { requireCustomer } from "@/lib/auth/customer";
+import { revokeAllUserSessions } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
 export async function exportMyDataAction(): Promise<
@@ -53,7 +53,6 @@ export async function deleteAccountAction(): Promise<{ ok: boolean; error?: stri
   const auth = await requireCustomer();
   if (!auth.ok) return { ok: false, error: "Not signed in." };
 
-  // Cancel any upcoming bookings
   if (auth.customer) {
     await prisma.booking.updateMany({
       where: {
@@ -65,15 +64,11 @@ export async function deleteAccountAction(): Promise<{ ok: boolean; error?: stri
     });
   }
 
-  // Soft-delete the profile
   await prisma.profile.update({
     where: { id: auth.user.id },
     data: { deletedAt: new Date() },
   });
 
-  // Sign out everywhere
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "global" });
-
+  await revokeAllUserSessions(auth.user.id);
   redirect("/?deleted=1");
 }

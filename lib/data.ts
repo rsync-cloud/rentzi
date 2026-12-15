@@ -1,3 +1,4 @@
+import { parseStringArray } from "@/lib/json-array";
 import { prisma } from "@/lib/prisma";
 
 export async function getCategories() {
@@ -24,15 +25,22 @@ export async function getCatalogCategories() {
   });
 
   return categories.map((cat) => {
-    const mergedImages = Array.from(
+    const categoryImages = Array.from(
       new Set(
-        [
-          cat.coverImage,
-          ...(cat.images ?? []),
-          ...cat.vehicles.flatMap((v) => v.photos ?? []),
-        ].filter((u): u is string => Boolean(u)),
+        [cat.coverImage, ...parseStringArray(cat.images)].filter(
+          (u): u is string => Boolean(u),
+        ),
       ),
     );
+    const vehicleFallbackImages = Array.from(
+      new Set(
+        cat.vehicles
+          .flatMap((v) => parseStringArray(v.photos))
+          .filter((u): u is string => Boolean(u)),
+      ),
+    );
+    const mergedImages =
+      categoryImages.length > 0 ? categoryImages : vehicleFallbackImages;
     const samplePhoto = mergedImages[0] ?? null;
     const branchNames = Array.from(
       new Set(cat.vehicles.map((v) => v.location.name)),

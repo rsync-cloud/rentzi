@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { Header } from "@/components/customer/header";
 import { Footer } from "@/components/customer/footer";
 import { FormValidationEnhancer } from "@/components/customer/form-validation-enhancer";

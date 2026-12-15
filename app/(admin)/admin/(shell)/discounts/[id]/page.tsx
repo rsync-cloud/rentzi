@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/guard";
@@ -93,8 +95,8 @@ export default async function EditPromoPage({ params }: { params: Promise<{ id: 
           perCustomerLimit: promo.perCustomerLimit?.toString() ?? "",
           minDays: promo.minDays?.toString() ?? "",
           minSpend: promo.minSpend ? (promo.minSpend / 100).toFixed(2) : "",
-          eligibleLocations: promo.eligibleLocations,
-          eligibleCategories: promo.eligibleCategories,
+          eligibleLocations: parseStringArray(promo.eligibleLocations),
+          eligibleCategories: parseStringArray(promo.eligibleCategories),
           active: promo.active,
         }}
       />

@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { AdminForgotPasswordForm } from "@/components/admin/admin-forgot-password-form";
 import { getCurrentUser, getCurrentProfile } from "@/lib/auth/customer";

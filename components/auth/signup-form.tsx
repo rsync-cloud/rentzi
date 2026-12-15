@@ -2,7 +2,6 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { PasswordField } from "./password-field";
 import { newPasswordSchema, scoreStrength } from "@/lib/validations/password";
 
@@ -21,7 +20,6 @@ function SignupFormInner() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [sent, setSent] = useState(false);
 
   function clearField(key: string) {
     setFieldErrors((prev) => {
@@ -40,12 +38,8 @@ function SignupFormInner() {
 
     const errs: Record<string, string> = {};
     const trimmedEmail = email.trim();
-
-    if (!trimmedEmail) {
-      errs.email = "Email is required.";
-    } else if (!isValidEmail(trimmedEmail)) {
-      errs.email = "Enter a valid email address (e.g. name@example.com).";
-    }
+    if (!trimmedEmail) errs.email = "Email is required.";
+    else if (!isValidEmail(trimmedEmail)) errs.email = "Enter a valid email address.";
 
     if (!password) {
       errs.password = "Password is required.";
@@ -58,11 +52,8 @@ function SignupFormInner() {
       }
     }
 
-    if (!confirm) {
-      errs.confirm = "Please confirm your password.";
-    } else if (password && password !== confirm) {
-      errs.confirm = "Passwords do not match.";
-    }
+    if (!confirm) errs.confirm = "Please confirm your password.";
+    else if (password && password !== confirm) errs.confirm = "Passwords do not match.";
 
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
@@ -70,38 +61,19 @@ function SignupFormInner() {
     }
 
     setPending(true);
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.signUp({
-      email: trimmedEmail,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-      },
+    const res = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: trimmedEmail, password }),
     });
-    if (error) {
-      setServerError(error.message);
+    const data = await res.json().catch(() => ({})) as { error?: string };
+    if (!res.ok) {
+      setServerError(data.error ?? "Account creation failed.");
       setPending(false);
       return;
     }
-    if (data.session) {
-      router.push(next);
-      router.refresh();
-      return;
-    }
-    setSent(true);
-    setPending(false);
-  }
-
-  if (sent) {
-    return (
-      <div className="rounded-xl border border-success/40 bg-success/5 p-4 text-sm">
-        <p className="font-semibold text-success">Check your email</p>
-        <p className="mt-1 text-stone">
-          We sent a verification link to <strong>{email}</strong>. Click it to finish
-          creating your account.
-        </p>
-      </div>
-    );
+    router.push(next);
+    router.refresh();
   }
 
   return (
@@ -121,11 +93,7 @@ function SignupFormInner() {
           }}
           placeholder="name@example.com"
           autoComplete="email"
-          className={`w-full rounded-xl border bg-bone/70 px-3.5 py-2.5 text-sm text-ink transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
-            fieldErrors.email
-              ? "border-error focus:border-error focus:ring-error/25"
-              : "border-fog focus:border-rust focus:ring-rust/25"
-          }`}
+          className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
         />
         {fieldErrors.email && (
           <p role="alert" className="mt-1 text-xs font-medium text-error">
@@ -172,22 +140,10 @@ function SignupFormInner() {
       </div>
 
       {serverError && (
-        <p
-          role="alert"
-          className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error"
-        >
+        <p role="alert" className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error">
           {serverError}
         </p>
       )}
-
-      <div className="rounded-xl border border-fog bg-bone/70 p-3.5">
-        <p className="text-xs font-semibold text-ink">With an account you get:</p>
-        <ul className="mt-1.5 space-y-1 text-xs text-stone">
-          <li>- All bookings in one place</li>
-          <li>- Saved driver details for faster checkout</li>
-          <li>- Self-service cancellation and document upload</li>
-        </ul>
-      </div>
 
       <button
         type="submit"
@@ -196,18 +152,6 @@ function SignupFormInner() {
       >
         {pending ? "Creating account..." : "Create account"}
       </button>
-
-      <p className="text-[11px] leading-relaxed text-stone">
-        By creating an account you agree to our{" "}
-        <a href="/terms" className="text-rust hover:underline">
-          terms
-        </a>{" "}
-        and{" "}
-        <a href="/privacy" className="text-rust hover:underline">
-          privacy policy
-        </a>
-        . You can also book as a guest - an account just keeps your bookings together.
-      </p>
     </form>
   );
 }

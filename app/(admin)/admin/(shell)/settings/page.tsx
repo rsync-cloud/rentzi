@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth/guard";
@@ -365,7 +367,7 @@ export default async function SettingsPage() {
               pricePerDay: t.pricePerDay,
               excess: t.excess,
               bond: t.bond,
-              inclusions: t.inclusions,
+              inclusions: parseStringArray(t.inclusions),
               popular: t.popular,
               active: t.active,
             }))}

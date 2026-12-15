@@ -1,5 +1,6 @@
 "use client";
 
+import { parseStringArray } from "@/lib/json-array";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { InsuranceTier } from "@prisma/client";
@@ -151,7 +152,7 @@ export function InsuranceForm({
                     active ? "text-[#F2F0EA]/85" : "text-stone"
                   }`}
                 >
-                  {t.inclusions.map((i) => (
+                  {parseStringArray(t.inclusions).map((i) => (
                     <li key={i}>· {i}</li>
                   ))}
                 </ul>

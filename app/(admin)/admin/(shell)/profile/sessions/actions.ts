@@ -1,30 +1,26 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { getActiveSession, revokeAllUserSessions } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
 
 export async function signOutAllAction(): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return { ok: false, error: "Session expired." };
+    const session = await getActiveSession();
+    if (!session) return { ok: false, error: "Session expired." };
 
-    const { error } = await supabase.auth.signOut({ scope: "global" });
-    if (error) return { ok: false, error: error.message };
+    await revokeAllUserSessions(session.id);
 
     const profile = await prisma.profile.findUnique({
-      where: { id: user.id },
+      where: { id: session.id },
       select: { role: true },
     });
     if (profile && profile.role !== "customer") {
       await writeAuditLog({
-        userId: user.id,
+        userId: session.id,
         action: "profile.sign_out_all",
         entity: "Profile",
-        entityId: user.id,
+        entityId: session.id,
       });
     }
 

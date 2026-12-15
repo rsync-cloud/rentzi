@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { getActiveSession } from "@/lib/auth/session";
+import { hashPassword, verifyPassword } from "@/lib/auth/crypto";
 import { newPasswordSchema } from "@/lib/validations/password";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
@@ -13,11 +14,8 @@ export async function changePasswordAction(input: {
   isFirst: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user || !user.email) {
+    const session = await getActiveSession();
+    if (!session) {
       return {
         ok: false,
         error: "Session expired. Please use the invite link again or sign in.",
@@ -47,31 +45,31 @@ export async function changePasswordAction(input: {
       };
     }
 
+    const profile = await prisma.profile.findUnique({
+      where: { id: session.id },
+      select: { id: true, role: true, passwordHash: true },
+    });
+    if (!profile) return { ok: false, error: "Account not found." };
+
     if (!input.isFirst) {
-      const signIn = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: input.currentPassword,
-      });
-      if (signIn.error) {
+      const ok = await verifyPassword(input.currentPassword, profile.passwordHash);
+      if (!ok) {
         return { ok: false, error: "Current password is incorrect." };
       }
     }
 
-    const { error } = await supabase.auth.updateUser({ password: input.newPassword });
-    if (error) {
-      return { ok: false, error: error.message };
-    }
-
-    const profile = await prisma.profile.findUnique({
-      where: { id: user.id },
-      select: { role: true },
+    const passwordHash = await hashPassword(input.newPassword);
+    await prisma.profile.update({
+      where: { id: profile.id },
+      data: { passwordHash },
     });
-    if (profile && profile.role !== "customer") {
+
+    if (profile.role !== "customer") {
       await writeAuditLog({
-        userId: user.id,
+        userId: profile.id,
         action: "profile.password_change",
         entity: "Profile",
-        entityId: user.id,
+        entityId: profile.id,
       });
     }
 

@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
@@ -74,8 +76,8 @@ export default async function BookingDetailPage({
   });
 
   const [pickupPhotoUrls, returnPhotoUrls] = await Promise.all([
-    Promise.all(booking.pickupPhotoPaths.map((path) => getInspectionPhotoUrl(path))),
-    Promise.all(booking.returnPhotoPaths.map((path) => getInspectionPhotoUrl(path))),
+    Promise.all(parseStringArray(booking.pickupPhotoPaths).map((path) => getInspectionPhotoUrl(path))),
+    Promise.all(parseStringArray(booking.returnPhotoPaths).map((path) => getInspectionPhotoUrl(path))),
   ]);
 
   const driver = (booking.driverJson ?? {}) as Record<string, string>;

@@ -3,26 +3,76 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  // url is supplied via prisma.config.ts (Prisma 7)
+  provider = "sqlite"
 }
 
 // ─────────────────────────────────────────────────────────────
-// Identity bridge: mirrors Supabase auth.users.id
+// Identity & auth (D1 / SQLite)
 // ─────────────────────────────────────────────────────────────
 
 model Profile {
-  id        String    @id @db.Uuid
-  email     String    @unique
-  role      String    @default("customer") // customer | staff | manager | super_admin | read_only
-  deletedAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String?
+  role         String    @default("customer") // customer | staff | manager | super_admin | read_only
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   customer      Customer?
   staffProfile  StaffProfile?
+  sessions      AuthSession[]
+  tokens        AuthToken[]
+  mfaFactors    MfaFactor[]
   notifications Notification[]
   auditLogs     AuditLog[]
+}
+
+model AuthSession {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  mfaLevel   String   @default("aal1") // aal1 | aal2
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String?
+  email     String
+  tokenHash String    @unique
+  purpose   String    // password_reset | email_verify
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user Profile? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model MfaFactor {
+  id         String    @id @default(cuid())
+  userId     String
+  friendlyId String    @default("Authenticator App")
+  secretEnc  String
+  verified   Boolean   @default(false)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -31,7 +81,7 @@ model Profile {
 
 model Customer {
   id                String    @id @default(cuid())
-  userId            String?   @unique @db.Uuid
+  userId            String?   @unique
   firstName         String
   lastName          String
   phone             String
@@ -61,10 +111,10 @@ model Customer {
 
 model StaffProfile {
   id          String   @id @default(cuid())
-  userId      String   @unique @db.Uuid
+  userId      String   @unique
   firstName   String
   lastName    String
-  locationIds String[] @default([])
+  locationIds String   @default("[]")
   mfaEnabled  Boolean  @default(false)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -98,21 +148,21 @@ model VehicleCategory {
   name             String   @unique
   slug             String   @unique
   description      String?
-  vehicleType      String   @default("Sedan") // Hatchback | Sedan | SUV | MPV | Minibus | Cargo Van
+  vehicleType      String   @default("Sedan")
   seats            Int      @default(5)
   doors            Int      @default(4)
   luggageBags      Int      @default(2)
-  transmission     String   @default("Automatic") // Automatic | Manual
-  fuelType         String   @default("Petrol") // Petrol | Hybrid | Diesel | EV
-  driveType        String?  @default("2WD") // 2WD | 4WD | AWD
-  defaultDailyRate Int      @default(0) // NZD cents
+  transmission     String   @default("Automatic")
+  fuelType         String   @default("Petrol")
+  driveType        String?  @default("2WD")
+  defaultDailyRate Int      @default(0)
   weekendRate      Int?
   weeklyRate       Int?
   monthlyRate      Int?
   deposit          Int      @default(0)
   oneWayEligible   Boolean  @default(true)
-  features         String[] @default([])
-  images           String[] @default([])
+  features         String   @default("[]")
+  images           String   @default("[]")
   coverImage       String?
   active           Boolean  @default(true)
   sortOrder        Int      @default(0)
@@ -146,11 +196,11 @@ model Vehicle {
   status             String    @default("Available")
   deposit            Int       @default(0)
   oneWayEligible     Boolean   @default(false)
-  insuranceTiers     String[]  @default([])
-  extras             String[]  @default([])
-  photos             String[]  @default([])
+  insuranceTiers     String    @default("[]")
+  extras             String    @default("[]")
+  photos             String    @default("[]")
   description        String?
-  features           String[]  @default([])
+  features           String    @default("[]")
   odometer           Int       @default(0)
   fuelLevel          String    @default("Full")
   wofExpiry          DateTime?
@@ -220,23 +270,21 @@ model Booking {
   customerNotes    String?
   hasSecondDriver  Boolean  @default(false)
 
-  // Phase 8b: check-in inspection
   pickupOdometer    Int?
   pickupFuelLevel   String?
   pickupInspectedAt DateTime?
-  pickupInspectedBy String?   @db.Uuid
-  pickupPhotoPaths  String[]  @default([])
+  pickupInspectedBy String?
+  pickupPhotoPaths  String    @default("[]")
   pickupNotes       String?
 
-  // Phase 8b: check-out inspection
   returnOdometer        Int?
   returnFuelLevel       String?
   returnInspectedAt     DateTime?
-  returnInspectedBy     String?   @db.Uuid
-  returnPhotoPaths      String[]  @default([])
+  returnInspectedBy     String?
+  returnPhotoPaths      String    @default("[]")
   returnNotes           String?
-  appliedDiscountKind   String? // "Length" | "EarlyBird" | "LastMinute" | "Promo"
-  appliedDiscountLabel  String? // e.g. "Early-bird discount (10%)"
+  appliedDiscountKind   String?
+  appliedDiscountLabel  String?
   appliedDiscountAmount Int       @default(0)
   promoCode             String?
   reviewToken           String?   @unique
@@ -245,15 +293,13 @@ model Booking {
   returnReminderSentAt  DateTime?
   smsOptIn              Boolean   @default(false)
 
-  // Abandoned booking reminders
   abandonedEmail1SentAt DateTime?
-  abandonedEmail2SentAt DateTime? // cents off base, the ONE winning discount
+  abandonedEmail2SentAt DateTime?
   gstAmount             Int       @default(0)
   totalAmount           Int       @default(0)
   depositAmount         Int       @default(0)
   paidAmount            Int       @default(0)
 
-  // Batch 2b: payment state - unpaid | deposit_paid | paid_full
   paymentStatus        String    @default("unpaid")
   paymentDueAt         DateTime?
   savedPaymentMethodId String?
@@ -321,7 +367,7 @@ model InsuranceTier {
   pricePerDay Int
   excess      Int
   bond        Int
-  inclusions  String[] @default([])
+  inclusions  String   @default("[]")
   popular     Boolean  @default(false)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -335,7 +381,7 @@ model Extra {
   pricePerDay          Int?
   pricePerHour         Int?
   flatPrice            Int?
-  applicableCategories String[] @default([])
+  applicableCategories String   @default("[]")
   sortOrder            Int      @default(0)
   active               Boolean  @default(true)
   createdAt            DateTime @default(now())
@@ -396,7 +442,7 @@ model Invoice {
 model PromoCode {
   id                 String    @id @default(cuid())
   code               String    @unique
-  type               String // Fixed | Percent
+  type               String
   value              Int
   startDate          DateTime?
   endDate            DateTime?
@@ -404,8 +450,8 @@ model PromoCode {
   perCustomerLimit   Int?
   minDays            Int?
   minSpend           Int?
-  eligibleLocations  String[]  @default([])
-  eligibleCategories String[]  @default([])
+  eligibleLocations  String    @default("[]")
+  eligibleCategories String    @default("[]")
   active             Boolean   @default(true)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -428,7 +474,7 @@ model PromoRedemption {
 
 model DiscountRule {
   id         String   @id @default(cuid())
-  type       String // Length | EarlyBird | LastMinute | Loyalty
+  type       String
   configJson Json
   active     Boolean  @default(true)
   createdAt  DateTime @default(now())
@@ -444,12 +490,10 @@ model Quote {
   reference   String @unique
   accessToken String @unique
 
-  // Customer (guest - no account required)
   fullName String
   email    String
   phone    String
 
-  // Booking intent
   pickupLocationName String
   returnLocationName String
   pickupDate         DateTime
@@ -459,16 +503,14 @@ model Quote {
   categorySlug       String
   days               Int
 
-  // Price snapshot at issue
   baseAmount     Int
   discountLabel  String?
   discountAmount Int     @default(0)
   gstAmount      Int
   totalAmount    Int
 
-  // Lifecycle
   expiresAt  DateTime
-  status     String   @default("Sent") // Sent | Converted | Expired
+  status     String   @default("Sent")
   customerId String?
 
   createdAt DateTime @default(now())
@@ -541,14 +583,14 @@ model MaintenanceRecord {
 }
 
 model ComplianceRecord {
-  id          String     @id @default(cuid())
+  id          String   @id @default(cuid())
   vehicleId   String
-  type        String // WOF | COF | Rego | Inspection
+  type        String
   expiryDate  DateTime
   notes       String?
-  alertSentAt DateTime[] @default([])
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  alertSentAt String   @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id])
 }
@@ -559,7 +601,7 @@ model ComplianceRecord {
 
 model Notification {
   id        String   @id @default(cuid())
-  userId    String   @db.Uuid
+  userId    String
   type      String
   title     String
   body      String?
@@ -572,7 +614,7 @@ model Notification {
 
 model AuditLog {
   id         String   @id @default(cuid())
-  userId     String?  @db.Uuid
+  userId     String?
   action     String
   entity     String
   entityId   String?
@@ -618,9 +660,6 @@ model Setting {
   updatedAt DateTime @updatedAt
 }
 
-// Server-side rate limiting across all Vercel instances.
-// Rows are ephemeral - a nightly cron deletes expired ones.
-// Prisma uses the bypassrls user, so no RLS policy is needed.
 model RateLimit {
   key       String   @id
   count     Int      @default(0)

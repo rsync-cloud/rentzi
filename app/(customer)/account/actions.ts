@@ -1,27 +1,21 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/customer";
+import { revokeCurrentSession } from "@/lib/auth/session";
 
 export async function signOutAction() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  await revokeCurrentSession();
   redirect("/");
 }
 
-/**
- * Attaches any guest bookings made with the same email to the customer's account.
- * Creates a Customer row from the most recent booking's driverJson if none exists.
- */
 export async function linkExistingBookings(): Promise<
   { ok: true; linked: number } | { ok: false; error: string }
 > {
   const user = await getCurrentUser();
   if (!user || !user.email) return { ok: false, error: "Not signed in." };
 
-  // Find guest bookings for this email not yet linked
   const guestBookings = await prisma.booking.findMany({
     where: {
       guestEmail: user.email,
@@ -35,7 +29,6 @@ export async function linkExistingBookings(): Promise<
     return { ok: true, linked: 0 };
   }
 
-  // Find or create Customer
   let customer = await prisma.customer.findUnique({
     where: { userId: user.id },
   });
@@ -44,16 +37,8 @@ export async function linkExistingBookings(): Promise<
     const mostRecent = guestBookings[0];
     const driver = (mostRecent.driverJson ?? {}) as Record<string, string>;
 
-    const firstName =
-      driver.firstName ??
-      (typeof user.user_metadata?.first_name === "string"
-        ? user.user_metadata.first_name
-        : "Customer");
-    const lastName =
-      driver.lastName ??
-      (typeof user.user_metadata?.last_name === "string"
-        ? user.user_metadata.last_name
-        : "Account");
+    const firstName = driver.firstName ?? "Customer";
+    const lastName = driver.lastName ?? "Account";
     const phone = driver.phone ?? mostRecent.guestPhone ?? "-";
 
     try {
@@ -76,8 +61,6 @@ export async function linkExistingBookings(): Promise<
         },
       });
     } catch (e) {
-      // Race with ensureCustomerRecord / another tab / a parallel action.
-      // Unique constraint on userId is our friend - re-fetch the winner.
       if (e instanceof Error && e.message.includes("Customer_userId_key")) {
         const refetched = await prisma.customer.findUnique({
           where: { userId: user.id },
@@ -90,7 +73,6 @@ export async function linkExistingBookings(): Promise<
     }
   }
 
-  // Link all guest bookings
   await prisma.booking.updateMany({
     where: { id: { in: guestBookings.map((b) => b.id) } },
     data: { customerId: customer.id },
@@ -99,9 +81,6 @@ export async function linkExistingBookings(): Promise<
   return { ok: true, linked: guestBookings.length };
 }
 
-/**
- * Skips the linking wizard and marks the account as ready.
- */
 export async function skipLinking() {
   redirect("/account");
 }

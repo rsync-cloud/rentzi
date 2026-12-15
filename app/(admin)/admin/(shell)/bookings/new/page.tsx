@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import { redirect } from "next/navigation";
 import { requireWrite } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
@@ -119,7 +121,7 @@ export default async function NewBookingPage({
             description: e.description,
             pricePerDay: e.pricePerDay,
             flatPrice: e.flatPrice,
-            applicableCategories: e.applicableCategories,
+            applicableCategories: parseStringArray(e.applicableCategories),
           }))}
           insuranceTiers={insuranceTiers.map((t) => ({
             id: t.id,

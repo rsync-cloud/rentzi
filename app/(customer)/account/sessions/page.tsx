@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { requireCustomer } from "@/lib/auth/customer";
 import { SignOutAllForm } from "@/components/customer/sign-out-all-form";
 

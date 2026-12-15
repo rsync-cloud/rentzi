@@ -28,6 +28,7 @@ export function VehicleGallery({ photos, alt }: { photos: string[]; alt: string 
           className="group relative block aspect-[16/10] w-full cursor-zoom-in overflow-hidden rounded-2xl border border-fog bg-white shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rust/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bone"
         >
           <Image
+                        unoptimized
             src={currentPhoto}
             alt={alt}
             fill
@@ -69,6 +70,7 @@ export function VehicleGallery({ photos, alt }: { photos: string[]; alt: string 
                   }`}
                 >
                   <Image
+                        unoptimized
                     src={src}
                     alt={`${alt} thumbnail ${i + 1}`}
                     fill

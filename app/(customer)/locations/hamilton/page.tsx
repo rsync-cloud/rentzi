@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { getBranchMeta } from "@/lib/location-links";
 import { prisma } from "@/lib/prisma";

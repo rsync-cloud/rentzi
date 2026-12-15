@@ -1,5 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { getActiveSession } from "./session";
 
 export type CustomerAuth =
   | {
@@ -15,23 +16,23 @@ export type CustomerAuth =
     }
   | { ok: false; reason: "unauthenticated" | "deleted" };
 
-import { cache } from "react";
-
-// Per-request memoisation: multiple calls within the same request (e.g. from
-// layout AND page) share one result. Without this, both paths run
-// ensureCustomerRecord concurrently and one hits the unique constraint.
 export const getCurrentUser = cache(async () => {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return null;
-  return user;
+  const session = await getActiveSession();
+  if (!session) return null;
+  return {
+    id: session.id,
+    email: session.email,
+    role: session.role,
+    user_metadata: {} as Record<string, unknown>,
+    factors: [] as Array<{ id: string; status: string }>,
+  };
 });
 
 export const getCurrentProfile = cache(async () => {
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const session = await getActiveSession();
+  if (!session) return null;
   const profile = await prisma.profile.findUnique({
-    where: { id: user.id },
+    where: { id: session.id },
     select: { id: true, email: true, role: true, deletedAt: true },
   });
   if (!profile || profile.deletedAt) return null;
@@ -39,21 +40,21 @@ export const getCurrentProfile = cache(async () => {
 });
 
 export const requireCustomer = cache(async (): Promise<CustomerAuth> => {
-  const user = await getCurrentUser();
-  if (!user || !user.email) return { ok: false, reason: "unauthenticated" };
+  const session = await getActiveSession();
+  if (!session || !session.email) return { ok: false, reason: "unauthenticated" };
 
   const profile = await prisma.profile.findUnique({
-    where: { id: user.id },
+    where: { id: session.id },
     select: { id: true, deletedAt: true },
   });
   if (!profile || profile.deletedAt) return { ok: false, reason: "deleted" };
 
   const { ensureCustomerRecord } = await import("@/lib/account/ensure-customer");
-  const customer = await ensureCustomerRecord(user.id, user.email);
+  const customer = await ensureCustomerRecord(session.id, session.email);
 
   return {
     ok: true,
-    user: { id: user.id, email: user.email },
+    user: { id: session.id, email: session.email },
     customer,
   };
 });

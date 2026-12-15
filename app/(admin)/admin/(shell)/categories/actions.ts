@@ -1,5 +1,6 @@
 "use server";
 
+import { serializeStringArray } from "@/lib/json-array";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth/guard";
@@ -74,7 +75,7 @@ export async function createCategoryAction(
       defaultDailyRate: d.dailyRateCents,
       oneWayEligible: d.oneWayEligible,
       active: d.active,
-      images: media.images,
+      images: serializeStringArray(media.images),
       coverImage: media.coverImage,
       sortOrder: nextSort,
       description: d.description || null,
@@ -86,7 +87,7 @@ export async function createCategoryAction(
     action: "category.create",
     entity: "VehicleCategory",
     entityId: created.id,
-    after: { ...d, images: media.images, coverImage: media.coverImage, sortOrder: nextSort },
+    after: { ...d, images: serializeStringArray(media.images), coverImage: media.coverImage, sortOrder: nextSort },
   });
 
   revalidatePath("/admin/categories");
@@ -137,7 +138,7 @@ export async function updateCategorySpecsAction(
       defaultDailyRate: d.dailyRateCents,
       oneWayEligible: d.oneWayEligible,
       active: d.active,
-      images: media.images,
+      images: serializeStringArray(media.images),
       coverImage: media.coverImage,
       description: d.description || null,
     },
@@ -161,7 +162,7 @@ export async function updateCategorySpecsAction(
       images: existing.images,
       coverImage: existing.coverImage,
     },
-    after: { ...d, images: media.images, coverImage: media.coverImage },
+    after: { ...d, images: serializeStringArray(media.images), coverImage: media.coverImage },
   });
 
   revalidatePath("/admin/categories");

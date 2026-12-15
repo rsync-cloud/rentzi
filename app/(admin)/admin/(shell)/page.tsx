@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireRead } from "@/lib/auth/guard";
@@ -169,6 +170,12 @@ export default async function AdminDashboardPage() {
                 className="rounded-xl border border-ink px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
               >
                 + New vehicle
+              </Link>
+              <Link
+                href="/admin/categories?new=1"
+                className="rounded-xl border border-ink px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
+              >
+                + Add category
               </Link>
             </>
           )}

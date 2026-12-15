@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireCustomer } from "@/lib/auth/customer";
 import { prisma } from "@/lib/prisma";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-
-const BUCKET = "customer-documents";
+import {
+  buildMediaPath,
+  createSignedR2UploadUrl,
+  deleteR2Object,
+  extractR2KeyFromStoredValue,
+} from "@/lib/storage";
 
 export async function getLicenceUploadUrl(
   side: "front" | "back",
@@ -18,17 +21,15 @@ export async function getLicenceUploadUrl(
     return { ok: false, error: "Only JPG, PNG, or WebP files are accepted." };
   }
 
-  const admin = createSupabaseAdminClient();
   const ext = contentType.split("/")[1];
-  const path = `${auth.customer.id}/licence-${side}-${Date.now()}.${ext}`;
+  const key = `customers/${auth.customer.id}/licence-${side}-${Date.now()}.${ext}`;
+  const signedUrl = await createSignedR2UploadUrl({
+    key,
+    contentType,
+    maxBytes: 10 * 1024 * 1024,
+  });
 
-  const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
-  if (error || !data) {
-    return { ok: false, error: error?.message ?? "Could not generate upload URL." };
-  }
-
-  const publicUrl = admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  return { ok: true, signedUrl: data.signedUrl, publicUrl };
+  return { ok: true, signedUrl: signedUrl, publicUrl: buildMediaPath("documents", key) };
 }
 
 export async function recordLicenceUpload(
@@ -59,24 +60,14 @@ export async function deleteLicencePhoto(
   if (!customer) return { ok: false, error: "Customer record not found." };
 
   const currentUrl = side === "front" ? customer.licenceImageFront : customer.licenceImageBack;
-  if (!currentUrl) return { ok: true }; // already empty
+  if (!currentUrl) return { ok: true };
 
-  // Extract the storage path
-  let path: string | null = null;
-  if (currentUrl.startsWith("http")) {
-    const match = currentUrl.match(/\/object\/(?:public|sign|authenticated)\/[^/]+\/([^?]+)/);
-    if (match) path = decodeURIComponent(match[1]);
-  } else {
-    path = currentUrl;
-  }
-
-  // Delete from storage (best-effort - if the file is gone, we still clear the DB field)
-  if (path) {
+  const key = extractR2KeyFromStoredValue(currentUrl);
+  if (key) {
     try {
-      const admin = createSupabaseAdminClient();
-      await admin.storage.from(BUCKET).remove([path]);
+      await deleteR2Object(key);
     } catch (e) {
-      console.warn("[deleteLicencePhoto] storage delete failed (continuing):", e);
+      console.warn("[deleteLicencePhoto] R2 delete failed (continuing):", e);
     }
   }
 
@@ -88,4 +79,3 @@ export async function deleteLicencePhoto(
   revalidatePath("/account/documents");
   return { ok: true };
 }
-

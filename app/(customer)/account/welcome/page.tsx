@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { requireCustomer } from "@/lib/auth/customer";
 import { prisma } from "@/lib/prisma";
 import { WelcomeForm } from "@/components/customer/welcome-form";

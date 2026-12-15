@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { useRouter, useSearchParams } from "next/navigation";
 import { PasswordField } from "./password-field";
 import { newPasswordSchema, scoreStrength } from "@/lib/validations/password";
 
-export function ResetPasswordForm({
-  after = "customer",
-}: {
-  after?: "customer" | "admin";
-}) {
+export function ResetPasswordForm({ after = "customer" }: { after?: "customer" | "admin" }) {
   const router = useRouter();
+  const params = useSearchParams();
+  const token = params.get("token") ?? "";
+  const resolvedAfter = params.get("after") === "admin" ? "admin" : after;
+
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -34,24 +33,14 @@ export function ResetPasswordForm({
     setServerError(null);
 
     const errs: Record<string, string> = {};
-    if (!password) {
-      errs.password = "New password is required.";
-    } else {
+    if (!password) errs.password = "New password is required.";
+    else {
       const parsed = newPasswordSchema.safeParse(password);
-      if (!parsed.success) {
-        errs.password =
-          parsed.error.issues[0]?.message ?? "Password does not meet requirements.";
-      } else if (scoreStrength(password).score < 2) {
-        errs.password =
-          "Choose a stronger password (mix letters, numbers, or symbols).";
-      }
+      if (!parsed.success) errs.password = parsed.error.issues[0]?.message ?? "Invalid password.";
+      else if (scoreStrength(password).score < 2) errs.password = "Choose a stronger password.";
     }
-
-    if (!confirm) {
-      errs.confirm = "Please confirm your new password.";
-    } else if (password && password !== confirm) {
-      errs.confirm = "Passwords do not match.";
-    }
+    if (!confirm) errs.confirm = "Please confirm your new password.";
+    else if (password && password !== confirm) errs.confirm = "Passwords do not match.";
 
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
@@ -59,27 +48,18 @@ export function ResetPasswordForm({
     }
 
     setPending(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) {
-      const msg = error.message.toLowerCase();
-      if (
-        msg.includes("session") ||
-        msg.includes("missing") ||
-        msg.includes("jwt") ||
-        msg.includes("auth")
-      ) {
-        setServerError(
-          "Your reset session has expired or was opened in a different browser. Please request a new reset link.",
-        );
-        setPending(false);
-        return;
-      }
-      setServerError(error.message);
+    const res = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, password }),
+    });
+    const data = await res.json().catch(() => ({})) as { error?: string };
+    if (!res.ok) {
+      setServerError(data.error ?? "Could not reset password.");
       setPending(false);
       return;
     }
-    router.push(after === "admin" ? "/admin/login" : "/account");
+    router.push(resolvedAfter === "admin" ? "/admin/login" : "/login");
     router.refresh();
   }
 
@@ -97,11 +77,7 @@ export function ResetPasswordForm({
           }}
           hasError={Boolean(fieldErrors.password)}
         />
-        {fieldErrors.password && (
-          <p role="alert" className="mt-1 text-xs font-medium text-error">
-            {fieldErrors.password}
-          </p>
-        )}
+        {fieldErrors.password && <p role="alert" className="mt-1 text-xs font-medium text-error">{fieldErrors.password}</p>}
       </div>
 
       <div>
@@ -117,30 +93,12 @@ export function ResetPasswordForm({
           showMeter={false}
           hasError={Boolean(fieldErrors.confirm)}
         />
-        {fieldErrors.confirm && (
-          <p role="alert" className="mt-1 text-xs font-medium text-error">
-            {fieldErrors.confirm}
-          </p>
-        )}
+        {fieldErrors.confirm && <p role="alert" className="mt-1 text-xs font-medium text-error">{fieldErrors.confirm}</p>}
       </div>
 
       {serverError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error"
-        >
+        <div role="alert" className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error">
           <p>{serverError}</p>
-          {(serverError.toLowerCase().includes("expired") ||
-            serverError.toLowerCase().includes("session")) && (
-            <p className="mt-2">
-              <a
-                href={after === "admin" ? "/admin/forgot-password" : "/forgot-password"}
-                className="font-semibold text-rust underline"
-              >
-                Request a new reset link
-              </a>
-            </p>
-          )}
         </div>
       )}
 

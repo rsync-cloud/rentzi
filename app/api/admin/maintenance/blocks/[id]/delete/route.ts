@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireWrite } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";

@@ -1,11 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getActiveSession, revokeAllUserSessions } from "@/lib/auth/session";
 
 export async function signOutAllDevicesAction(): Promise<{ ok: boolean; error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signOut({ scope: "global" });
-  if (error) return { ok: false, error: error.message };
+  const session = await getActiveSession();
+  if (!session) return { ok: false, error: "Not signed in." };
+  await revokeAllUserSessions(session.id);
   redirect("/login");
 }

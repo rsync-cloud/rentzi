@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { requireCustomer } from "@/lib/auth/customer";
 import { AccountNav } from "@/components/customer/account-nav";

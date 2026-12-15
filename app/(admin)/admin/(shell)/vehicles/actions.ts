@@ -1,12 +1,13 @@
 "use server";
 
+import { serializeStringArray } from "@/lib/json-array";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWrite } from "@/lib/auth/guard";
 import { vehicleInputSchema, dollarsToCents } from "@/lib/validations/vehicle";
 import { makeVehicleSlug } from "@/lib/slug";
 import { writeAuditLog } from "@/lib/audit";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { buildMediaPath, createSignedR2UploadUrl } from "@/lib/storage";
 
 function revalidateVehicle(slug: string, categorySlug: string) {
   revalidatePath("/");
@@ -111,11 +112,11 @@ export async function createVehicle(input: Record<string, unknown>): Promise<
       status: d.status,
       deposit: d.deposit,
       oneWayEligible: true,
-      insuranceTiers: d.insuranceTierIds,
-      extras: d.extraIds,
-      photos: d.photos,
+      insuranceTiers: serializeStringArray(d.insuranceTierIds),
+      extras: serializeStringArray(d.extraIds),
+      photos: serializeStringArray(d.photos),
       description: d.description || null,
-      features: d.features,
+      features: serializeStringArray(d.features),
       odometer: d.odometer,
       fuelLevel: d.fuelLevel,
       wofExpiry: new Date(d.wofExpiry),
@@ -197,11 +198,11 @@ export async function updateVehicle(
       status: d.status,
       deposit: d.deposit,
       oneWayEligible: true,
-      insuranceTiers: d.insuranceTierIds,
-      extras: d.extraIds,
-      photos: d.photos,
+      insuranceTiers: serializeStringArray(d.insuranceTierIds),
+      extras: serializeStringArray(d.extraIds),
+      photos: serializeStringArray(d.photos),
       description: d.description || null,
-      features: d.features,
+      features: serializeStringArray(d.features),
       odometer: d.odometer,
       fuelLevel: d.fuelLevel,
       wofExpiry: new Date(d.wofExpiry),
@@ -282,7 +283,6 @@ export async function requestUploadUrls(
     if (f.size > 10 * 1024 * 1024) return { ok: false, error: `${f.name} exceeds 10 MB` };
   }
 
-  const admin = createSupabaseAdminClient();
   const base = rego.trim().toUpperCase() || "UNKNOWN";
   const stamp = Date.now();
 
@@ -290,10 +290,13 @@ export async function requestUploadUrls(
     files.map(async (f, i) => {
       const ext = f.name.split(".").pop()?.toLowerCase() ?? "jpg";
       const path = `vehicles/${base}-${stamp}-${i}.${ext}`;
-      const { data, error } = await admin.storage.from("vehicles").createSignedUploadUrl(path);
-      if (error || !data) throw new Error(error?.message ?? "Sign failed");
-      const publicUrl = admin.storage.from("vehicles").getPublicUrl(path).data.publicUrl;
-      return { signedUrl: data.signedUrl, path, publicUrl };
+      const signedUrl = await createSignedR2UploadUrl({
+        key: path,
+        contentType: f.type,
+        maxBytes: 10 * 1024 * 1024,
+      });
+      const publicUrl = buildMediaPath(path);
+      return { signedUrl, path, publicUrl };
     }),
   );
 

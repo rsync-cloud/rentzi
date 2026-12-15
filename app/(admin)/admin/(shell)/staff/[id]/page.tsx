@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+import { parseStringArray } from "@/lib/json-array";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -70,7 +72,7 @@ export default async function StaffDetailPage({
         <div className="rounded-2xl border border-fog bg-bone/50 p-3.5">
           <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone">Locations</dt>
           <dd className="mt-1 font-medium text-ink">
-            {staff.locationIds.length > 0 ? staff.locationIds.join(", ") : "All"}
+            {parseStringArray(staff.locationIds).length > 0 ? parseStringArray(staff.locationIds).join(", ") : "All"}
           </dd>
         </div>
         <div className="rounded-2xl border border-fog bg-bone/50 p-3.5">
