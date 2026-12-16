@@ -14,7 +14,7 @@ function defaultNzDates() {
   const pickup = new Date(nzNow);
   pickup.setDate(pickup.getDate() + 1);
   const ret = new Date(pickup);
-  ret.setDate(ret.getDate() + 1);
+  ret.setDate(ret.getDate() + 3);
 
   const fmt = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

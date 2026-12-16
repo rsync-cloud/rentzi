@@ -129,25 +129,25 @@ export default async function AccountDashboard() {
               <Link
                 key={b.id}
                 href={`/account/bookings/${b.id}`}
-                className="block rounded-2xl border border-fog bg-white p-5 shadow-2xs transition-all hover:border-stone hover:shadow-sm"
+                className="group block rounded-2xl border border-fog bg-white p-5 shadow-2xs transition-all hover:border-stone hover:text-white hover:shadow-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-base font-semibold text-ink">
+                    <p className="text-base font-semibold text-ink group-hover:text-white">
                       {b.vehicle?.make} {b.vehicle?.model ?? "-"}
                     </p>
-                    <p className="mt-1 text-xs text-stone">
+                    <p className="mt-1 text-xs text-stone group-hover:text-white">
                       {fmtNZ(b.pickupDate)} &middot; Ref{" "}
-                      <span className="price-mono font-medium text-ink">
+                      <span className="price-mono font-medium text-ink group-hover:text-white">
                         {b.reference}
                       </span>
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="price-mono text-base font-semibold text-ink">
+                    <span className="price-mono text-base font-semibold text-ink group-hover:text-white">
                       {formatNZD(b.totalAmount)}
                     </span>
-                    <p className="mt-0.5 text-xs font-medium text-rust">
+                    <p className="mt-0.5 text-xs font-medium text-rust group-hover:text-white">
                       Manage &rarr;
                     </p>
                   </div>

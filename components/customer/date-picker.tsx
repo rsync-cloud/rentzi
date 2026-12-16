@@ -173,6 +173,7 @@ export function DatePicker({
   mode = "pickup",
   align = "left",
   quickMonthYear = false,
+  allowManualInput = false,
 }: {
   id?: string;
   value: string;
@@ -186,8 +187,11 @@ export function DatePicker({
   mode?: "pickup" | "return" | "dob";
   align?: "left" | "right";
   quickMonthYear?: boolean;
+  allowManualInput?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [manualText, setManualText] = useState(value ?? "");
+  useEffect(() => { setManualText(value ?? ""); }, [value]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -259,7 +263,7 @@ export function DatePicker({
   }
 
   return (
-    <div ref={wrapRef} className="relative w-full min-w-0">
+    <div ref={wrapRef} className="relative w-full min-w-0 space-y-1.5">
       <button
         id={id}
         type="button"
@@ -296,7 +300,7 @@ export function DatePicker({
         </svg>
       </button>
 
-      {open && (
+      {allowManualInput && (<input type="text" inputMode="numeric" placeholder="YYYY-MM-DD" value={manualText} onChange={(e) => { setManualText(e.target.value); const t = e.target.value.trim(); if (!t) onChange(""); else if (parseIso(t) && !isDisabled(t)) onChange(t); }} aria-label={`${ariaLabel} (manual YYYY-MM-DD)`} className="w-full rounded-xl border border-fog bg-white px-3.5 py-2 text-xs font-mono text-ink" />)}{open && (
         <div
           role="dialog"
           aria-label={ariaLabel}

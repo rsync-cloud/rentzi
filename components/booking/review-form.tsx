@@ -87,20 +87,23 @@ export function ReviewForm({
     });
   }
 
-  function handleSelectPaymentMode(mode: "full" | "deposit") {
+  async function handleSelectPaymentMode(mode: "full" | "deposit") {
     setError(null);
-    startTransition(async () => {
-      const res = await acceptTermsAndProceed(bookingId, {
-        acceptTerms: true,
-        acceptCancellation: true,
-        notes: notes.trim() || undefined,
-      });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
+    if (acceptedSaved) {
       router.push(`/booking/${bookingId}/payment?mode=${mode}`);
+      return;
+    }
+    const res = await acceptTermsAndProceed(bookingId, {
+      acceptTerms: true,
+      acceptCancellation: true,
+      notes: notes.trim() || undefined,
     });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setAcceptedSaved(true);
+    router.push(`/booking/${bookingId}/payment?mode=${mode}`);
   }
 
   return (

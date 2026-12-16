@@ -18,7 +18,7 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
   // for HMR (React Refresh injects eval'd code).
   const scriptSrc = ["'self'", "'unsafe-inline'"];
   if (!isProd) scriptSrc.push("'unsafe-eval'");
-  scriptSrc.push("https://js.stripe.com");
+  scriptSrc.push("https://js.stripe.com", "https://static.cloudflareinsights.com");
   directives.push(`script-src ${scriptSrc.join(" ")}`);
 
   // Styles: same-origin + inline (Framer Motion inline animations, Tailwind).
@@ -32,7 +32,7 @@ function buildCsp(isProd: boolean, scope: "public" | "admin"): string {
 
   // Fetch/XHR/WebSocket: same-origin, Supabase (REST + realtime), Stripe API.
   directives.push(
-    "connect-src 'self' https://rentzi.co.nz https://admin.rentzi.co.nz https://api.stripe.com https://*.sentry.io",
+    "connect-src 'self' https://rentzi.co.nz https://admin.rentzi.co.nz https://api.stripe.com https://static.cloudflareinsights.com https://*.sentry.io",
   );
 
   // Iframes: Stripe Elements UI + Google Maps embeds on locations page.
@@ -106,7 +106,7 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       {
         key: "Permissions-Policy",
-        value: "camera=(), microphone=(), geolocation=(self), payment=(self)",
+        value: "camera=(), microphone=(), geolocation=(self), payment=(self \"https://js.stripe.com\" \"https://hooks.stripe.com\")",
       },
     ];
 

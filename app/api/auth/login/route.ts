@@ -31,6 +31,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 
+    const pendingVerify = await prisma.authToken.findFirst({
+      where: { userId: profile.id, purpose: "email_verify", usedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (pendingVerify) {
+      return NextResponse.json(
+        { error: "Please verify your email address using the link sent to your inbox before signing in." },
+        { status: 403 },
+      );
+    }
+
     const { signedCookie, expiresAt } = await createSessionForUser({
       userId: profile.id,
       mfaLevel: "aal1",

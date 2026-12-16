@@ -868,65 +868,48 @@ export async function finalizeBooking(
     | { conflict: true; kind: "booking"; reference: string }
     | { conflict: true; kind: "promo"; message: string };
 
-  const txResult: TxResult = await prisma.$transaction(async (tx) => {
-    const now = new Date();
-    const statusFilter = strictReservationMode
-      ? {
-          OR: [
-            { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } },
-            {
-              status: "Reserved",
-              OR: [
-                { expiresAt: { gt: now } },
-                { paymentDueAt: { gt: now } },
-                { expiresAt: null, paymentDueAt: null },
-              ],
-            },
-          ],
-        }
-      : { status: { in: ["Confirmed", "Hired", "Returned", "Closed"] } };
-    // Promo limit re-check with row lock. Resolves by CODE STRING (not the
-    // FK promoCodeId) because the customer flow writes the string onto
-    // Booking.promoCode and does not persist the FK.
-    if (access.promoCode && access.appliedDiscountKind === "Promo") {
-      const { lockPromoCodeByCode, checkPromoLimit } = await import("@/lib/booking-promo-race");
-      const lockedPromo = await lockPromoCodeByCode(tx, access.promoCode);
-      if (lockedPromo) {
-        const promoConflict = await checkPromoLimit(tx, lockedPromo, access.customerId);
-        if (promoConflict) {
-          return { conflict: true, kind: "promo", message: promoConflict.message };
-        }
+  let txResult: TxResult = { conflict: false };
+  if (access.promoCode && access.appliedDiscountKind === "Promo") {
+    const { lockPromoCodeByCode, checkPromoLimit } = await import("@/lib/booking-promo-race");
+    const lockedPromo = await lockPromoCodeByCode(prisma, access.promoCode);
+    if (lockedPromo) {
+      const promoConflict = await checkPromoLimit(prisma, lockedPromo, access.customerId);
+      if (promoConflict) {
+        txResult = { conflict: true, kind: "promo", message: promoConflict.message };
       }
     }
+  }
 
-    await tx.payment.create({
-      data: {
-        bookingId,
-        stripeIntentId: pi.id,
-        amount: pi.amount,
-        currency: pi.currency,
-        status: "succeeded",
-        method: pi.payment_method_types?.[0] ?? "card",
-      },
-    });
-    const targetBooking = await tx.booking.findUnique({
+  if (!txResult.conflict) {
+    const targetBooking = await prisma.booking.findUnique({
       where: { id: bookingId },
       select: { totalAmount: true },
     });
     const isFull = targetBooking ? pi.amount >= targetBooking.totalAmount : true;
-    await tx.booking.update({
-      where: { id: bookingId },
-      data: {
-        status: "Confirmed",
-        paidAmount: pi.amount,
-        paymentStatus: isFull ? "paid_full" : "deposit_paid",
-        depositPaidAmount: isFull ? 0 : pi.amount,
-        expiresAt: null,
-        accessTokenExpiresAt: null,
-      },
-    });
-    return { conflict: false };
-  });
+    await prisma.$transaction([
+      prisma.payment.create({
+        data: {
+          bookingId,
+          stripeIntentId: pi.id,
+          amount: pi.amount,
+          currency: pi.currency,
+          status: "succeeded",
+          method: pi.payment_method_types?.[0] ?? "card",
+        },
+      }),
+      prisma.booking.update({
+        where: { id: bookingId },
+        data: {
+          status: "Confirmed",
+          paidAmount: pi.amount,
+          paymentStatus: isFull ? "paid_full" : "deposit_paid",
+          depositPaidAmount: isFull ? 0 : pi.amount,
+          expiresAt: null,
+          accessTokenExpiresAt: null,
+        },
+      }),
+    ]);
+  }
 
   if (txResult.conflict) {
     // Promo race lost - refund + cancel + notify
@@ -968,6 +951,30 @@ export async function finalizeBooking(
         })),
       });
     }
+  }
+
+  try {
+    const { sendBookingConfirmationEmail } = await import("@/lib/email/send-booking-confirmation");
+    const full = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        vehicle: { include: { category: true, location: true } },
+        category: true,
+        pickupLocation: true,
+        returnLocation: true,
+      },
+    });
+    if (full) {
+      await sendBookingConfirmationEmail({
+        booking: full,
+        vehicle: full.vehicle,
+        category: full.category,
+        pickupLocation: full.pickupLocation,
+        returnLocation: full.returnLocation,
+      });
+    }
+  } catch (e) {
+    console.error("[finalizeBooking] Confirmation email failed:", e);
   }
 
   return { ok: true };
@@ -1499,14 +1506,16 @@ export async function cancelBooking(
       where: { id: bookingId },
       include: {
         vehicle: { include: { category: true, location: true } },
+        category: true,
         pickupLocation: true,
         returnLocation: true,
       },
     });
-    if (full?.vehicle) {
+    if (full) {
       await sendCancellationEmail({
         booking: full,
         vehicle: full.vehicle,
+        category: full.category,
         pickupLocation: full.pickupLocation,
         returnLocation: full.returnLocation,
         refundAmount,

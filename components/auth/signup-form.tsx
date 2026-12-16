@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { PasswordField } from "./password-field";
 import { newPasswordSchema, scoreStrength } from "@/lib/validations/password";
 
@@ -9,8 +9,7 @@ function isValidEmail(v: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 }
 
-function SignupFormInner() {
-  const router = useRouter();
+export function SignupForm() {
   const params = useSearchParams();
   const next = params.get("next") ?? "/account/welcome";
 
@@ -20,6 +19,7 @@ function SignupFormInner() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   function clearField(key: string) {
     setFieldErrors((prev) => {
@@ -64,16 +64,30 @@ function SignupFormInner() {
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: trimmedEmail, password }),
+      body: JSON.stringify({ email: trimmedEmail, password, next }),
     });
-    const data = await res.json().catch(() => ({})) as { error?: string };
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      requiresVerification?: boolean;
+      email?: string;
+    };
+    setPending(false);
     if (!res.ok) {
       setServerError(data.error ?? "Account creation failed.");
-      setPending(false);
       return;
     }
-    router.push(next);
-    router.refresh();
+    setSentTo(data.email ?? trimmedEmail);
+  }
+
+  if (sentTo) {
+    return (
+      <div className="rounded-xl border border-success/40 bg-success/5 p-4 text-sm space-y-2">
+        <p className="font-semibold text-success">Verify your email to finish sign-up</p>
+        <p className="text-stone">
+          We sent a verification link to <strong>{sentTo}</strong>. Click the link in your email to verify your account and sign in.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -95,11 +109,7 @@ function SignupFormInner() {
           autoComplete="email"
           className="w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2.5 text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
         />
-        {fieldErrors.email && (
-          <p role="alert" className="mt-1 text-xs font-medium text-error">
-            {fieldErrors.email}
-          </p>
-        )}
+        {fieldErrors.email && <p role="alert" className="mt-1 text-xs font-medium text-error">{fieldErrors.email}</p>}
       </div>
 
       <div>
@@ -113,11 +123,7 @@ function SignupFormInner() {
             clearField("password");
           }}
         />
-        {fieldErrors.password && (
-          <p role="alert" className="mt-1 text-xs font-medium text-error">
-            {fieldErrors.password}
-          </p>
-        )}
+        {fieldErrors.password && <p role="alert" className="mt-1 text-xs font-medium text-error">{fieldErrors.password}</p>}
       </div>
 
       <div>
@@ -131,19 +137,12 @@ function SignupFormInner() {
             clearField("confirm");
           }}
           showMeter={false}
+          hasError={Boolean(fieldErrors.confirm)}
         />
-        {fieldErrors.confirm && (
-          <p role="alert" className="mt-1 text-xs font-medium text-error">
-            {fieldErrors.confirm}
-          </p>
-        )}
+        {fieldErrors.confirm && <p role="alert" className="mt-1 text-xs font-medium text-error">{fieldErrors.confirm}</p>}
       </div>
 
-      {serverError && (
-        <p role="alert" className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error">
-          {serverError}
-        </p>
-      )}
+      {serverError && <p role="alert" className="rounded-xl border border-error/40 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error">{serverError}</p>}
 
       <button
         type="submit"
@@ -153,13 +152,5 @@ function SignupFormInner() {
         {pending ? "Creating account..." : "Create account"}
       </button>
     </form>
-  );
-}
-
-export function SignupForm() {
-  return (
-    <Suspense fallback={<div className="min-h-96" />}>
-      <SignupFormInner />
-    </Suspense>
   );
 }

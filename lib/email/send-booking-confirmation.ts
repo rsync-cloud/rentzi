@@ -7,7 +7,8 @@ import { generateBookingPdfBuffer } from "@/lib/pdf/generate-booking-pdf";
 
 type Data = {
   booking: Booking;
-  vehicle: Vehicle & { category: VehicleCategory; location: Location };
+  vehicle?: (Vehicle & { category?: VehicleCategory | null; location?: Location | null }) | null;
+  category?: VehicleCategory | null;
   pickupLocation: Location;
   returnLocation: Location;
 };
@@ -15,6 +16,7 @@ type Data = {
 export async function sendBookingConfirmationEmail({
   booking,
   vehicle,
+  category,
   pickupLocation,
   returnLocation,
 }: Data) {
@@ -24,7 +26,12 @@ export async function sendBookingConfirmationEmail({
     return;
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const effectiveCategory = category ?? vehicle?.category ?? null;
+  const vehicleLabel = vehicle
+    ? `${vehicle.make} ${vehicle.model}${vehicle.rego ? ` (${vehicle.rego})` : ""}`
+    : `${effectiveCategory?.name ?? "Category booking"} (assigned prior to pickup)`;
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://rentzi.co.nz";
   const pdfUrl = booking.accessToken
     ? `${appUrl}/api/bookings/${booking.id}/pdf?token=${encodeURIComponent(booking.accessToken)}`
     : `${appUrl}/booking/${booking.id}/receipt`;
@@ -58,8 +65,8 @@ export async function sendBookingConfirmationEmail({
       </p>
 
       <table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #D6D2C7">
-        <tr><td style="padding:12px;border-bottom:1px solid #D6D2C7;color:#7A756C;font-size:13px">Vehicle</td>
-            <td style="padding:12px;border-bottom:1px solid #D6D2C7;text-align:right;font-weight:500">${vehicle.make} ${vehicle.model} (${vehicle.rego})</td></tr>
+        <tr><td style="padding:12px;border-bottom:1px solid #D6D2C7;color:#7A756C;font-size:13px">Vehicle / Category</td>
+            <td style="padding:12px;border-bottom:1px solid #D6D2C7;text-align:right;font-weight:500">${vehicleLabel}</td></tr>
         <tr><td style="padding:12px;border-bottom:1px solid #D6D2C7;color:#7A756C;font-size:13px">Pickup</td>
             <td style="padding:12px;border-bottom:1px solid #D6D2C7;text-align:right">${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}<br><span style="color:#7A756C;font-size:12px">${pickupLocation.name} - ${pickupLocation.address ?? ""}</span></td></tr>
         <tr><td style="padding:12px;border-bottom:1px solid #D6D2C7;color:#7A756C;font-size:13px">Return</td>
@@ -102,7 +109,7 @@ export async function sendBookingConfirmationEmail({
       const ownerHtml = `
         <h2>New booking ${booking.reference}</h2>
         <table style="border-collapse:collapse;font-family:sans-serif;font-size:14px">
-          <tr><td style="padding:6px;color:#7A756C">Vehicle</td><td style="padding:6px">${vehicle.make} ${vehicle.model} (${vehicle.rego})</td></tr>
+          <tr><td style="padding:6px;color:#7A756C">Vehicle / Category</td><td style="padding:6px">${vehicleLabel}</td></tr>
           <tr><td style="padding:6px;color:#7A756C">Customer</td><td style="padding:6px">${booking.guestName ?? "Guest"}</td></tr>
           <tr><td style="padding:6px;color:#7A756C">Email</td><td style="padding:6px">${booking.guestEmail ?? "-"}</td></tr>
           <tr><td style="padding:6px;color:#7A756C">Phone</td><td style="padding:6px">${booking.guestPhone ?? "-"}</td></tr>

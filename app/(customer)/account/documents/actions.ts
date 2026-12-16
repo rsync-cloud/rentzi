@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { requireCustomer } from "@/lib/auth/customer";
 import { prisma } from "@/lib/prisma";
 import {
-  buildMediaPath,
   createSignedR2UploadUrl,
   deleteR2Object,
   extractR2KeyFromStoredValue,
@@ -29,7 +28,7 @@ export async function getLicenceUploadUrl(
     maxBytes: 10 * 1024 * 1024,
   });
 
-  return { ok: true, signedUrl: signedUrl, publicUrl: buildMediaPath("documents", key) };
+  return { ok: true, signedUrl, publicUrl: key };
 }
 
 export async function recordLicenceUpload(
@@ -39,9 +38,12 @@ export async function recordLicenceUpload(
   const auth = await requireCustomer();
   if (!auth.ok || !auth.customer) return { ok: false, error: "Not signed in." };
 
+  const cleanKey = extractR2KeyFromStoredValue(publicUrl) ?? publicUrl.trim();
+  if (!cleanKey) return { ok: false, error: "Invalid image key." };
+
   await prisma.customer.update({
     where: { id: auth.customer.id },
-    data: side === "front" ? { licenceImageFront: publicUrl } : { licenceImageBack: publicUrl },
+    data: side === "front" ? { licenceImageFront: cleanKey } : { licenceImageBack: cleanKey },
   });
 
   revalidatePath("/account/documents");

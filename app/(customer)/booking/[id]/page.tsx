@@ -145,6 +145,7 @@ export default async function BookingStep1({
             </div>
           </section>
 
+          {extras.length > 0 && (
           <section className="rounded-2xl border border-fog bg-white p-6 shadow-2xs">
             <p className="eyebrow">ADD-ONS</p>
             <h2 className="mt-1.5 text-xl font-semibold text-ink">Optional extras</h2>
@@ -164,6 +165,7 @@ export default async function BookingStep1({
               />
             </div>
           </section>
+          )}
 
           <div className="flex flex-wrap items-center gap-3">
             <Step1Continue bookingId={booking.id} />

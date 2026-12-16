@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { submitQuickLead, type LeadFormState } from "@/app/(customer)/fleet/actions";
+import { DatePicker } from "@/components/customer/date-picker";
 
 type Context = {
   categoryName?: string;
@@ -11,11 +12,23 @@ type Context = {
   seats?: string;
 };
 
+function addDaysYmd(baseYmd: string | null, daysToAdd: number): string {
+  const base = baseYmd ? new Date(`${baseYmd}T00:00:00Z`) : new Date();
+  if (!baseYmd) {
+    base.setUTCHours(0, 0, 0, 0);
+  }
+  base.setUTCDate(base.getUTCDate() + daysToAdd);
+  return base.toISOString().slice(0, 10);
+}
+
 export function QuickLeadForm({ context }: { context: Context }) {
   const [state, formAction, pending] = useActionState<LeadFormState, FormData>(
     submitQuickLead,
     null,
   );
+  const [pickupDate, setPickupDate] = useState<string>(() => addDaysYmd(null, 1));
+  const [returnDate, setReturnDate] = useState<string>(() => addDaysYmd(addDaysYmd(null, 1), 3));
+  const [clientError, setClientError] = useState<string | null>(null);
 
   if (state?.ok) {
     return (
@@ -32,16 +45,40 @@ export function QuickLeadForm({ context }: { context: Context }) {
     );
   }
 
+  function handlePickupChange(nextPickup: string) {
+    setPickupDate(nextPickup);
+    if (!nextPickup) return;
+    if (!returnDate || returnDate <= nextPickup) {
+      setReturnDate(addDaysYmd(nextPickup, 3));
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    const fd = new FormData(e.currentTarget);
+    const nameVal = String(fd.get("fullName") ?? "").trim();
+    const phoneVal = String(fd.get("phone") ?? "").trim();
+    if (!nameVal || !phoneVal) {
+      e.preventDefault();
+      setClientError("Please enter both your name and phone number.");
+      return;
+    }
+    setClientError(null);
+  }
+
+  const minPickupYmd = addDaysYmd(null, 0);
+  const minReturnYmd = pickupDate ? addDaysYmd(pickupDate, 1) : addDaysYmd(null, 1);
+  const displayError = clientError ?? (state?.ok === false ? state.error : null);
+
   return (
-    <form action={formAction} className="space-y-3">
-      {/* Context (hidden) */}
+    <form action={formAction} onSubmit={handleSubmit} className="space-y-3">
       <input type="hidden" name="ctxCategoryName" value={context.categoryName ?? ""} />
       <input type="hidden" name="ctxCategorySlug" value={context.categorySlug ?? ""} />
       <input type="hidden" name="ctxLocation" value={context.locationName ?? ""} />
       <input type="hidden" name="ctxTransmission" value={context.transmission ?? ""} />
       <input type="hidden" name="ctxSeats" value={context.seats ?? ""} />
+      <input type="hidden" name="pickupDate" value={pickupDate} />
+      <input type="hidden" name="returnDate" value={returnDate} />
 
-      {/* Honeypot - must stay empty */}
       <input
         type="text"
         name="website"
@@ -58,9 +95,9 @@ export function QuickLeadForm({ context }: { context: Context }) {
         <input
           id="lead-name"
           name="fullName"
-          required
           maxLength={100}
           autoComplete="name"
+          onChange={() => clientError && setClientError(null)}
           className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
         />
       </div>
@@ -73,10 +110,10 @@ export function QuickLeadForm({ context }: { context: Context }) {
           id="lead-phone"
           name="phone"
           type="tel"
-          required
           maxLength={30}
           autoComplete="tel"
           placeholder="021 123 4567"
+          onChange={() => clientError && setClientError(null)}
           className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
         />
         <p className="mt-1 text-[11px] text-stone">
@@ -102,18 +139,22 @@ export function QuickLeadForm({ context }: { context: Context }) {
         <p className="mb-1 text-xs font-medium text-stone">
           When do you need it? <span className="text-stone/60">(optional)</span>
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            name="pickupDate"
-            type="date"
-            aria-label="Preferred pickup date"
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <DatePicker
+            value={pickupDate}
+            min={minPickupYmd}
+            onChange={handlePickupChange}
+            placeholder="Pickup date"
+            ariaLabel="Preferred pickup date"
+            quickMonthYear
           />
-          <input
-            name="returnDate"
-            type="date"
-            aria-label="Preferred return date"
-            className="w-full rounded-sm border border-fog bg-bone px-3 py-2 text-sm text-ink focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/30"
+          <DatePicker
+            value={returnDate}
+            min={minReturnYmd}
+            onChange={(d) => setReturnDate(d)}
+            placeholder="Return date"
+            ariaLabel="Preferred return date"
+            quickMonthYear
           />
         </div>
       </div>
@@ -132,9 +173,9 @@ export function QuickLeadForm({ context }: { context: Context }) {
         />
       </div>
 
-      {state?.ok === false && (
+      {displayError && (
         <p className="rounded-sm border border-error/40 bg-error/10 px-3 py-2 text-xs text-error">
-          {state.error}
+          {displayError}
         </p>
       )}
 

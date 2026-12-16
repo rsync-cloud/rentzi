@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, Svg, Path, Rect, StyleSheet } from "@react-pdf/renderer";
+import { View, Text, Svg, Path, Circle, StyleSheet } from "@react-pdf/renderer";
 
 export const PDF_COLORS = {
   ink: "#1C1B18",
@@ -40,12 +40,12 @@ export const sharedStyles = StyleSheet.create({
   brandLeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 11,
   },
   logoBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 6,
+    width: 38,
+    height: 38,
+    borderRadius: 7,
     backgroundColor: PDF_COLORS.bush,
     alignItems: "center",
     justifyContent: "center",
@@ -54,13 +54,14 @@ export const sharedStyles = StyleSheet.create({
     fontFamily: "Helvetica-Bold",
     fontSize: 19,
     color: PDF_COLORS.ink,
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   brandTagline: {
-    fontSize: 8,
-    color: PDF_COLORS.stone,
-    marginTop: 1,
-    letterSpacing: 0.6,
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: PDF_COLORS.rust,
+    marginTop: 1.5,
+    letterSpacing: 0.9,
     textTransform: "uppercase",
   },
   brandMeta: {
@@ -72,29 +73,29 @@ export const sharedStyles = StyleSheet.create({
     alignItems: "flex-end",
   },
   badge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3.5,
     borderRadius: 3,
     fontSize: 7.5,
     fontFamily: "Helvetica-Bold",
-    letterSpacing: 1,
+    letterSpacing: 0.9,
     textTransform: "uppercase",
     marginBottom: 5,
   },
   refText: {
-    fontFamily: "Helvetica-Bold",
-    fontSize: 12,
+    fontFamily: "Courier-Bold",
+    fontSize: 11.5,
     color: PDF_COLORS.ink,
   },
   metaLine: {
     fontSize: 8,
     color: PDF_COLORS.stone,
-    marginTop: 2,
+    marginTop: 2.5,
   },
   sectionEyebrow: {
     fontSize: 7.5,
     fontFamily: "Helvetica-Bold",
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
     color: PDF_COLORS.rust,
     textTransform: "uppercase",
     marginBottom: 5,
@@ -103,8 +104,8 @@ export const sharedStyles = StyleSheet.create({
     backgroundColor: PDF_COLORS.paper,
     borderColor: PDF_COLORS.fog,
     borderWidth: 1,
-    borderRadius: 4,
-    padding: 11,
+    borderRadius: 5,
+    padding: 12,
     marginBottom: 10,
   },
   twoCol: {
@@ -117,16 +118,18 @@ export const sharedStyles = StyleSheet.create({
     backgroundColor: PDF_COLORS.paper,
     borderColor: PDF_COLORS.fog,
     borderWidth: 1,
-    borderRadius: 4,
-    padding: 11,
+    borderRadius: 5,
+    padding: 12,
   },
   tableHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     backgroundColor: PDF_COLORS.bone,
+    borderTopWidth: 1,
+    borderTopColor: PDF_COLORS.fog,
     borderBottomWidth: 1,
     borderBottomColor: PDF_COLORS.fog,
-    paddingVertical: 6,
+    paddingVertical: 6.5,
     paddingHorizontal: 10,
   },
   tableHeaderText: {
@@ -139,7 +142,7 @@ export const sharedStyles = StyleSheet.create({
   tableRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 6,
+    paddingVertical: 6.5,
     paddingHorizontal: 10,
     borderBottomWidth: 0.5,
     borderBottomColor: PDF_COLORS.fog,
@@ -149,8 +152,10 @@ export const sharedStyles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     backgroundColor: PDF_COLORS.bush,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    borderRadius: 4,
+    marginTop: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
   },
   totalLabel: {
     fontFamily: "Helvetica-Bold",
@@ -158,7 +163,7 @@ export const sharedStyles = StyleSheet.create({
     color: PDF_COLORS.white,
   },
   totalValue: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "Courier-Bold",
     fontSize: 12.5,
     color: PDF_COLORS.white,
   },
@@ -218,17 +223,24 @@ export function PdfLetterhead({
       <View style={sharedStyles.letterheadTop}>
         <View style={sharedStyles.brandLeft}>
           <View style={sharedStyles.logoBox}>
-            <Svg width="18" height="18" viewBox="0 0 24 24">
-              <Rect x="11" y="4" width="2" height="16" fill="#F7F4EE" />
-              <Path d="M12 7 C8 7 6 9 5 11 C8 11 10 10 12 9 Z" fill="#F7F4EE" />
-              <Path d="M12 7 C16 7 18 9 19 11 C16 11 14 10 12 9 Z" fill="#F7F4EE" />
-              <Path d="M12 12 C7 12 5 14 4 16 C7 16 10 15 12 14 Z" fill="#F7F4EE" />
-              <Path d="M12 12 C17 12 19 14 20 16 C17 16 14 15 12 14 Z" fill="#F7F4EE" />
+            <Svg width="22" height="22" viewBox="0 0 24 24">
+              <Path
+                d="M4 17 L10 6 H14 L20 17 Z"
+                fill="none"
+                stroke="#F7F4EE"
+                strokeWidth="1.8"
+              />
+              <Path
+                d="M12 7 V17"
+                stroke="#B8542A"
+                strokeWidth="1.8"
+              />
+              <Circle cx="12" cy="19.5" r="1.4" fill="#F7F4EE" />
             </Svg>
           </View>
           <View>
             <Text style={sharedStyles.brandTitle}>{businessName || "Rentzi Limited NZ"}</Text>
-            <Text style={sharedStyles.brandTagline}>New Zealand Vehicle Rental &amp; Fleet</Text>
+            <Text style={sharedStyles.brandTagline}>Aotearoa New Zealand Vehicle Hire</Text>
             {contactBits.length > 0 && (
               <Text style={sharedStyles.brandMeta}>{contactBits.join("  |  ")}</Text>
             )}
@@ -240,7 +252,7 @@ export function PdfLetterhead({
           <View style={[sharedStyles.badge, badgeStyle]}>
             <Text>{badgeText}</Text>
           </View>
-          <Text style={sharedStyles.refText}>{reference}</Text>
+          <Text style={sharedStyles.refText}>Ref: {reference}</Text>
           <Text style={sharedStyles.metaLine}>Issued: {issuedAtLabel}</Text>
           {secondaryMetaLabel ? (
             <Text style={sharedStyles.metaLine}>{secondaryMetaLabel}</Text>
@@ -269,7 +281,7 @@ export function PdfFooter({
     phone || null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join("  |  ");
 
   return (
     <View style={sharedStyles.footerFixed} fixed>

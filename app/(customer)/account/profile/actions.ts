@@ -12,9 +12,7 @@ const profileSchema = z.object({
     .string()
     .trim()
     .min(1, "Phone is required")
-    .refine((v) => v.replace(/\D/g, "").length >= 7, {
-      message: "Phone must have at least 7 digits",
-    })
+    .refine((v) => v.replace(/\D/g, "").length >= 7, { message: "Phone must have at least 7 digits" })
     .refine((v) => v.length <= 30, { message: "Phone is too long (max 30 characters)" }),
   dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   licenceNumber: z.string().trim().max(20).optional().or(z.literal("")),
@@ -29,6 +27,12 @@ const profileSchema = z.object({
 });
 
 export type ProfileFieldError = { field: string; message: string };
+
+function toValidDate(iso?: string): Date | null {
+  if (!iso) return null;
+  const d = new Date(`${iso}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
 export async function saveProfile(input: unknown): Promise<
   | { ok: true }
@@ -54,34 +58,34 @@ export async function saveProfile(input: unknown): Promise<
       field: i.path[0]?.toString() ?? "general",
       message: i.message,
     }));
-    return {
-      ok: false,
-      error: fieldErrors.map((e) => e.message).join(". "),
-      fieldErrors,
-    };
+    return { ok: false, error: fieldErrors.map((e) => e.message).join(". "), fieldErrors };
   }
   const d = parsed.data;
 
-  await prisma.customer.update({
-    where: { id: auth.customer.id },
-    data: {
-      firstName: d.firstName,
-      lastName: d.lastName,
-      phone: d.phone,
-      dob: d.dob ? new Date(d.dob) : null,
-      licenceNumber: d.licenceNumber || null,
-      licenceCountry: d.licenceCountry,
-      licenceClass: d.licenceClass ?? null,
-      licenceExpiry: d.licenceExpiry ? new Date(d.licenceExpiry) : null,
-      address1: d.address1 || null,
-      address2: d.address2 || null,
-      city: d.city || null,
-      postcode: d.postcode || null,
-      country: d.country,
-    },
-  });
-
-  revalidatePath("/account/profile");
-  revalidatePath("/account");
-  return { ok: true };
+  try {
+    await prisma.customer.update({
+      where: { id: auth.customer.id },
+      data: {
+        firstName: d.firstName,
+        lastName: d.lastName,
+        phone: d.phone,
+        dob: toValidDate(d.dob),
+        licenceNumber: d.licenceNumber || null,
+        licenceCountry: d.licenceCountry,
+        licenceClass: d.licenceClass ?? null,
+        licenceExpiry: toValidDate(d.licenceExpiry),
+        address1: d.address1 || null,
+        address2: d.address2 || null,
+        city: d.city || null,
+        postcode: d.postcode || null,
+        country: d.country,
+      },
+    });
+    revalidatePath("/account/profile");
+    revalidatePath("/account");
+    return { ok: true };
+  } catch (err) {
+    console.error("[saveProfile] failed:", err);
+    return { ok: false, error: "Could not save your profile. Please check your details and try again." };
+  }
 }

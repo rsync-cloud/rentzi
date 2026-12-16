@@ -126,45 +126,46 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
     | { conflict: false }
     | { conflict: true; message: string };
 
-  const txResult: TxResult = await prisma.$transaction(async (tx) => {
-    // Promo limit re-check with row lock, resolved by code string.
-    if (booking.promoCode && booking.appliedDiscountKind === "Promo") {
-      const { lockPromoCodeByCode, checkPromoLimit } = await import("@/lib/booking-promo-race");
-      const lockedPromo = await lockPromoCodeByCode(tx, booking.promoCode);
-      if (lockedPromo) {
-        const promoConflict = await checkPromoLimit(tx, lockedPromo, booking.customerId);
-        if (promoConflict) {
-          return { conflict: true, message: promoConflict.message };
-        }
+  let txResult: TxResult = { conflict: false };
+  if (booking.promoCode && booking.appliedDiscountKind === "Promo") {
+    const { lockPromoCodeByCode, checkPromoLimit } = await import("@/lib/booking-promo-race");
+    const lockedPromo = await lockPromoCodeByCode(prisma, booking.promoCode);
+    if (lockedPromo) {
+      const promoConflict = await checkPromoLimit(prisma, lockedPromo, booking.customerId);
+      if (promoConflict) {
+        txResult = { conflict: true, message: promoConflict.message };
       }
     }
+  }
 
-    await tx.payment.create({
-      data: {
-        bookingId,
-        stripeIntentId: pi.id,
-        amount: pi.amount,
-        currency: pi.currency,
-        status: "succeeded",
-        method: pi.payment_method_types?.[0] ?? "card",
-      },
-    });
-    await tx.booking.update({
-      where: { id: bookingId },
-      data: {
-        status: "Confirmed",
-        paidAmount: pi.amount,
-        paymentStatus: isFullPayment ? "paid_full" : "deposit_paid",
-        depositPaidAmount: isFullPayment ? 0 : pi.amount,
-        expiresAt: null,
-        accessTokenExpiresAt: null,
-        paymentIntentId: pi.id,
-        acceptedTermsAt: booking.acceptedTermsAt ?? now,
-        acceptedCancellationAt: booking.acceptedCancellationAt ?? now,
-      },
-    });
-    return { conflict: false };
-  });
+  if (!txResult.conflict) {
+    await prisma.$transaction([
+      prisma.payment.create({
+        data: {
+          bookingId,
+          stripeIntentId: pi.id,
+          amount: pi.amount,
+          currency: pi.currency,
+          status: "succeeded",
+          method: pi.payment_method_types?.[0] ?? "card",
+        },
+      }),
+      prisma.booking.update({
+        where: { id: bookingId },
+        data: {
+          status: "Confirmed",
+          paidAmount: pi.amount,
+          paymentStatus: isFullPayment ? "paid_full" : "deposit_paid",
+          depositPaidAmount: isFullPayment ? 0 : pi.amount,
+          expiresAt: null,
+          accessTokenExpiresAt: null,
+          paymentIntentId: pi.id,
+          acceptedTermsAt: booking.acceptedTermsAt ?? now,
+          acceptedCancellationAt: booking.acceptedCancellationAt ?? now,
+        },
+      }),
+    ]);
+  }
 
   if (txResult.conflict) {
     const { handlePromoRaceRefund } = await import("@/lib/booking-promo-race");
@@ -209,14 +210,16 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
       where: { id: bookingId },
       include: {
         vehicle: { include: { category: true, location: true } },
+        category: true,
         pickupLocation: true,
         returnLocation: true,
       },
     });
-    if (full?.vehicle) {
+    if (full) {
       await sendBookingConfirmationEmail({
         booking: full,
         vehicle: full.vehicle,
+        category: full.category,
         pickupLocation: full.pickupLocation,
         returnLocation: full.returnLocation,
       });
