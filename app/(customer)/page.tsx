@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { SearchWidget } from "@/components/customer/search-widget";
 import { getCatalogCategories, getLocations, getApprovedReviews, getInsuranceTiers } from "@/lib/data";
-import { getSearchTimeRange, getMaxBookingWindowDays, getFreeCancellationHours } from "@/lib/settings";
+import { getSearchTimeRange, getMaxBookingWindowDays, getFreeCancellationHours, getOneWayFeeCents } from "@/lib/settings";
 import { getActiveOffers } from "@/lib/discounts";
 import { DiscountBanner } from "@/components/customer/discount-banner";
 import { formatNZD } from "@/lib/format";
@@ -26,6 +26,7 @@ export default async function HomePage() {
     activeOffers,
     featuredSetting,
     insuranceTiers,
+    oneWayFeeCents,
   ] = await Promise.all([
     getCatalogCategories(),
     getLocations(),
@@ -46,6 +47,7 @@ export default async function HomePage() {
     getActiveOffers(),
     prisma.setting.findUnique({ where: { key: "featuredCategorySlugs" } }),
     getInsuranceTiers(),
+    getOneWayFeeCents(),
   ]);
 
   const savedFeaturedSlugs = Array.isArray(featuredSetting?.valueJson)
@@ -158,14 +160,14 @@ export default async function HomePage() {
               </div>
             )}
 
-            <h1 className="text-4xl font-extrabold tracking-tight text-[#0B3048] dark:text-[#F2F0EA] sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-              Unlock Aotearoa.{" "}
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#0B3048] dark:text-[#F2F0EA] sm:text-4xl lg:whitespace-nowrap lg:text-[42px] xl:text-[48px] lg:leading-[1.12]">
               <span className="inline-block rounded-2xl bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-4 py-1 text-[#B9F12F] shadow-[6px_6px_14px_rgba(11,48,72,0.22),-4px_-4px_10px_rgba(255,255,255,0.85)] dark:from-[#B9F12F] dark:to-[#4CE0B3] dark:text-[#071E2E] dark:shadow-none">
-                Zero counter drama.
-              </span>
+                Discover Aotearoa.
+              </span>{" "}
+              Open Roads. Endless Adventures.
             </h1>
             <p className="mt-4 text-base font-medium leading-relaxed text-[#2A475C] dark:text-slate-300 md:text-lg">
-              Keys in hand in minutes - not hours. All-inclusive NZD rates with 15% GST, unlimited North Island kilometres, and instant Auckland &amp; Hamilton pickup.
+              On the Road in Minutes with Unlimited Kilometres, Multi-City Pick-Up and Return, and No Hidden Fees. NZ-Owned and Operated, with Local Support on the Ground.
             </p>
           </div>
 
@@ -176,6 +178,7 @@ export default async function HomePage() {
               elevated
               timeRange={timeRange}
               maxBookingWindowDays={maxBookingWindowDays}
+              oneWayFeeCents={oneWayFeeCents}
             />
           </div>
 

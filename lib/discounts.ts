@@ -79,6 +79,7 @@ export type ActiveOffer = {
   type: "Fixed" | "Percent";
   value: number;
   threshold: string; // "30+ days ahead" / "within 48 hours"
+  tiers?: LengthTier[];
 };
 
 export async function getActiveOffers(): Promise<ActiveOffer[]> {
@@ -116,17 +117,20 @@ export async function getActiveOffers(): Promise<ActiveOffer[]> {
   // Length - shows the entry tier (lowest minDays) - the offer every
   // customer can qualify for, not the extreme long-rental tier
   if (lengthTiers.length > 0) {
-    const sorted = [...lengthTiers].sort((a, b) => a.minDays - b.minDays);
-    const entry = sorted.find((t) => t.value > 0);
+    const activeSorted = [...lengthTiers]
+      .filter((t) => t.value > 0)
+      .sort((a, b) => a.minDays - b.minDays);
+    const entry = activeSorted[0];
     if (entry) {
       out.push({
         kind: "Length",
         label: entry.type === "Percent"
           ? `Rent ${entry.minDays}+ days and save ${entry.value}%`
-          : `Rent ${entry.minDays}+ days and save $${(entry.value / 100).toFixed(2)}`,
+          : `Rent ${entry.minDays}+ days and save ${(entry.value / 100).toFixed(2)}`,
         type: entry.type,
         value: entry.value,
         threshold: `${entry.minDays}+ days`,
+        tiers: activeSorted,
       });
     }
   }

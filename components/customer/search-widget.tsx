@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DatePicker } from "@/components/customer/date-picker";
 import { TimePicker } from "@/components/customer/time-picker";
+import { formatNZD } from "@/lib/format";
 
 const locations = ["Auckland", "Hamilton"] as const;
 
@@ -129,7 +130,7 @@ function LocationDropdown({
         className={`flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
           open
             ? "border-[#0B3048] bg-white shadow-md"
-            : "border-[#0B3048]/15 bg-white/95 hover:border-[#0B3048] hover:bg-white"
+            : "border-[#0B3048]/15 bg-white hover:border-[#0B3048] hover:bg-white"
         }`}
       >
         <span className="inline-flex min-w-0 items-center gap-2 truncate font-semibold text-[#0B3048]">
@@ -140,7 +141,7 @@ function LocationDropdown({
               clipRule="evenodd"
             />
           </svg>
-          <span className="truncate">{value}</span>
+          <span className={`truncate ${value ? "text-[#0B3048]" : "text-[#0B3048]/60"}`}>{value || "Choose Location"}</span>
         </span>
         <svg
           viewBox="0 0 20 20"
@@ -160,7 +161,7 @@ function LocationDropdown({
         <ul
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute top-full left-0 z-[60] mt-2 w-full min-w-[180px] overflow-hidden rounded-2xl border border-[#B9F12F]/40 bg-[#0B3048] p-1.5 text-[#F2F0EA] shadow-2xl"
+          className="absolute top-full left-0 z-[60] mt-2 w-full min-w-[180px] overflow-hidden rounded-2xl border border-[#0B3048]/15 bg-white p-1.5 text-[#0B3048] shadow-2xl"
         >
           {locations.map((loc) => {
             const selected = value === loc;
@@ -177,7 +178,7 @@ function LocationDropdown({
                   className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition-colors ${
                     selected
                       ? "bg-[#B9F12F] text-[#0B3048]"
-                      : "text-[#F2F0EA] hover:bg-white/10 hover:text-[#B9F12F]"
+                      : "text-[#0B3048] hover:bg-[#ECEEF3]"
                   }`}
                 >
                   <span>{loc}</span>
@@ -195,10 +196,12 @@ function LocationDropdown({
 export function SearchWidget({
   timeRange,
   maxBookingWindowDays,
+  oneWayFeeCents = 7500,
   initialValues,
   elevated = false,
   heroMode = false,
 }: {
+  oneWayFeeCents?: number;
   timeRange: { min: string; max: string };
   maxBookingWindowDays: number;
   elevated?: boolean;
@@ -213,10 +216,8 @@ export function SearchWidget({
   };
 }) {
   const router = useRouter();
-  const [pickupLocation, setPickupLocation] = useState(initialValues?.pickupLocation ?? "Auckland");
-  const [returnLocation, setReturnLocation] = useState(
-    initialValues?.returnLocation ?? initialValues?.pickupLocation ?? "Auckland",
-  );
+  const [pickupLocation, setPickupLocation] = useState(initialValues?.pickupLocation ?? "");
+  const [returnLocation, setReturnLocation] = useState(initialValues?.returnLocation ?? "");
 
   useEffect(() => {
     if (initialValues?.pickupLocation) {
@@ -317,6 +318,10 @@ export function SearchWidget({
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!pickupLocation || !returnLocation) {
+      setError("Please choose both a Pick-Up and Return location.");
+      return;
+    }
 
     if (!pickupDate || !returnDate) {
       setError("Please select or type both pickup and return dates.");
@@ -381,9 +386,9 @@ export function SearchWidget({
     >
       <form
         onSubmit={onSubmit}
-        className="search-glass-surface relative overflow-visible rounded-[28px]"
+        className="relative overflow-visible rounded-[28px] bg-gradient-to-r from-[#0B3048] to-[#0E5468] shadow-[0_20px_50px_-12px_rgba(11,48,72,0.45)]"
       >
-        <div className="relative z-10 space-y-4 p-5 md:px-7 md:py-6">
+        <div className="relative z-10 space-y-5 p-6 md:px-8 md:py-7">
           {/* Integrated Live Status Strip with Equal-Sized Action & Weather Pills */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#0B3048]">
             <div className="flex flex-wrap items-center gap-2">
@@ -392,20 +397,20 @@ export function SearchWidget({
                 Live Fleet Search
               </span>
               {clockText && (
-                <span className="price-mono inline-flex h-9 items-center rounded-full border border-[#0B3048]/15 bg-white/95 px-4 text-xs font-bold text-[#0B3048]">
+                <span className="price-mono inline-flex h-9 items-center rounded-full border border-[#0B3048]/15 bg-white px-4 text-xs font-bold text-[#0B3048]">
                   {clockText} NZT
                 </span>
               )}
-              {isOneWay && (
-                <span className="inline-flex h-9 items-center rounded-full border border-[#B9F12F]/40 bg-[#B9F12F]/20 px-4 text-xs font-bold text-[#B9F12F]">
-                  One-way ({pickupLocation} &rarr; {returnLocation})
+              {isOneWay && pickupLocation && returnLocation && (
+                <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#B9F12F] px-4 text-xs font-extrabold text-[#0B3048]">
+                  Different Return Location: {pickupLocation} &rarr; {returnLocation} (+{formatNZD(oneWayFeeCents).replace(/\.00$/, "")})
                 </span>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {cityWeather && wInfo && (
-                <span className="inline-flex h-9 min-w-[168px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#0B3048]/15 bg-white/95 px-4 text-xs font-bold text-[#0B3048] shadow-2xs">
+              {pickupLocation && cityWeather && wInfo && (
+                <span className="inline-flex h-9 min-w-[168px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#0B3048]/15 bg-white px-4 text-xs font-bold text-[#0B3048] shadow-2xs">
                   <span aria-hidden="true">{wInfo.icon}</span>
                   <span>{pickupLocation}</span>
                   <span className="price-mono">{cityWeather.temp}&deg;C</span>
@@ -419,8 +424,8 @@ export function SearchWidget({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(130px,1fr)_minmax(130px,1fr)_168px_118px_168px_118px_auto] lg:items-end lg:gap-2.5">
             <div className="w-full min-w-0 w-full min-w-0">
               <LocationDropdown
-                label="Pickup"
-                ariaLabel="Pickup location"
+                label="Pick-Up"
+                ariaLabel="Pick-Up location"
                 value={pickupLocation}
                 onChange={setPickupLocation}
               />
@@ -428,8 +433,8 @@ export function SearchWidget({
 
             <div className="w-full min-w-0 w-full min-w-0">
               <LocationDropdown
-                label="Drop-off"
-                ariaLabel="Drop-off location"
+                label="RETURN"
+                ariaLabel="Return location"
                 value={returnLocation}
                 onChange={setReturnLocation}
               />
@@ -500,7 +505,7 @@ export function SearchWidget({
                 type="submit"
                 className="inline-flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#B9F12F] px-6 text-xs font-extrabold text-[#0B3048] shadow-[0_8px_24px_-4px_rgba(185,241,47,0.55)] transition-all duration-200 hover:bg-[#C7F64B] hover:shadow-[0_10px_28px_-4px_rgba(185,241,47,0.75)] lg:w-auto"
               >
-                <span>Search cars</span>
+                <span>Search Cars</span>
                 <span aria-hidden="true">&rarr;</span>
               </button>
             </div>

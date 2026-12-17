@@ -239,7 +239,7 @@ select:not([multiple]):not([size]) {
 
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 button:disabled,
