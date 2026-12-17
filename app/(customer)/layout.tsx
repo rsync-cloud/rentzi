@@ -3,6 +3,7 @@ import { Header } from "@/components/customer/header";
 import { Footer } from "@/components/customer/footer";
 import { FormValidationEnhancer } from "@/components/customer/form-validation-enhancer";
 import { CustomerIdleGuard } from "@/components/customer/customer-idle-guard";
+import { CookieBanner } from "@/components/customer/cookie-banner";
 
 export default function CustomerLayout({
   children,
@@ -18,6 +19,7 @@ export default function CustomerLayout({
       </main>
       <Footer />
       <FormValidationEnhancer />
+      <CookieBanner />
     </div>
   );
 }
