@@ -329,6 +329,107 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* 3. ABOUT US */}
+      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
+        <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
+          <FadeIn>
+            <div className="rounded-[34px] bg-[#0B3048] p-7 text-white shadow-xl md:p-10">
+              <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+                <div className="lg:col-span-6">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#B9F12F]">
+                    NZ-Owned and Operated
+                  </p>
+                  <h2 className="mt-2 text-2xl font-extrabold leading-tight text-white sm:text-3xl">
+                    New Zealand for the{" "}
+                    <span className="inline-block rounded-full bg-[#B9F12F] px-3 py-0.5 text-[#0B3048]">
+                      Great Kiwi Road Trip
+                    </span>
+                  </h2>
+                  <div className="mt-4 space-y-3 text-sm leading-relaxed text-slate-200 md:text-base">
+                    <p>
+                      We are a local team based in Auckland and Hamilton, and we know how stressful renting a car can be. So we&apos;ve kept it simple. The price you see is the price you pay, with unlimited kilometres and no hidden extras. Pick-up takes minutes, not hours. Every vehicle is safety-inspected and ready to go, and if you need anything along the way, our local team is just a call away.
+                    </p>
+                    <p>
+                      No surprises, no stress. Easy, honest car hire, so you can focus on the Great Kiwi Road Trip.
+                    </p>
+                  </div>
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Link
+                      href="/about"
+                      className="inline-flex h-10 items-center rounded-full bg-[#B9F12F] px-5 text-xs font-bold text-[#0B3048] transition-colors hover:bg-[#C7F64B]"
+                    >
+                      Learn More About Rentzi &rarr;
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:col-span-6">
+                  {locations.map((l: LocItem) => {
+                    const slug = l.name.toLowerCase();
+                    const email =
+                      slug === "auckland"
+                        ? "auckland@rentzi.co.nz"
+                        : slug === "hamilton"
+                          ? "hamilton@rentzi.co.nz"
+                          : `${slug}@rentzi.co.nz`;
+
+                    return (
+                      <div
+                        key={l.id}
+                        className="flex flex-col justify-between rounded-2xl border border-white/15 bg-[#09283D] p-6 text-white transition-colors duration-200 hover:bg-[#072031]"
+                      >
+                        <div>
+                          <span className="inline-flex rounded-full bg-[#B9F12F] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0B3048]">
+                            {l.name} Hub
+                          </span>
+                          <h3 className="mt-3 text-xl font-bold text-white">
+                            {l.name}
+                          </h3>
+                          {l.address && (
+                            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                              {l.address}
+                            </p>
+                          )}
+                          {l.phone && (
+                            <p className="mt-2 text-xs font-bold text-white">
+                              <a
+                                href={`tel:${l.phone.replace(/\s/g, "")}`}
+                                className="hover:text-[#B9F12F] hover:underline"
+                              >
+                                {l.phone}
+                              </a>
+                            </p>
+                          )}
+                          <p className="mt-1 break-all text-xs font-semibold text-[#B9F12F]">
+                            <a
+                              href={`mailto:${email}`}
+                              className="hover:underline"
+                            >
+                              {email}
+                            </a>
+                          </p>
+                        </div>
+
+                        <div className="mt-5 border-t border-white/10 pt-3">
+                          <Link
+                            href={`/locations/${slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-bold text-[#B9F12F] underline-offset-4 hover:underline"
+                          >
+                            View {l.name} Branch &rarr;
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </FadeIn>
+        </div>
+      </section>
+
       {/* 3. DIFFERENT-LOCATION RETURNS, NO HIDDEN COSTS, UNLIMITED KMS */}
       <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
@@ -345,24 +446,24 @@ export default async function HomePage() {
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
-                  badge: "One-Way Ready",
-                  title: "Different-location returns",
-                  desc: "Pick up in Auckland and drop off in Hamilton - or the reverse - for a transparent $75 one-way fee.",
+                  badge: "FLEXIBLE BOOKING",
+                  title: "Free Cancellation",
+                  desc: "Plans change. Cancel free of charge up to 48 hours before pick-up, no questions asked.",
                 },
                 {
-                  badge: "All-In Pricing",
-                  title: "No hidden costs",
-                  desc: "15% GST, Road User Charges (RUC), and standard cover are built into the headline price you see first.",
+                  badge: "OPEN ROAD",
+                  title: "Unlimited Kilometres",
+                  desc: "From the far North to the deep South, explore every corner of New Zealand with no per-kilometre charges.",
                 },
                 {
-                  badge: "Open Road",
-                  title: "Unlimited kilometres",
-                  desc: "Explore North Island highways and coastal loops freely without per-kilometre surcharges.",
+                  badge: "MULTI-CITY",
+                  title: "Different Return Location",
+                  desc: "Pick up in Auckland and return in Hamilton, or the other way around, for a flat transparent one-way fee as shown at the time of booking",
                 },
                 {
-                  badge: "Peace of Mind",
-                  title: "$0 bond & free changes",
-                  desc: `Choose ${zeroBondTierName} for a $0 bond, plus free cancellation up to ${freeCancelHours} hours before pickup.`,
+                  badge: "LOCAL SUPPORT",
+                  title: "Real Kiwi Support",
+                  desc: "NZ-owned and operated, with a local team in Auckland and Hamilton just a call away.",
                 },
               ].map((item) => (
                 <div key={item.title} className="home-glass-card flex flex-col justify-between rounded-3xl p-6">
@@ -380,72 +481,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 4. ABOUT US */}
-      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
-        <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
-          <FadeIn>
-            <div className="home-glass-card rounded-[34px] p-7 md:p-10">
-              <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-7">
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
-                    LOCAL &amp; INDEPENDENT
-                  </p>
-                  <h2 className="mt-2 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
-                    Born in Aotearoa for smarter road trips.
-                  </h2>
-                  <p className="mt-3 text-sm leading-relaxed text-stone dark:text-slate-300 md:text-base">
-                    Rentzi started with a simple goal: remove the fine-print fees, surprise bond holds, and slow airport queues from New Zealand car hire. Operating locally out of Auckland and Hamilton, every vehicle is late-model, safety-inspected, and backed by real local support.
-                  </p>
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    <Link
-                      href="/about"
-                      className="neu-cta inline-flex h-10 items-center rounded-full bg-[#0B3048] px-5 text-xs font-bold text-[#B9F12F] hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
-                    >
-                      Learn more about Rentzi &rarr;
-                    </Link>
-                    </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 lg:col-span-5">
-                  {locations.map((l: LocItem) => (
-                    <div
-                      key={l.id}
-                      className="neu-well flex flex-col justify-between rounded-2xl p-5"
-                    >
-                      <div>
-                        <span className="inline-flex rounded-full bg-[#B9F12F]/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0B3048] dark:text-[#F2F0EA]">
-                          {l.name} Hub
-                        </span>
-                        <h3 className="mt-2.5 text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">{l.name}</h3>
-                        {l.address && (
-                          <p className="mt-1 text-xs leading-relaxed text-stone dark:text-slate-300">{l.address}</p>
-                        )}
-                        {l.phone && (
-                          <p className="mt-1.5 text-xs font-bold text-[#0B3048] dark:text-[#F2F0EA]">
-                            <a href={`tel:${l.phone.replace(/\s/g, "")}`} className="hover:underline">
-                              {l.phone}
-                            </a>
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="mt-4 border-t border-black/5 pt-3">
-                        <Link
-                          href={`/locations/${l.name.toLowerCase()}`}
-                          className="text-xs font-bold text-[#0B3048] underline-offset-4 hover:underline dark:text-[#B9F12F]"
-                        >
-                          View {l.name} branch &rarr;
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </FadeIn>
-        </div>
-      </section>
-
       {/* 5. BOOKING IN 60 SECONDS (01, 02, 03) */}
       <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
@@ -456,23 +491,23 @@ export default async function HomePage() {
                   THREE SIMPLE STEPS
                 </p>
                 <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
-                  From click to keys in 60 seconds.
+                  From Click to Keys in 60 Seconds
                 </h2>
               </div>
             </div>
 
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {[
-                ["01", "Search live dates", "Pick Auckland or Hamilton, set times, and see real total prices upfront."],
-                ["02", "Choose cover & extras", `Select ${tierNamesList} ($0 bond) plus any extras.`],
-                ["03", "Confirm & roll", "Pay online or hold a reservation with instant email confirmation."],
+                ["01", "Find Your Car", "Choose Auckland or Hamilton, set your dates and times, and see real total prices upfront with live availability."],
+                ["02", "Choose Your Cover & Extras", "Pick Limited, Partial or Full Cover Protection Plan, then add any extras you need for the trip."],
+                ["03", "Confirm & Roll", "Pay online or hold your reservation, with instant email confirmation. Plans change? Cancel free up to 48 hours before pick-up."],
               ].map(([step, title, desc]) => (
-                <div key={step} className="home-glass-card rounded-3xl p-6">
-                  <span className="price-mono inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0B3048] text-xs font-bold text-[#B9F12F]">
+                <div key={step} className="rounded-3xl bg-[#0B3048] p-6 text-white shadow-xl transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-2xl">
+                  <span className="price-mono inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#B9F12F] text-xs font-bold text-[#0B3048]">
                     {step}
                   </span>
-                  <h3 className="mt-3.5 text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">{title}</h3>
-                  <p className="mt-1.5 text-sm text-stone dark:text-slate-300">{desc}</p>
+                  <h3 className="mt-3.5 text-lg font-bold text-white">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-200">{desc}</p>
                 </div>
               ))}
             </div>
@@ -487,14 +522,18 @@ export default async function HomePage() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
-                    DRIVER STORIES
+                    TALES FROM THE ROAD
                   </p>
                   <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
-                    Loved by Kiwi &amp; global travellers.
+                    Every Car Has a Story. Here Are a Few.
                   </h2>
                 </div>
-                <Link href="/reviews" className="text-xs font-bold text-[#0B3048] underline-offset-4 hover:underline dark:text-[#B9F12F]">
-                  Read all reviews &rarr;
+                <Link
+                  href="/reviews"
+                  className="neu-pill inline-flex h-10 items-center gap-1.5 self-start rounded-full px-5 text-xs font-bold text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:text-[#F2F0EA] sm:self-auto"
+                >
+                  <span>Read all reviews</span>
+                  <span aria-hidden="true">&rarr;</span>
                 </Link>
               </div>
 
@@ -532,13 +571,13 @@ export default async function HomePage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048] dark:text-[#B9F12F]">
-                  QUICK ANSWERS
+                  FREQUENTLY ASKED QUESTIONS
                 </p>
-                <h2 className="mt-1.5 text-[#0B3048] dark:text-[#F2F0EA]">Frequently asked questions.</h2>
+                <h2 className="mt-1.5 text-[#0B3048] dark:text-[#F2F0EA]">All Your Questions, Answered.</h2>
               </div>
               <Link
                 href="/faq"
-                className="inline-flex h-10 items-center gap-1.5 self-start rounded-full bg-[#0B3048] px-5 text-xs font-bold text-[#B9F12F] transition-colors hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B] sm:self-auto"
+                className="neu-pill inline-flex h-10 items-center gap-1.5 self-start rounded-full px-5 text-xs font-bold text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:text-[#F2F0EA] sm:self-auto"
               >
                 <span>View all FAQs</span>
                 <span aria-hidden="true">&rarr;</span>
@@ -547,13 +586,13 @@ export default async function HomePage() {
 
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {displayFaqs.map((item: FaqItem, idx: number) => (
-                <div key={item.id} className="home-glass-card flex flex-col justify-between rounded-3xl p-6">
+                <div key={item.id} className="flex flex-col justify-between rounded-3xl bg-[#0B3048] p-6 text-white shadow-xl transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-2xl">
                   <div>
-                    <span className="price-mono inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#B9F12F]/35 text-[11px] font-bold text-[#0B3048] dark:text-[#F2F0EA]">
+                    <span className="price-mono inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#B9F12F] text-[11px] font-bold text-[#0B3048]">
                       Q{idx + 1}
                     </span>
-                    <h3 className="mt-3 text-base font-bold text-[#0B3048] dark:text-[#F2F0EA]">{item.question}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-stone dark:text-slate-300">{item.answer}</p>
+                    <h3 className="mt-3 text-base font-bold text-white">{item.question}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-200">{item.answer}</p>
                   </div>
                 </div>
               ))}

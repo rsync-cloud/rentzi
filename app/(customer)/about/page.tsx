@@ -7,71 +7,128 @@ export const metadata = { title: "About" };
 export default function AboutPage() {
   return (
     <article className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
-      <header className="max-w-3xl">
+      <header>
         <p className="eyebrow">ABOUT</p>
         <h1 className="relative mt-2 text-ink">
-          A small fleet with a{" "}
+          Born in New Zealand for the{" "}
           <span className="relative inline-block">
-            <em className="font-display italic">long</em>
+            <em className="font-display italic">Great Kiwi Road Trip.</em>
             <Underline className="absolute -bottom-2 left-0 h-3 w-full text-rust" />
-          </span>{" "}
-          view.
+          </span>
         </h1>
       </header>
 
-      <div className="mt-10 grid gap-8 md:grid-cols-12 md:items-start">
-        <div className="space-y-5 rounded-2xl border border-fog bg-white p-6 shadow-2xs sm:p-8 md:col-span-8">
+      <div className="mt-10 w-full space-y-8 rounded-2xl border border-fog bg-white p-6 shadow-2xs sm:p-10">
+        <div className="space-y-4">
           <p className="text-base font-medium leading-relaxed text-ink sm:text-lg">
-            Rentzi is a New Zealand-owned car rental business, based in
-            Auckland and Hamilton. We run a fixed fleet you can book online, and
-            a sourcing desk for everything else - people movers, utes, EVs,
-            long-term leases.
+            Rentzi started with a simple goal: remove the fine-print fees,
+            confusing extras and counter drama from car hire.
           </p>
-          <p className="text-sm leading-relaxed text-stone">
-            We started Rentzi because renting a car in New Zealand was more
-            complicated than it needed to be. Hidden fees, opaque insurance
-            tiers, an extra charge for the second driver. We stripped it back:
-            what you see on the booking page is what you pay. GST is included.
-            One-way between our two locations is a flat $75, not a surprise.
-          </p>
-          <p className="text-sm leading-relaxed text-stone">
-            Our fleet is deliberately small. Every vehicle is one we would drive
-            ourselves on a weekend to the Coromandel. Every vehicle gets its
-            service before its WOF is due, not after.
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            We&apos;ve all been there. You land after a long flight, join a slow
+            queue at the rental desk, and leave with a price that&apos;s somehow
+            much higher than the one you booked. We thought travellers deserved
+            better, so we built a car hire company that&apos;s local, honest and
+            easy.
           </p>
         </div>
 
-        <aside className="space-y-4 rounded-2xl border border-fog bg-white p-6 shadow-2xs md:col-span-4">
-          <p className="eyebrow text-bush">AT A GLANCE</p>
-          <dl className="space-y-3 text-sm">
-            <div className="rounded-xl border border-fog/80 bg-bone/50 p-3.5">
-              <dt className="text-xs text-stone">Branches</dt>
-              <dd className="mt-0.5 font-semibold text-ink">
-                Auckland &amp; Hamilton
-              </dd>
-            </div>
-            <div className="rounded-xl border border-fog/80 bg-bone/50 p-3.5">
-              <dt className="text-xs text-stone">Pricing</dt>
-              <dd className="mt-0.5 font-semibold text-ink">
-                NZD, GST inclusive
-              </dd>
-            </div>
-            <div className="rounded-xl border border-fog/80 bg-bone/50 p-3.5">
-              <dt className="text-xs text-stone">Inter-branch transfer</dt>
-              <dd className="price-mono mt-0.5 font-semibold text-rust">
-                $75.00 flat
-              </dd>
-            </div>
-          </dl>
-          <div className="pt-2">
+        <div className="space-y-2.5 border-t border-fog pt-6">
+          <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+            Local and Proud
+          </h2>
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            We&apos;re a New Zealand&ndash;owned and operated team based in
+            Auckland and Hamilton. These are our home roads, and we love helping
+            people explore them. Whether you&apos;re visiting from overseas,
+            heading home for the holidays or planning a weekend escape,
+            you&apos;ll be dealing with real locals who are here to help, not a
+            faceless call centre.
+          </p>
+        </div>
+
+        <div className="space-y-2.5 border-t border-fog pt-6">
+          <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+            Simple, Honest Pricing
+          </h2>
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            The price you see is the price you pay. Our rates are all-inclusive,
+            in NZD with GST already included, and come with unlimited
+            kilometres, so you can take the scenic route without watching the
+            odometer.
+          </p>
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            Our discounts apply automatically, with no promo codes to hunt down.
+            Book early, hire for longer or travel midweek, and the savings are
+            added for you.
+          </p>
+        </div>
+
+        <div className="space-y-2.5 border-t border-fog pt-6">
+          <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+            Keys in Minutes, Not Hours
+          </h2>
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            We&apos;ve done away with the paperwork marathon. Book online in a
+            few clicks, then pick up your car in minutes and get on the road.
+            Need to finish your trip somewhere else? Pick up in one city and
+            return in another, with any one-way fee shown upfront before you
+            book.
+          </p>
+        </div>
+
+        <div className="space-y-2.5 border-t border-fog pt-6">
+          <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+            A Car for Every Adventure
+          </h2>
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            From fuel-efficient runabouts for city trips to roomy family cars
+            and premium rides for something special, our fleet has a car for
+            every kind of adventure. Every vehicle is safety-inspected and ready
+            to go, and you can choose the level of insurance cover that suits
+            your trip, from Limited to Full Cover.
+          </p>
+        </div>
+
+        <div className="space-y-2.5 border-t border-fog pt-6">
+          <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+            Here for the Whole Trip
+          </h2>
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            Our support doesn&apos;t stop when you drive away. If you need
+            anything along the way, our local team is just a call away, ready to
+            help with real answers from people who know the roads.
+          </p>
+        </div>
+
+        <div className="space-y-2.5 border-t border-fog pt-6">
+          <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+            More Than a Rental
+          </h2>
+          <p className="text-sm leading-relaxed text-stone sm:text-base">
+            For us, it&apos;s not just about the car. It&apos;s about the beach
+            days, the mountain passes, the detours worth taking and the memories
+            you bring home. We&apos;re proud to be a small part of every
+            journey.
+          </p>
+        </div>
+
+        <div className="border-t border-fog pt-6">
+          <p className="text-base font-semibold leading-relaxed text-ink sm:text-lg">
+            No Surprises, No Stress. Just Easy, Honest Car Hire, so you can
+            Focus on the Great Kiwi Road Trip.
+          </p>
+
+          <div className="mt-6">
             <Link
               href="/fleet"
-              className="block w-full rounded-xl bg-rust px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-rust-dark"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-rust px-6 text-sm font-semibold text-white transition-colors hover:bg-rust-dark"
             >
-              Explore the fleet
+              <span>Explore The Fleet</span>
+              <span aria-hidden="true">&rarr;</span>
             </Link>
           </div>
-        </aside>
+        </div>
       </div>
     </article>
   );

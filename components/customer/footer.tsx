@@ -45,22 +45,22 @@ export async function Footer() {
   const telHref = `tel:${phone.replace(/\s+/g, "")}`;
 
   return (
-    <footer className="neu-footer-surface relative z-20">
+    <footer className="relative z-20 bg-[#0B3048] text-white">
       <div className="mx-auto grid max-w-[1520px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-12">
         <div className="lg:col-span-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link href="/" className="group inline-flex items-center gap-2.5">
-              <span className="neu-chrome-pill flex h-10 w-10 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105">
-                <FernMark className="h-5 w-5 text-[#0B3048] dark:text-[#B9F12F]" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/15 bg-[#09283D] transition-transform duration-200 group-hover:scale-105">
+                <FernMark className="h-5 w-5 text-[#B9F12F]" />
               </span>
-              <span className="font-display text-lg font-bold tracking-tight text-[#0B3048] dark:text-[#F2F0EA]">
+              <span className="font-display text-lg font-bold tracking-tight text-white">
                 {displayName}
               </span>
             </Link>
 
             <a
               href={telHref}
-              className="neu-chrome-pill inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold hover:text-[#008B8B] dark:hover:text-[#B9F12F]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-[#09283D] px-3.5 text-xs font-bold text-white transition-colors hover:border-[#B9F12F]/50 hover:text-[#B9F12F]"
             >
               <span aria-hidden="true">📞</span>
               <span>{phone}</span>
@@ -71,7 +71,7 @@ export async function Footer() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {locations.map((loc) => {
                 const meta = getBranchMeta(loc.name, loc.address, loc.phone);
-                const cardClass = "neu-footer-card block rounded-2xl p-4 text-xs";
+                const cardClass = "block rounded-2xl border border-white/15 bg-[#09283D] p-4 text-xs text-white transition-colors hover:bg-[#072031]";
                 if (meta.address && meta.mapUrl) {
                   return (
                     <a
@@ -81,8 +81,8 @@ export async function Footer() {
                       rel="noopener noreferrer"
                       className={cardClass}
                     >
-                      <p className="font-bold text-[#0B3048] dark:text-[#F2F0EA]">{loc.name}</p>
-                      <p className="mt-1.5 flex items-start gap-1.5 text-stone dark:text-slate-300">
+                      <p className="font-bold text-white">{loc.name}</p>
+                      <p className="mt-1.5 flex items-start gap-1.5 text-slate-300">
                         <span aria-hidden="true">📍</span>
                         <span>{meta.address}</span>
                       </p>
@@ -91,9 +91,9 @@ export async function Footer() {
                 }
                 return (
                   <div key={loc.id} className={cardClass}>
-                    <p className="font-bold text-[#0B3048] dark:text-[#F2F0EA]">{loc.name}</p>
+                    <p className="font-bold text-white">{loc.name}</p>
                     {meta.address && (
-                      <p className="mt-1.5 flex items-start gap-1.5 text-stone dark:text-slate-300">
+                      <p className="mt-1.5 flex items-start gap-1.5 text-slate-300">
                         <span aria-hidden="true">📍</span>
                         <span>{meta.address}</span>
                       </p>
@@ -108,7 +108,7 @@ export async function Footer() {
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7 lg:pl-8">
           {columns.map((col) => (
             <div key={col.title}>
-              <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#008B8B] dark:text-[#B9F12F]">
+              <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#B9F12F]">
                 {col.title}
               </p>
               <ul className="mt-4 space-y-2.5">
@@ -116,7 +116,7 @@ export async function Footer() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-sm font-medium text-[#2A475C] transition-colors hover:text-[#0B3048] hover:underline dark:text-slate-300 dark:hover:text-[#B9F12F]"
+                      className="text-sm font-medium text-slate-200 transition-colors hover:text-[#B9F12F] hover:underline"
                     >
                       {link.label}
                     </Link>
@@ -128,8 +128,8 @@ export async function Footer() {
         </div>
       </div>
 
-      <div className="neu-footer-well">
-        <div className="mx-auto flex max-w-[1520px] flex-col gap-3 px-4 py-6 text-xs font-medium text-stone dark:text-slate-400 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-12">
+      <div className="border-t border-white/10 bg-[#09283D]">
+        <div className="mx-auto flex max-w-[1520px] flex-col gap-3 px-4 py-6 text-xs font-medium text-slate-300 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-12">
           <p>
             &copy; {year} {displayName}.{gstLine}
           </p>
