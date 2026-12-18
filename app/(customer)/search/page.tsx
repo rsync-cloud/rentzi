@@ -1,3 +1,4 @@
+import { getCategoryTagBadge, formatCategoryNameAllCaps } from "@/lib/category-tags";
 export const dynamic = "force-dynamic";
 import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
@@ -281,20 +282,31 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                   <span className="absolute left-3 top-3 rounded-full border border-white/80 bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0F1217] shadow-2xs">
                     {slot.category.vehicleType}
                   </span>
-                  <span className="absolute right-3 top-3 rounded-full bg-[#0F1217]/90 px-2.5 py-1 text-[10px] font-bold text-[#46D60C]">
-                    📍 {slot.location.name}
-                  </span>
+                  <div className="absolute right-3 top-3 flex items-center gap-1.5">
+                    {(() => {
+                      const badge = getCategoryTagBadge(slot.category.tag);
+                      if (!badge) return null;
+                      return (
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-2xs ${badge.badgeClass}`}>
+                          {badge.label}
+                        </span>
+                      );
+                    })()}
+                    <span className="rounded-full bg-[#0F1217]/90 px-2.5 py-1 text-[10px] font-bold text-[#46D60C]">
+                      📍 {slot.location.name}
+                    </span>
+                  </div>
                 </Link>
 
-                <div className="flex flex-1 flex-col p-6">
+                <div className="flex flex-1 flex-col px-6 pt-3 pb-6">
                   <div>
                     <Link
                       href={`/fleet/${slot.category.slug}`}
                       className="text-lg font-bold text-[#0F1217] hover:underline dark:text-[#F3F6FA]"
                     >
-                      {slot.category.name}
+                      {formatCategoryNameAllCaps(slot.category.name)}
                     </Link>
-                    <p className="text-xs text-stone dark:text-slate-300">Or similar in category</p>
+                    <p className="text-xs text-stone dark:text-slate-300">Or Similar Vehicle</p>
                   </div>
 
                   {slot.category.description && (

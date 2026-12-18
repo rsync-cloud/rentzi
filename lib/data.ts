@@ -59,6 +59,7 @@ export async function getCatalogCategories() {
       oneWayEligible: cat.oneWayEligible,
       sortOrder: cat.sortOrder,
       samplePhoto,
+      tag: cat.tag ?? "NONE",
         images: mergedImages,
         branchNames,
       fleetCount: cat.vehicles.length,

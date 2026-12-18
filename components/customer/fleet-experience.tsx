@@ -1,4 +1,5 @@
 "use client";
+import { getCategoryTagBadge, formatCategoryNameAllCaps } from "@/lib/category-tags";
 import { SpecBadges } from "@/components/customer/spec-badges";
 
 import { useEffect, useMemo, useState } from "react";
@@ -334,19 +335,28 @@ export function FleetExperience({
                       <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink shadow-2xs">
                         {cat.vehicleType}
                       </span>
+                      {(() => {
+                        const badge = getCategoryTagBadge((cat as typeof cat & { tag?: string | null }).tag);
+                        if (!badge) return null;
+                        return (
+                          <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-2xs ${badge.badgeClass}`}>
+                            {badge.label}
+                          </span>
+                        );
+                      })()}
                     </Link>
 
-                    <div className="flex flex-1 flex-col p-5">
+                    <div className="flex flex-1 flex-col px-5 pt-2.5 pb-5">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <Link
                             href={`/fleet/${cat.slug}`}
                             className="font-display text-lg font-semibold text-ink hover:text-rust"
                           >
-                            {cat.name}
+                            {formatCategoryNameAllCaps(cat.name)}
                           </Link>
                           <p className="mt-0.5 text-[11px] text-stone">
-                            Or similar in category
+                            Or Similar Vehicle
                           </p>
                         </div>
                       </div>
@@ -390,7 +400,7 @@ export function FleetExperience({
                             href={bookHref}
                             className="rounded-lg bg-rust px-3 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-rust-dark"
                           >
-                            Book now
+                            Book Now
                           </Link>
                         </div>
                       </div>

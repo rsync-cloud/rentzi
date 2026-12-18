@@ -132,7 +132,7 @@ export function HeroShowcase({ categories }: { categories: HeroCategorySlide[] }
           href={bookHref}
           className="inline-flex items-center gap-1.5 rounded-full bg-rust px-4 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark"
         >
-          <span>Book now</span>
+          <span>Book Now</span>
         </Link>
       </div>
     </div>

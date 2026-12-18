@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { z } from "zod";
+import { normalizeCategoryTag, formatCategoryNameAllCaps } from "@/lib/category-tags";
 
 const MAX_CATEGORY_IMAGES = 5;
 
@@ -25,6 +26,7 @@ const categorySchema = z.object({
   active: z.boolean(),
   images: z.array(z.string().min(1)).max(MAX_CATEGORY_IMAGES),
   coverImage: z.string().nullable().optional(),
+  tag: z.string().optional().default("NONE"),
   description: z.string().max(500).optional().nullable(),
 });
 
@@ -50,7 +52,11 @@ export async function createCategoryAction(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
   }
-  const d = parsed.data;
+  const d = {
+    ...parsed.data,
+    name: formatCategoryNameAllCaps(parsed.data.name),
+    tag: normalizeCategoryTag(parsed.data.tag),
+  };
   const media = sanitizeMedia(d.images, d.coverImage);
 
   const existing = await prisma.vehicleCategory.findFirst({
@@ -78,6 +84,7 @@ export async function createCategoryAction(
       images: serializeStringArray(media.images),
       coverImage: media.coverImage,
       sortOrder: nextSort,
+      tag: d.tag,
       description: d.description || null,
     },
   });
@@ -109,7 +116,11 @@ export async function updateCategorySpecsAction(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
   }
-  const d = parsed.data;
+  const d = {
+    ...parsed.data,
+    name: formatCategoryNameAllCaps(parsed.data.name),
+    tag: normalizeCategoryTag(parsed.data.tag),
+  };
   const media = sanitizeMedia(d.images, d.coverImage);
 
   const existing = await prisma.vehicleCategory.findUnique({ where: { id: categoryId } });
@@ -140,6 +151,7 @@ export async function updateCategorySpecsAction(
       active: d.active,
       images: serializeStringArray(media.images),
       coverImage: media.coverImage,
+      tag: d.tag,
       description: d.description || null,
     },
   });

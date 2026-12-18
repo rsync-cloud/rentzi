@@ -1,3 +1,4 @@
+import { getCategoryTagBadge, formatCategoryNameAllCaps } from "@/lib/category-tags";
 import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
 import Image from "next/image";
@@ -217,14 +218,14 @@ export default async function HomePage() {
                   CURATED FLEET
                 </p>
                 <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
-                  Built for every Kiwi road trip.
+                  Built for Aotearoa's Open Roads.
                 </h2>
               </div>
               <Link
                 href="/fleet"
                 className="neu-pill inline-flex h-10 items-center gap-1.5 self-start rounded-full px-5 text-xs font-bold text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:text-[#F2F0EA] sm:self-auto"
               >
-                <span>View all {categories.length} categories</span>
+                <span>View All</span>
                 <span aria-hidden="true">&rarr;</span>
               </Link>
             </div>
@@ -242,7 +243,7 @@ export default async function HomePage() {
                     {cat.samplePhoto ? (
                       <Image
                         src={cat.samplePhoto}
-                        alt={cat.name}
+                        alt={formatCategoryNameAllCaps(cat.name)}
                         fill
                         unoptimized
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
@@ -256,9 +257,18 @@ export default async function HomePage() {
                     <span className="absolute left-3 top-3 rounded-full border border-white/80 dark:border-white/15 bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B3048] dark:text-[#F2F0EA] shadow-2xs backdrop-blur-md">
                       {cat.vehicleType}
                     </span>
+                    {(() => {
+                      const badge = getCategoryTagBadge((cat as CatItem & { tag?: string | null }).tag);
+                      if (!badge) return null;
+                      return (
+                        <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-2xs ${badge.badgeClass}`}>
+                          {badge.label}
+                        </span>
+                      );
+                    })()}
                   </Link>
 
-                  <div className="flex flex-1 flex-col p-6">
+                  <div className="flex flex-1 flex-col px-6 pt-3 pb-6">
                     <div>
                       <Link
                         href={`/fleet/${cat.slug}`}
@@ -266,7 +276,7 @@ export default async function HomePage() {
                       >
                         {cat.name}
                       </Link>
-                      <p className="text-xs text-stone dark:text-slate-300">Or similar in category</p>
+                      <p className="text-xs text-stone dark:text-slate-300">Or Similar Vehicle</p>
                     </div>
 
                     <SpecBadges
@@ -286,7 +296,7 @@ export default async function HomePage() {
                         href={`/booking/new?categoryId=${encodeURIComponent(cat.id)}`}
                         className="neu-cta rounded-full bg-[#0B3048] px-4 py-2.5 text-xs font-bold text-[#B9F12F] hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
                       >
-                        Book now
+                        Book Now
                       </Link>
                     </div>
                   </div>
@@ -299,11 +309,8 @@ export default async function HomePage() {
                 className="group flex flex-col justify-between rounded-3xl border border-white/20 bg-[#0B3048]/95 p-7 text-white shadow-xl backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-2xl"
               >
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B9F12F] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#0B3048] dark:text-[#F2F0EA]">
-                    {categories.length} Active
-                  </span>
-                  <h3 className="mt-5 text-2xl font-bold text-white">
-                    See the entire fleet
+                  <h3 className="text-2xl font-bold text-white">
+                    See The Entire Fleet
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-white/80">
                     Compare hybrids, compact hatchbacks, 7-seat SUVs, and people movers with live specs.
@@ -311,7 +318,7 @@ export default async function HomePage() {
                 </div>
 
                 <div className="mt-8 flex items-center justify-between border-t border-white/15 pt-4 text-xs font-bold">
-                  <span>Open full catalog</span>
+                  <span>OPEN FULL CATALOGUE</span>
                   <span className="rounded-full bg-[#B9F12F] px-3.5 py-1.5 text-[#0B3048] dark:text-[#F2F0EA] transition-transform group-hover:translate-x-0.5">
                     Explore &rarr;
                   </span>

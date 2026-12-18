@@ -153,7 +153,7 @@ export function MobileNav({
                     href="/booking/new"
                     className="block rounded-xl bg-rust px-4 py-3 text-center text-sm font-semibold text-white shadow-xs hover:bg-rust-dark"
                   >
-                    Book now
+                    Book Now
                   </Link>
 
                   {isStaff ? (

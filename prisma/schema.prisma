@@ -166,6 +166,7 @@ model VehicleCategory {
   coverImage       String?
   active           Boolean  @default(true)
   sortOrder        Int      @default(0)
+  tag              String   @default("NONE")
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

@@ -68,7 +68,7 @@ export default async function CategoryPage({
                     {cat.vehicleType}
                   </span>
                   <span className="rounded-full border border-fog bg-white/80 px-2.5 py-0.5 text-[11px] font-medium text-stone">
-                    Or similar in category
+                    Or Similar Vehicle
                   </span>
                 </div>
 
@@ -184,7 +184,7 @@ export default async function CategoryPage({
                   href={bookHref}
                   className="mt-4 block w-full rounded-xl bg-rust px-5 py-3 text-center text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rust-dark"
                 >
-                  Book now
+                  Book Now
                 </Link>
               </div>
             </div>

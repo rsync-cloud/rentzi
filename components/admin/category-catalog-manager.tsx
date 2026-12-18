@@ -9,6 +9,7 @@ import {
   reorderCategoriesAction,
 } from "@/app/(admin)/admin/(shell)/categories/actions";
 import { formatNZD } from "@/lib/format";
+import { CATEGORY_TAG_OPTIONS, normalizeCategoryTag, formatCategoryNameAllCaps, getCategoryTagBadge } from "@/lib/category-tags";
 
 const MAX_IMAGES = 5;
 const ACCEPTED_IMAGE_TYPES = [
@@ -34,6 +35,7 @@ export type CategoryRow = {
   oneWayEligible: boolean;
   active: boolean;
   sortOrder: number;
+  tag: string;
   images: string[];
   coverImage: string | null;
   description: string | null;
@@ -263,6 +265,7 @@ function EditCategoryRowForm({
   const [seats, setSeats] = useState(String(cat.seats));
   const [transmission, setTransmission] = useState(cat.transmission);
   const [fuelType, setFuelType] = useState(cat.fuelType);
+  const [tag, setTag] = useState(normalizeCategoryTag(cat.tag));
   const [oneWayEligible, setOneWayEligible] = useState(cat.oneWayEligible);
   const [active, setActive] = useState(cat.active);
   const [images, setImages] = useState<string[]>(cat.images ?? []);
@@ -286,6 +289,7 @@ function EditCategoryRowForm({
       Number(seats) !== cat.seats ||
       transmission !== cat.transmission ||
       fuelType !== cat.fuelType ||
+      tag !== normalizeCategoryTag(cat.tag) ||
       oneWayEligible !== cat.oneWayEligible ||
       active !== cat.active ||
       !sameImages ||
@@ -304,7 +308,7 @@ function EditCategoryRowForm({
     images,
     coverImage,
     cat,
-  ]);
+  , tag]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -313,12 +317,13 @@ function EditCategoryRowForm({
     const rateDollars = Number(dailyRate);
     startTransition(async () => {
       const res = await updateCategorySpecsAction(cat.id, {
-        name: name.trim(),
+        name: formatCategoryNameAllCaps(name),
         slug: slug.trim() || slugify(name),
         vehicleType,
         seats: Number(seats),
         transmission,
         fuelType,
+        tag,
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible,
         active,
@@ -342,10 +347,26 @@ function EditCategoryRowForm({
         </label>
         <input
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setName(formatCategoryNameAllCaps(e.target.value))}
           required
           className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
         />
+      </div>
+      <div>
+        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
+          Category tag
+        </label>
+        <select
+          value={tag}
+          onChange={(e) => setTag(normalizeCategoryTag(e.target.value))}
+          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
+        >
+          {CATEGORY_TAG_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
       </div>
       <div>
         <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
@@ -577,7 +598,7 @@ export function CategoryCatalogManager({
     e.preventDefault();
     setError(null);
     const fd = new FormData(e.currentTarget);
-    const name = String(fd.get("name") || "").trim();
+    const name = formatCategoryNameAllCaps(String(fd.get("name") || ""));
     const slug = String(fd.get("slug") || "").trim() || slugify(name);
     const rateDollars = Number(fd.get("dailyRate") || 0);
 
@@ -589,6 +610,7 @@ export function CategoryCatalogManager({
         seats: Number(fd.get("seats") || 5),
         transmission: String(fd.get("transmission") || "Automatic"),
         fuelType: String(fd.get("fuelType") || "Petrol"),
+        tag: normalizeCategoryTag(String(fd.get("tag") || "NONE")),
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible: fd.get("oneWayEligible") === "on",
         active: fd.get("active") === "on",
@@ -781,9 +803,25 @@ export function CategoryCatalogManager({
             <input
               name="name"
               required
-              placeholder="e.g. Toyota Corolla"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
+              placeholder="e.g. TOYOTA COROLLA"
+              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm uppercase text-ink"
             />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
+              Category tag
+            </label>
+            <select
+              name="tag"
+              defaultValue="NONE"
+              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
+            >
+              {CATEGORY_TAG_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">

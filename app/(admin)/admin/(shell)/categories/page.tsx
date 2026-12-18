@@ -45,6 +45,7 @@ export default async function CategoriesPage({
     oneWayEligible: c.oneWayEligible,
     active: c.active,
     sortOrder: c.sortOrder,
+    tag: c.tag ?? "NONE",
     images: parseStringArray(c.images) ?? [],
     coverImage: c.coverImage ?? null,
     description: c.description,

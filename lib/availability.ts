@@ -37,6 +37,7 @@ export type AvailableCategorySlot = {
   effectiveDailyRate: number;
   oneWayEligible: boolean;
   samplePhoto: string | null;
+  tag?: string | null;
 };
 
 export type CategoryAvailabilityResult = {
@@ -268,6 +269,7 @@ export async function findAvailableCategories(
       effectiveDailyRate,
       oneWayEligible,
       samplePhoto,
+      tag: category.tag ?? "NONE",
     });
   }
 
