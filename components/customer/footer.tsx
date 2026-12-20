@@ -60,7 +60,7 @@ export async function Footer() {
 
             <a
               href={telHref}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-[#09283D] px-3.5 text-xs font-bold text-white transition-colors hover:border-[#B9F12F]/50 hover:text-[#B9F12F]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0B3048]/10 bg-white px-3.5 text-xs font-bold text-[#0B3048] shadow-none transition-colors hover:bg-slate-50"
             >
               <span aria-hidden="true">📞</span>
               <span>{phone}</span>
@@ -71,7 +71,7 @@ export async function Footer() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {locations.map((loc) => {
                 const meta = getBranchMeta(loc.name, loc.address, loc.phone);
-                const cardClass = "block rounded-2xl border border-white/15 bg-[#09283D] p-4 text-xs text-white transition-colors hover:bg-[#072031]";
+                const cardClass = "block rounded-2xl border border-[#0B3048]/10 bg-white p-4 text-xs text-[#0B3048] shadow-none transition-colors hover:bg-slate-50";
                 if (meta.address && meta.mapUrl) {
                   return (
                     <a
@@ -81,8 +81,8 @@ export async function Footer() {
                       rel="noopener noreferrer"
                       className={cardClass}
                     >
-                      <p className="font-bold text-white">{loc.name}</p>
-                      <p className="mt-1.5 flex items-start gap-1.5 text-slate-300">
+                      <p className="font-bold text-[#0B3048]">{loc.name}</p>
+                      <p className="mt-1.5 flex items-start gap-1.5 text-[#2A475C]">
                         <span aria-hidden="true">📍</span>
                         <span>{meta.address}</span>
                       </p>
@@ -91,9 +91,9 @@ export async function Footer() {
                 }
                 return (
                   <div key={loc.id} className={cardClass}>
-                    <p className="font-bold text-white">{loc.name}</p>
+                    <p className="font-bold text-[#0B3048]">{loc.name}</p>
                     {meta.address && (
-                      <p className="mt-1.5 flex items-start gap-1.5 text-slate-300">
+                      <p className="mt-1.5 flex items-start gap-1.5 text-[#2A475C]">
                         <span aria-hidden="true">📍</span>
                         <span>{meta.address}</span>
                       </p>

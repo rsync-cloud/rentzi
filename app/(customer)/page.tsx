@@ -499,8 +499,18 @@ export default async function HomePage() {
       </section>
 
       {/* 5. BOOKING IN 60 SECONDS (01, 02, 03) */}
-      <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
-        <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
+      <section className="overflow-hidden relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
+        <img
+          src="/rentzi-map-route.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-55 dark:opacity-35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#ECEEF3]/45 via-[#ECEEF3]/20 to-[#ECEEF3]/45 dark:from-[#091E2D]/55 dark:via-[#091E2D]/35 dark:to-[#091E2D]/55"
+        />
+        <div className="relative z-10 mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
           <FadeIn>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -549,7 +559,7 @@ export default async function HomePage() {
                   href="/reviews"
                   className="neu-pill inline-flex h-10 items-center gap-1.5 self-start rounded-full px-5 text-xs font-bold text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:text-[#F2F0EA] sm:self-auto"
                 >
-                  <span>Read all reviews</span>
+                  <span>Read All Reviews</span>
                   <span aria-hidden="true">&rarr;</span>
                 </Link>
               </div>
@@ -596,7 +606,7 @@ export default async function HomePage() {
                 href="/faq"
                 className="neu-pill inline-flex h-10 items-center gap-1.5 self-start rounded-full px-5 text-xs font-bold text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:text-[#F2F0EA] sm:self-auto"
               >
-                <span>View all FAQs</span>
+                <span>View All FAQs</span>
                 <span aria-hidden="true">&rarr;</span>
               </Link>
             </div>
