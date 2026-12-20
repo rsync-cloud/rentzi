@@ -1391,3 +1391,14 @@ form[data-search-bar-stretch="1.013"] {
   bottom: auto !important;
   z-index: 60 !important;
 }
+
+/* Hub photo cards: keep white surface & photo visible with zero neumorphic glow */
+.customer-neu main .hub-photo-card,
+.customer-neu main .hub-photo-card:hover,
+:is(.dark, [data-theme="dark"]) .customer-neu main .hub-photo-card,
+:is(.dark, [data-theme="dark"]) .customer-neu main .hub-photo-card:hover {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(11, 48, 72, 0.12) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}

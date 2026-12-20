@@ -322,15 +322,23 @@ export default async function HomePage() {
       <section className="relative z-10 border-b border-[#0B3048]/10 bg-[#ECEEF3] dark:border-white/[0.05] dark:bg-[#091E2D]">
         <div className="mx-auto w-full max-w-[1520px] px-4 py-14 sm:px-6 lg:px-12 md:py-18">
           <FadeIn>
-            <div className="rounded-[34px] bg-[#0B3048] p-7 text-white shadow-xl md:p-10">
+            <div
+              className="relative overflow-hidden rounded-[34px] bg-[#0B3048] bg-cover bg-center p-7 text-white shadow-xl md:p-10"
+              style={{ backgroundImage: "url('/For-about-rentzi-landscape.png')" }}
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B3048]/92 via-[#0B3048]/78 to-[#0B3048]/58"
+              />
+              <div className="relative z-10">
               <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
                 <div className="lg:col-span-6">
                   <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#B9F12F]">
                     NZ-Owned and Operated
                   </p>
-                  <h2 className="mt-2 text-2xl font-extrabold leading-tight text-white sm:text-3xl">
-                    New Zealand for the{" "}
-                    <span className="inline-block rounded-full bg-[#B9F12F] px-3 py-0.5 text-[#0B3048]">
+                  <h2 className="mt-2 text-xl font-extrabold leading-tight text-white sm:text-2xl lg:whitespace-nowrap lg:text-[26px] xl:text-[28px]">
+                    Born in New Zealand for the{" "}
+                    <span className="inline-block rounded-2xl bg-[#B9F12F] px-2.5 py-0.5 text-[#0B3048]">
                       Great Kiwi Road Trip
                     </span>
                   </h2>
@@ -344,7 +352,7 @@ export default async function HomePage() {
                   </div>
                   <div className="mt-6 flex flex-wrap gap-3">
                     <Link
-                      href="/about"
+                      href="/about-us"
                       className="inline-flex h-10 items-center rounded-full bg-[#B9F12F] px-5 text-xs font-bold text-[#0B3048] transition-colors hover:bg-[#C7F64B]"
                     >
                       Learn More About Rentzi &rarr;
@@ -362,34 +370,53 @@ export default async function HomePage() {
                           ? "hamilton@rentzi.co.nz"
                           : `${slug}@rentzi.co.nz`;
 
+                    const hubBgImage =
+                      slug === "auckland"
+                        ? "/For-about-rentzi-auckland.png"
+                        : slug === "hamilton"
+                          ? "/For-about-rentzi-hamilton.png"
+                          : null;
+
                     return (
                       <div
                         key={l.id}
-                        className="flex flex-col justify-between rounded-2xl border border-white/15 bg-[#09283D] p-6 text-white transition-colors duration-200 hover:bg-[#072031]"
+                        className="hub-photo-card relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white p-6 text-[#0B3048]"
                       >
-                        <div>
+                        {hubBgImage && (
+                          <img
+                            src={hubBgImage}
+                            alt=""
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+                          />
+                        )}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/72 via-white/55 to-white/72"
+                        />
+                        <div className="relative z-10">
                           <span className="inline-flex rounded-full bg-[#B9F12F] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0B3048]">
                             {l.name} Hub
                           </span>
-                          <h3 className="mt-3 text-xl font-bold text-white">
+                          <h3 className="mt-3 text-xl font-bold text-[#0B3048]">
                             {l.name}
                           </h3>
                           {l.address && (
-                            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#2A475C]">
                               {l.address}
                             </p>
                           )}
                           {l.phone && (
-                            <p className="mt-2 text-xs font-bold text-white">
+                            <p className="mt-2 text-xs font-bold text-[#0B3048]">
                               <a
                                 href={`tel:${l.phone.replace(/\s/g, "")}`}
-                                className="hover:text-[#B9F12F] hover:underline"
+                                className="hover:underline"
                               >
                                 {l.phone}
                               </a>
                             </p>
                           )}
-                          <p className="mt-1 break-all text-xs font-semibold text-[#B9F12F]">
+                          <p className="mt-1 break-all text-xs font-semibold text-[#0B3048]">
                             <a
                               href={`mailto:${email}`}
                               className="hover:underline"
@@ -399,12 +426,12 @@ export default async function HomePage() {
                           </p>
                         </div>
 
-                        <div className="mt-5 border-t border-white/10 pt-3">
+                        <div className="relative z-10 mt-5 border-t border-[#0B3048]/10 pt-3">
                           <Link
                             href={`/locations/${slug}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-xs font-bold text-[#B9F12F] underline-offset-4 hover:underline"
+                            className="text-xs font-bold text-[#0B3048] underline-offset-4 hover:underline"
                           >
                             View {l.name} Branch &rarr;
                           </Link>
@@ -413,6 +440,7 @@ export default async function HomePage() {
                     );
                   })}
                 </div>
+              </div>
               </div>
             </div>
           </FadeIn>
@@ -428,7 +456,7 @@ export default async function HomePage() {
                 THE RENTZI DIFFERENCE
               </p>
               <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
-                Transparent rates. Effortless pickup.
+                Less Counter Drama. <em className="italic">More Road Trip.</em>
               </h2>
             </div>
 
@@ -559,10 +587,10 @@ export default async function HomePage() {
           <FadeIn>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048] dark:text-[#B9F12F]">
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
                   FREQUENTLY ASKED QUESTIONS
                 </p>
-                <h2 className="mt-1.5 text-[#0B3048] dark:text-[#F2F0EA]">All Your Questions, Answered.</h2>
+                <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">All Your Questions, Answered.</h2>
               </div>
               <Link
                 href="/faq"
