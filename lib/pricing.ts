@@ -1,7 +1,7 @@
 import { parseStringArray } from "@/lib/json-array";
 import { prisma } from "@/lib/prisma";
 import { computeOutOfHoursFee } from "@/lib/business-hours";
-import { getDiscountRule, computeDiscountAmount, getLengthDiscountTiers, type LengthTier } from "@/lib/discounts";
+import { getDiscountRule, computeDiscountAmount, getLengthDiscountTiers, getSpecialDiscountRules, doesSpecialDiscountQualify, type LengthTier, type SpecialDiscountType } from "@/lib/discounts";
 import { getGstRate, getGracePeriodMinutes } from "@/lib/settings";
 
 export type PricingExtras = { extraId: string; quantity: number }[];
@@ -25,7 +25,7 @@ export type PricingInput = {
 };
 
 export type CandidateDiscount = {
-  kind: "Length" | "EarlyBird" | "LastMinute" | "Promo";
+  kind: "Length" | "EarlyBird" | "LastMinute" | "Promo" | SpecialDiscountType;
   label: string;
   amount: number;
 };
@@ -33,7 +33,7 @@ export type CandidateDiscount = {
 export type PricingResult = {
   days: number;
   baseAmount: number;
-  appliedDiscountKind: "Length" | "EarlyBird" | "LastMinute" | "Promo" | null;
+  appliedDiscountKind: "Length" | "EarlyBird" | "LastMinute" | "Promo" | SpecialDiscountType | null;
   appliedDiscountLabel: string | null;
   appliedDiscountAmount: number;
   candidateDiscounts: CandidateDiscount[];
@@ -217,6 +217,27 @@ export async function computePricing(input: PricingInput): Promise<PricingResult
           ? `Last-minute discount (${lastMinuteRule.config.value}%)`
           : `Last-minute discount ($${(lastMinuteRule.config.value / 100).toFixed(2)})`;
       candidates.push({ kind: "LastMinute", label: detail, amount: amt });
+    }
+  }
+
+  // 2c-bis. Special discounts (2x BookingWindow, 2x DayOfWeek, 2x PickupSeason)
+  const specialRules = await getSpecialDiscountRules();
+  for (const rule of specialRules) {
+    if (
+      doesSpecialDiscountQualify(rule, {
+        now: input.now,
+        pickupDate: input.pickupDate,
+        returnDate: input.returnDate,
+      })
+    ) {
+      const amt = computeDiscountAmount(rule.config, baseAmount);
+      if (amt > 0) {
+        const detail =
+          rule.config.type === "Percent"
+            ? `${rule.config.title} (${rule.config.value}%)`
+            : `${rule.config.title} (${(rule.config.value / 100).toFixed(2)})`;
+        candidates.push({ kind: rule.slotType, label: detail, amount: amt });
+      }
     }
   }
 

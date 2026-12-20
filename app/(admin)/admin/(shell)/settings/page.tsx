@@ -3,7 +3,7 @@ import { parseStringArray } from "@/lib/json-array";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth/guard";
-import { getDiscountRule, getLengthDiscountTiers } from "@/lib/discounts";
+import { getDiscountRule, getLengthDiscountTiers, getSpecialDiscountRules } from "@/lib/discounts";
 import {
   getBookingHoldMinutes,
   getBookingBufferMinutes,
@@ -25,6 +25,8 @@ import { BusinessHoursForm } from "@/components/admin/business-settings-form";
 import { OutOfHoursFeeForm } from "@/components/admin/out-of-hours-fee-form";
 import { DiscountSettingsForm } from "@/components/admin/discount-settings-form";
 import { LengthDiscountForm } from "@/components/admin/length-discount-form";
+import { SpecialDiscountForm } from "@/components/admin/special-discount-form";
+import { CollapsibleDiscountCard } from "@/components/admin/collapsible-discount-card";
 import { OperationalSettingsForm } from "@/components/admin/operational-settings-form";
 import { BusinessInfoForm } from "@/components/admin/business-info-form";
 import { PolicySettingsForm } from "@/components/admin/policy-settings-form";
@@ -116,6 +118,19 @@ export default async function SettingsPage() {
   if (lengthRule?.active) activeDiscountParts.push(`Length ${lengthTiers.length} tier${lengthTiers.length === 1 ? "" : "s"}`);
   if (earlyBirdRule.active && earlyBirdRule.config) activeDiscountParts.push(`Early-bird ${earlyBirdRule.config.type === "Percent" ? `${earlyBirdRule.config.value}%` : `$${(earlyBirdRule.config.value / 100).toFixed(2)}`}`);
   if (lastMinuteRule.active && lastMinuteRule.config) activeDiscountParts.push(`Last-minute ${lastMinuteRule.config.type === "Percent" ? `${lastMinuteRule.config.value}%` : `$${(lastMinuteRule.config.value / 100).toFixed(2)}`}`);
+  const specialRules = await getSpecialDiscountRules();
+  const bookingWindowRules = specialRules.filter((r) => r.slotType.startsWith("BookingWindow"));
+  const dayOfWeekRules = specialRules.filter((r) => r.slotType.startsWith("DayOfWeek"));
+  const pickupSeasonRules = specialRules.filter((r) => r.slotType.startsWith("PickupSeason"));
+
+  for (const sr of specialRules) {
+    if (sr.active && sr.config.value > 0) {
+      const val = sr.config.type === "Percent"
+        ? `${sr.config.value}%`
+        : `${(sr.config.value / 100).toFixed(2)}`;
+      activeDiscountParts.push(`${sr.config.title}: ${val} off`);
+    }
+  }
   const discountsSummary = activeDiscountParts.length > 0 ? activeDiscountParts.join(" · ") : "All discounts disabled";
 
   const businessHoursSummary = hasBusinessHours
@@ -186,7 +201,14 @@ export default async function SettingsPage() {
             <p className="text-sm text-stone">
               Only one discount applies per booking - the one with the highest value wins.
             </p>
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#0B3048]">Automatic Booking Discounts</h3>
+                <p className="text-xs text-stone">
+                  Standard lead-time and multi-day rental discounts applied automatically.
+                </p>
+              </div>
+              <div className="grid items-start gap-4 md:grid-cols-2">
               <DiscountSettingsForm
                 key={`lm-${JSON.stringify({ active: lastMinuteRule.active, config: lastMinuteRule.config })}`}
                 type="LastMinute"
@@ -223,6 +245,65 @@ export default async function SettingsPage() {
                       ],
               }}
             />
+
+            </div>
+
+            <div className="space-y-3 pt-4 border-t border-fog">
+              <div>
+                <h3 className="text-sm font-bold text-[#0B3048]">Booking Window Discounts</h3>
+                <p className="text-xs text-stone">
+                  Applies to bookings made between the selected dates (NZ local time).
+                </p>
+              </div>
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                {bookingWindowRules.map((rule, i) => (
+                  <SpecialDiscountForm
+                    key={rule.slotType}
+                    rule={rule}
+                    heading={`Booking Window #${i + 1}`}
+                    description="Applies when the booking is placed within this date range."
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-4 border-t border-fog">
+              <div>
+                <h3 className="text-sm font-bold text-[#0B3048]">Day-of-Week Discounts</h3>
+                <p className="text-xs text-stone">
+                  Applies when pick-up only, return only, or both fall on selected weekdays.
+                </p>
+              </div>
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                {dayOfWeekRules.map((rule, i) => (
+                  <SpecialDiscountForm
+                    key={rule.slotType}
+                    rule={rule}
+                    heading={`Day-of-Week #${i + 1}`}
+                    description="Choose weekdays and whether pick-up, return, or both must match."
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-4 border-t border-fog">
+              <div>
+                <h3 className="text-sm font-bold text-[#0B3048]">Pickup Season Discounts</h3>
+                <p className="text-xs text-stone">
+                  Applies when the pick-up date falls within the selected season range (supports year-wrap like Dec–Jan).
+                </p>
+              </div>
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                {pickupSeasonRules.map((rule, i) => (
+                  <SpecialDiscountForm
+                    key={rule.slotType}
+                    rule={rule}
+                    heading={`Pickup Season #${i + 1}`}
+                    description="Applies when the trip pick-up date falls in this seasonal window."
+                  />
+                ))}
+              </div>
+            </div>
           </>
         }
         businessHours={
