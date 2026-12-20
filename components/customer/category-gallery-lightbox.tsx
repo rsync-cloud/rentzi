@@ -183,11 +183,11 @@ export function CategoryGalleryLightbox({
                 onClick={zoomOut}
                 disabled={zoom <= 1}
                 aria-label="Zoom out"
-                className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-40"
+                className="rounded-lg bg-rust px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rust-dark disabled:opacity-40"
               >
                 Zoom &minus;
               </button>
-              <span className="min-w-[3.2rem] text-center text-xs price-mono text-white/80">
+              <span className="min-w-[3.2rem] rounded-lg bg-rust px-2.5 py-1.5 text-center text-xs font-semibold price-mono text-white">
                 {Math.round(zoom * 100)}%
               </span>
               <button
@@ -195,7 +195,7 @@ export function CategoryGalleryLightbox({
                 onClick={zoomIn}
                 disabled={zoom >= 3}
                 aria-label="Zoom in"
-                className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-40"
+                className="rounded-lg bg-rust px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rust-dark disabled:opacity-40"
               >
                 Zoom +
               </button>

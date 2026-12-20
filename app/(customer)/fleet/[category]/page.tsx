@@ -9,12 +9,24 @@ import { formatNZD } from "@/lib/format";
 
 const ONE_WAY_TOOLTIP = "Pick up at one branch and drop off at a different Rentzi branch.";
 
+type SP = {
+  pickupLocation?: string;
+  returnLocation?: string;
+  pickupDate?: string;
+  pickupTime?: string;
+  returnDate?: string;
+  returnTime?: string;
+};
+
 export default async function CategoryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ category: string }>;
+  searchParams: Promise<SP>;
 }) {
   const { category } = await params;
+  const sp = await searchParams;
 
   const [categories, _locations, timeRange, maxBookingWindowDays] = await Promise.all([
     getCatalogCategories(),
@@ -35,7 +47,14 @@ export default async function CategoryPage({
     ),
   );
 
-  const bookHref = `/booking/new?categoryId=${encodeURIComponent(cat.id)}`;
+  const bookParams = new URLSearchParams({ categoryId: cat.id });
+  if (sp.pickupLocation) bookParams.set("pickupLocationName", sp.pickupLocation);
+  if (sp.returnLocation) bookParams.set("returnLocationName", sp.returnLocation);
+  if (sp.pickupDate) bookParams.set("pickupDate", sp.pickupDate);
+  if (sp.pickupTime) bookParams.set("pickupTime", sp.pickupTime);
+  if (sp.returnDate) bookParams.set("returnDate", sp.returnDate);
+  if (sp.returnTime) bookParams.set("returnTime", sp.returnTime);
+  const bookHref = `/booking/new?${bookParams.toString()}`;
 
   return (
     <div className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
@@ -64,7 +83,7 @@ export default async function CategoryPage({
             <div className="flex h-full flex-col justify-between lg:col-span-5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-rust/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-rust">
+                  <span className="rounded-full bg-[#0B3048] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#B9F12F]">
                     {cat.vehicleType}
                   </span>
                   <span className="rounded-full border border-fog bg-white/80 px-2.5 py-0.5 text-[11px] font-medium text-stone">
@@ -182,7 +201,7 @@ export default async function CategoryPage({
 
                 <Link
                   href={bookHref}
-                  className="mt-4 block w-full rounded-xl bg-rust px-5 py-3 text-center text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rust-dark"
+                  className="mt-4 block w-full rounded-full bg-[#0B3048] px-5 py-3 text-center text-sm font-bold text-[#B9F12F] shadow-sm transition-colors hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
                 >
                   Book Now
                 </Link>
@@ -193,11 +212,19 @@ export default async function CategoryPage({
       </header>
 
       <section className="mb-12">
-        <p className="eyebrow mb-3">CUSTOMIZE DATES & BRANCH</p>
+        <p className="eyebrow mb-3">CUSTOMIZE DATES &amp; BRANCH</p>
         <SearchWidget
           elevated
           timeRange={timeRange}
           maxBookingWindowDays={maxBookingWindowDays}
+          initialValues={{
+            pickupLocation: sp.pickupLocation,
+            returnLocation: sp.returnLocation,
+            pickupDate: sp.pickupDate,
+            pickupTime: sp.pickupTime,
+            returnDate: sp.returnDate,
+            returnTime: sp.returnTime,
+          }}
         />
       </section>
 
@@ -213,7 +240,7 @@ export default async function CategoryPage({
         </p>
         <Link
           href="/contact"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-bone px-6 py-3 text-sm font-semibold text-bush transition-opacity hover:opacity-90"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#B9F12F] px-6 py-3 text-sm font-bold text-[#0B3048] transition-colors hover:bg-[#C7F64B]"
         >
           <span>Contact our team</span>
           <span aria-hidden="true">&rarr;</span>

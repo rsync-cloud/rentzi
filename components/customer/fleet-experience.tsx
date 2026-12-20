@@ -392,13 +392,13 @@ export function FleetExperience({
                         <div className="mt-3 grid grid-cols-2 gap-2">
                           <Link
                             href={`/fleet/${cat.slug}`}
-                            className="rounded-lg border border-fog bg-bone px-3 py-2 text-center text-xs font-semibold text-ink transition-colors hover:border-stone"
+                            className="inline-flex h-10 items-center justify-center rounded-lg border border-fog bg-bone px-3 text-center text-xs font-semibold text-ink transition-colors hover:border-stone"
                           >
                             Category info
                           </Link>
                           <Link
                             href={bookHref}
-                            className="rounded-lg bg-rust px-3 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-rust-dark"
+                            className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#0B3048] px-5 text-xs font-bold text-[#B9F12F] shadow-xs transition-colors hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
                           >
                             Book Now
                           </Link>

@@ -109,24 +109,24 @@ async function ResultsHeading({ sp }: { sp: Required<SP> }) {
 
   return (
     <>
-      {result.available.length === 0 ? (
-        "0 available options for your dates"
-      ) : (
-        <>
-          {result.available.length} available {result.available.length === 1 ? "option" : "options"}
-        </>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-normal">
-        <span className="rounded-full border border-fog bg-white px-3.5 py-1.5 font-semibold text-[#0F1217] dark:border-white/15 dark:bg-[#1A202C] dark:text-[#F3F6FA]">
-          📍 {sp.pickupLocation}
-          {sp.returnLocation && sp.returnLocation !== sp.pickupLocation
-            ? ` → ${sp.returnLocation}`
-            : ""}
+      {result.available.length === 0 ? "0 available options for your dates" : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs font-normal tracking-normal">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-fog bg-white px-3.5 py-1.5 font-semibold tracking-normal text-[#0B3048] dark:border-white/15 dark:bg-[#1A202C] dark:text-[#F3F6FA]">
+          <span aria-hidden="true">📍</span>
+          <span>{sp.pickupLocation}</span>
+          {sp.returnLocation && sp.returnLocation !== sp.pickupLocation && (
+            <>
+              <span aria-hidden="true">&rarr;</span>
+              <span>{sp.returnLocation}</span>
+            </>
+          )}
         </span>
-        <span className="price-mono rounded-full border border-fog bg-white px-3.5 py-1.5 font-medium text-[#0F1217] dark:border-white/15 dark:bg-[#1A202C] dark:text-slate-200">
-          {sp.pickupDate} {sp.pickupTime} &rarr; {sp.returnDate} {sp.returnTime}
+        <span className="price-mono inline-flex items-center gap-2 rounded-full border border-fog bg-white px-3.5 py-1.5 font-medium tracking-normal text-[#0B3048] dark:border-white/15 dark:bg-[#1A202C] dark:text-slate-200">
+          <span>{sp.pickupDate} {sp.pickupTime}</span>
+          <span aria-hidden="true">&rarr;</span>
+          <span>{sp.returnDate} {sp.returnTime}</span>
         </span>
-        <span className="price-mono rounded-full bg-[#0F1217] px-3.5 py-1.5 font-bold text-[#46D60C]">
+        <span className="price-mono rounded-full bg-[#0B3048] px-3.5 py-1.5 font-bold tracking-normal text-[#B9F12F]">
           {days} {days === 1 ? "day" : "days"}
         </span>
       </div>
@@ -231,7 +231,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
           <div className="mt-6">
             <Link
               href="/fleet"
-              className="inline-flex h-10 items-center rounded-full bg-[#0F1217] px-5 text-xs font-bold text-[#46D60C] hover:bg-black"
+              className="inline-flex h-10 items-center rounded-full bg-[#0B3048] px-5 text-xs font-bold text-[#B9F12F] transition-colors hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
             >
               Browse full fleet &rarr;
             </Link>
@@ -252,6 +252,15 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
               returnTime: sp.returnTime,
             }).toString();
 
+            const detailQs = new URLSearchParams({
+              pickupLocation: sp.pickupLocation,
+              returnLocation: returnLocationName,
+              pickupDate: sp.pickupDate,
+              pickupTime: sp.pickupTime,
+              returnDate: sp.returnDate,
+              returnTime: sp.returnTime,
+            }).toString();
+
             const discountAmount = pricing.appliedDiscountAmount;
             const hasDiscount = discountAmount > 0;
             const beforeDiscount = pricing.total + discountAmount;
@@ -262,7 +271,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                 className="group flex flex-col overflow-hidden rounded-3xl border border-fog bg-white shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0F1217]/30 hover:shadow-xl dark:border-white/15 dark:bg-[#151A22]"
               >
                 <Link
-                  href={`/fleet/${slot.category.slug}`}
+                  href={`/fleet/${slot.category.slug}?${detailQs}`}
                   className="relative block aspect-[16/10] w-full overflow-hidden border-b border-fog bg-bone dark:border-white/10 dark:bg-[#1D2430]"
                 >
                   {slot.samplePhoto ? (
@@ -301,7 +310,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                 <div className="flex flex-1 flex-col px-6 pt-3 pb-6">
                   <div>
                     <Link
-                      href={`/fleet/${slot.category.slug}`}
+                      href={`/fleet/${slot.category.slug}?${detailQs}`}
                       className="text-lg font-bold text-[#0F1217] hover:underline dark:text-[#F3F6FA]"
                     >
                       {formatCategoryNameAllCaps(slot.category.name)}
@@ -355,7 +364,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                         href={`/booking/new?${qs}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#0F1217] px-5 text-xs font-bold text-[#46D60C] shadow-xs transition-colors hover:bg-black dark:bg-[#46D60C] dark:text-[#0F1217] dark:hover:bg-[#5ae820]"
+                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#0B3048] px-5 text-xs font-bold text-[#B9F12F] shadow-xs transition-colors hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
                       >
                         Book Now
                       </BookingStartLink>
