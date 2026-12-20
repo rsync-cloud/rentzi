@@ -52,33 +52,41 @@ export function Sidebar({ role }: { role: Role }) {
   }
 
   return (
-    <aside className="hidden w-64 shrink-0 border-r border-fog bg-white md:flex md:flex-col">
-      <div className="flex h-16 items-center gap-2.5 border-b border-fog px-4">
-        <FernMark className="h-6 w-6 text-bush" />
-        <span className="font-display text-lg font-semibold text-ink">Rentzi</span>
-        <span className="ml-auto rounded-full border border-bush/30 bg-bush/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-bush">
+    <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-gradient-to-b from-[#0B3048] via-[#0C3C57] to-[#0E5468] text-white shadow-[4px_0_24px_-8px_rgba(11,48,72,0.35)] md:sticky md:top-0 md:flex md:h-dvh md:flex-col">
+      {/* Brand Header */}
+      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-white/10 px-4">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+          <FernMark className="h-5 w-5 text-[#B9F12F]" />
+        </span>
+        <span className="font-display text-lg font-extrabold tracking-tight text-white">
+          Rentzi
+        </span>
+        <span className="ml-auto rounded-full bg-[#B9F12F] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B3048]">
           Admin
         </span>
       </div>
-      <nav className="flex-1 space-y-4 overflow-y-auto p-3" aria-label="Admin">
+
+      {/* Scrollable Navigation */}
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Admin">
         {groups.map((group) => {
           const groupItems = visibleItems.filter((i) => i.group === group);
           return (
             <div key={group}>
-              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-stone">
+              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">
                 {group}
               </p>
-              <ul className="space-y-0.5">
+              <ul className="space-y-1">
                 {groupItems.map((item) => {
                   const active = isActive(item);
                   return (
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                        aria-current={active ? "page" : undefined}
+                        className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm transition-all duration-150 ${
                           active
-                            ? "bg-rust text-white shadow-2xs"
-                            : "text-stone hover:bg-bone hover:text-ink"
+                            ? "bg-[#B9F12F] font-bold text-[#0B3048] shadow-[0_6px_18px_-6px_rgba(185,241,47,0.65)]"
+                            : "font-medium text-white/80 hover:bg-white/10 hover:text-white"
                         }`}
                       >
                         {item.href === "/admin/bookings" ? (
