@@ -271,7 +271,7 @@ export function DatePicker({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`neu-picker-trigger flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
+        className={`neu-picker-trigger flex h-14 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
           open
             ? "border-[#0B3048] bg-white text-[#0B3048] shadow-md"
             : "border-[#0B3048]/15 bg-white/95 text-[#0B3048] hover:border-[#0B3048] hover:bg-white"
@@ -304,7 +304,7 @@ export function DatePicker({
         <div
           role="dialog"
           aria-label={ariaLabel}
-          className={`absolute top-full z-[60] mt-2 w-[292px] rounded-2xl border border-[#0B3048]/15 bg-white p-3.5 text-[#0B3048] shadow-2xl dark:border-[#B9F12F]/35 dark:bg-[#0B2538] dark:text-[#F2F0EA] ${
+          className={`absolute top-full z-[60] mt-2 w-[292px] rounded-2xl border border-[#0B3048]/15 bg-white p-3.5 text-[#0B3048] shadow-2xl ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -441,8 +441,8 @@ export function DatePicker({
                           onClick={() => jumpToYear(presetY)}
                           className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors ${
                             activePreset
-                              ? "bg-[#0B3048] text-[#B9F12F] dark:bg-[#B9F12F] dark:text-[#071E2E]"
-                              : "bg-white/90 text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F] dark:bg-[#10344D] dark:text-[#F2F0EA] dark:hover:bg-[#B9F12F] dark:hover:text-[#071E2E]"
+                              ? "bg-[#0B3048] text-[#B9F12F]"
+                              : "bg-white/90 text-[#0B3048] hover:bg-[#0B3048] hover:text-[#B9F12F]"
                           }`}
                         >
                           {isDobMode ? `${presetY}s` : String(presetY)}
@@ -494,7 +494,7 @@ export function DatePicker({
                     disabled
                       ? "cursor-not-allowed text-[#0F1217]/25 line-through dark:text-white/20"
                       : selected
-                        ? "bg-[#0B3048] font-bold text-[#B9F12F] dark:bg-[#B9F12F] dark:text-[#071E2E]"
+                        ? "bg-[#0B3048] font-bold text-[#B9F12F]"
                         : inRange
                           ? "bg-[#B9F12F]/35 text-[#0B3048] dark:bg-[#B9F12F]/25 dark:text-[#B9F12F]"
                           : isToday

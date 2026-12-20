@@ -161,7 +161,14 @@ export default async function HomePage() {
               </div>
             )}
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-[#0B3048] dark:text-[#F2F0EA] sm:text-4xl lg:whitespace-nowrap lg:text-[42px] xl:text-[48px] lg:leading-[1.12]">
+            <div className="relative py-3 lg:pr-40">
+              <img
+                src="/nz-map-outline.png"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-5 right-2 hidden h-[210px] w-auto -rotate-12 object-contain opacity-[0.35] lg:block"
+              />
+              <h1 className="relative z-10 text-3xl font-extrabold tracking-tight text-[#0B3048] dark:text-[#F2F0EA] sm:text-4xl lg:whitespace-nowrap lg:text-[42px] xl:text-[48px] lg:leading-[1.12]">
               <span className="inline-block rounded-2xl bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-4 py-1 text-[#B9F12F] shadow-[6px_6px_14px_rgba(11,48,72,0.22),-4px_-4px_10px_rgba(255,255,255,0.85)] dark:from-[#B9F12F] dark:to-[#4CE0B3] dark:text-[#071E2E] dark:shadow-none">
                 Discover Aotearoa.
               </span>{" "}
@@ -170,6 +177,7 @@ export default async function HomePage() {
             <p className="mt-4 text-base font-medium leading-relaxed text-[#2A475C] dark:text-slate-300 md:text-lg">
               On the Road in Minutes with Unlimited Kilometres, Multi-City Pick-Up and Return, and No Hidden Fees. NZ-Owned and Operated, with Local Support on the Ground.
             </p>
+            </div>
           </div>
 
           {/* Search Bar */}
@@ -185,26 +193,7 @@ export default async function HomePage() {
 
           {/* Discounts Info */}
           <div className="mt-6">
-            {activeOffers.length > 0 ? (
-              <DiscountBanner context="home" />
-            ) : (
-              <div className="home-glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-xs">
-                <div className="flex flex-wrap items-center gap-2.5 font-semibold text-[#0B3048] dark:text-[#F2F0EA]">
-                  <span className="rounded-full bg-[#0B3048] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#B9F12F]">
-                    Multi-Day Savings
-                  </span>
-                  <span>
-                    Save automatically on 7+ day hires and off-peak Auckland &amp; Hamilton bookings - no promo code needed.
-                  </span>
-                </div>
-                <Link
-                  href="/fleet"
-                  className="font-bold text-[#0B3048] dark:text-[#F2F0EA] hover:underline"
-                >
-                  Check live rates &rarr;
-                </Link>
-              </div>
-            )}
+            {activeOffers.length > 0 ? <DiscountBanner context="home" /> : null}
           </div>
         </div>
       </section>

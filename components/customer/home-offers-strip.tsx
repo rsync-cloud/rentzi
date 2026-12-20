@@ -1,24 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { ActiveOffer, LengthTier } from "@/lib/discounts";
 
-const KIND_LABEL: Record<ActiveOffer["kind"], string> = {
-  EarlyBird: "Early bird",
-  LastMinute: "Last minute",
-  Length: "Multi-day",
+const KIND_LABEL: Record<string, string> = {
+  Length: "LENGTH DISCOUNT",
+  EarlyBird: "EARLY-BIRD",
+  LastMinute: "LAST-MINUTE",
+  HolidaySpecial: "HOLIDAY SPECIAL",
+  MidweekSpecial: "MIDWEEK SPECIAL",
 };
 
-function description(offer: ActiveOffer, activeTier?: LengthTier): string {
-  if (offer.kind === "EarlyBird") return `Book ${offer.threshold} in advance`;
-  if (offer.kind === "LastMinute") return `Book ${offer.threshold}`;
-  if (activeTier) return `Rent ${activeTier.minDays}+ days or longer`;
-  return `Rent ${offer.threshold} or longer`;
-}
-
-function savings(type: "Fixed" | "Percent", value: number): string {
-  if (type === "Percent") return `${value}% OFF`;
-  return `$${(value / 100).toFixed(0)} OFF`;
+function formatSavings(type: "Fixed" | "Percent", value: number): string {
+  if (type === "Percent") return `${value}%`;
+  return `$${(value / 100).toFixed(0)}`;
 }
 
 export function HomeOffersStrip({ offers }: { offers: ActiveOffer[] }) {
@@ -36,46 +32,98 @@ export function HomeOffersStrip({ offers }: { offers: ActiveOffer[] }) {
     return () => clearInterval(timer);
   }, [lengthTiers.length, paused]);
 
+  if (offers.length === 0) return null;
+
   return (
     <div
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="flex flex-col gap-3 rounded-2xl border border-fog bg-bone/70 px-4 py-3.5 shadow-2xs md:px-5"
+      className="home-glass-card overflow-hidden rounded-2xl divide-y divide-[#0B3048]/10 dark:divide-white/10"
     >
-      <div className="flex items-center">
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-bush px-3 py-1 text-xs font-semibold text-bone">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-bone opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-bone" />
-          </span>
-          Auto-applied deals
-        </span>
-      </div>
+      {offers.map((offer) => {
+        const activeTier: LengthTier | undefined =
+          offer.kind === "Length" && lengthTiers.length > 0
+            ? lengthTiers[tierIdx % lengthTiers.length]
+            : undefined;
 
-      <div className="flex flex-col gap-2">
-        {offers.map((offer) => {
-          const activeTier =
-            offer.kind === "Length" && lengthTiers.length > 0
-              ? lengthTiers[tierIdx % lengthTiers.length]
-              : undefined;
-          const badgeText = activeTier
-            ? savings(activeTier.type, activeTier.value)
-            : savings(offer.type, offer.value);
+        const saveText = activeTier
+          ? formatSavings(activeTier.type, activeTier.value)
+          : formatSavings(offer.type, offer.value);
 
-          return (
-            <div
-              key={offer.kind}
-              className="flex flex-wrap items-center gap-2 text-xs sm:text-sm"
-            >
-              <span className="price-mono rounded-md bg-bush px-2 py-0.5 text-xs font-semibold text-bone">
-                {badgeText}
+        const pillLabel = KIND_LABEL[offer.kind] ?? String(offer.kind).toUpperCase();
+
+        const extraBadge =
+          (offer as { dateLabel?: string }).dateLabel ??
+          ((offer.kind as string) === "HolidaySpecial"
+            ? "23 - 31 Dec"
+            : (offer.kind as string) === "MidweekSpecial"
+              ? "Mon - Thu"
+              : null);
+
+        return (
+          <div
+            key={offer.kind}
+            className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs sm:text-sm"
+          >
+            <div className="flex flex-wrap items-center gap-2.5 text-[#0B3048] dark:text-[#F2F0EA]">
+              <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0B3048] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#B9F12F]">
+                {pillLabel}
               </span>
-              <span className="font-semibold text-ink">{KIND_LABEL[offer.kind]}</span>
-              <span className="text-stone">- {description(offer, activeTier)}</span>
+
+              {extraBadge && (
+                <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#B9F12F] px-3 py-1 text-[11px] font-bold text-[#0B3048]">
+                  {extraBadge}
+                </span>
+              )}
+
+              {offer.kind === "Length" && (
+                <span>
+                  Hire for{" "}
+                  <strong className="font-bold">
+                    {activeTier ? `${activeTier.minDays}+ days` : offer.threshold}
+                  </strong>{" "}
+                  and save <strong className="font-bold">{saveText}</strong> automatically
+                </span>
+              )}
+
+              {offer.kind === "EarlyBird" && (
+                <span>
+                  Book <strong className="font-bold">{offer.threshold}</strong> and save{" "}
+                  <strong className="font-bold">{saveText}</strong> - no promo code needed.
+                </span>
+              )}
+
+              {offer.kind === "LastMinute" && (
+                <span>
+                  Book <strong className="font-bold">{offer.threshold}</strong> and save{" "}
+                  <strong className="font-bold">{saveText}</strong> automatically.
+                </span>
+              )}
+
+              {(offer.kind as string) === "HolidaySpecial" && (
+                <span>
+                  <strong className="font-bold">{saveText} off</strong> all bookings made between{" "}
+                  <strong className="font-bold">23 and 31 December</strong>.
+                </span>
+              )}
+
+              {(offer.kind as string) === "MidweekSpecial" && (
+                <span>
+                  <strong className="font-bold">{saveText} off</strong> trips that pick up and
+                  return Monday to Thursday.
+                </span>
+              )}
             </div>
-          );
-        })}
-      </div>
+
+            <Link
+              href="/fleet"
+              className="shrink-0 text-xs font-bold text-[#0B3048] hover:underline dark:text-[#B9F12F]"
+            >
+              Check Live Rates &rarr;
+            </Link>
+          </div>
+        );
+      })}
     </div>
   );
 }

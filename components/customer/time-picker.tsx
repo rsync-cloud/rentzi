@@ -77,7 +77,7 @@ export function TimePicker({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-[44px] w-full items-center justify-between gap-1.5 rounded-xl border px-3 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#B9F12F]/50 ${
+        className={`flex h-14 w-full items-center justify-between gap-1.5 rounded-xl border px-3 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#B9F12F]/50 ${
           open
             ? "border-[#B9F12F] bg-white text-[#0B3048] shadow-md"
             : "border-[#0B3048]/15 bg-white/95 text-[#0B3048] hover:border-[#B9F12F] hover:bg-white"
@@ -103,7 +103,7 @@ export function TimePicker({
           ref={listRef}
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute top-full z-[60] mt-2 max-h-60 w-36 overflow-y-auto rounded-2xl border border-[#B9F12F]/45 bg-[#0B3048] p-1.5 text-[#F2F0EA] shadow-2xl ${
+          className={`absolute top-full z-[60] mt-2 max-h-60 w-36 overflow-y-auto rounded-2xl border border-[#B9F12F]/45 bg-white p-1.5 text-[#0B3048] shadow-2xl ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -121,8 +121,8 @@ export function TimePicker({
                   }}
                   className={`price-mono flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors ${
                     selected
-                      ? "bg-[#B9F12F] text-[#0B3048]"
-                      : "text-[#F2F0EA] hover:bg-white/10 hover:text-[#B9F12F]"
+                      ? "bg-[#0B3048] text-[#B9F12F]"
+                      : "text-[#0B3048] hover:bg-[#0B3048]/5 hover:text-[#0B3048]"
                   }`}
                 >
                   <span>{slot}</span>

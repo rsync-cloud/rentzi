@@ -127,7 +127,7 @@ function LocationDropdown({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
+        className={`flex h-14 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
           open
             ? "border-[#0B3048] bg-white shadow-md"
             : "border-[#0B3048]/15 bg-white hover:border-[#0B3048] hover:bg-white"
@@ -348,7 +348,7 @@ export function SearchWidget({
     }
 
     if (pickupTime < effectiveMinTime || pickupTime > effectiveMaxTime) {
-      setError(`Pickup time must be between ${effectiveMinTime} and ${effectiveMaxTime}.`);
+      setError(`Pick-Up time must be between ${effectiveMinTime} and ${effectiveMaxTime}.`);
       return;
     }
     if (returnTime < effectiveMinTime || returnTime > effectiveMaxTime) {
@@ -384,9 +384,9 @@ export function SearchWidget({
       ref={formWrapRef}
       className="relative z-30"
     >
-      <form
+      <form data-search-bar-stretch="1.013"
         onSubmit={onSubmit}
-        className="relative overflow-visible rounded-[28px] bg-gradient-to-r from-[#0B3048] to-[#0E5468] shadow-[0_20px_50px_-12px_rgba(11,48,72,0.45)]"
+        className="relative overflow-visible rounded-[28px] bg-gradient-to-r from-[#0B3048] to-[#0E5468] shadow-[0_20px_50px_-12px_rgba(11,48,72,0.45)] lg:w-[101.2%] lg:-ml-[0.6%]"
       >
         <div className="relative z-10 space-y-5 p-6 md:px-8 md:py-7">
           {/* Integrated Live Status Strip with Equal-Sized Action & Weather Pills */}
@@ -421,7 +421,7 @@ export function SearchWidget({
           </div>
 
           {/* Single-Line Locations (Wider) + Separate Pickup & Return Dates (Compact) + Times + CTA */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(130px,1fr)_minmax(130px,1fr)_168px_118px_168px_118px_auto] lg:items-end lg:gap-2.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(117px,0.9fr)_minmax(117px,0.9fr)_178px_126px_178px_126px_auto] lg:items-start lg:gap-2.5">
             <div className="w-full min-w-0 w-full min-w-0">
               <LocationDropdown
                 label="Pick-Up"
@@ -442,14 +442,14 @@ export function SearchWidget({
 
             <div className="w-full min-w-0 w-full min-w-0">
               <span className="mb-1.5 block truncate text-[11px] font-bold uppercase tracking-wider text-slate-200">
-                Pickup date <span className="text-[#B9F12F]">*</span>
+                Pick-Up date <span className="text-[#B9F12F]">*</span>
               </span>
               <DatePicker
                 value={pickupDate}
                 onChange={handlePickupDateChange}
                 min={minPickupDate || undefined}
                 max={maxDate || undefined}
-                ariaLabel="Pickup date"
+                ariaLabel="Pick-Up date"
                 placeholder="DD/MM/YYYY"
                 mode="pickup"
               />
@@ -457,14 +457,14 @@ export function SearchWidget({
 
             <div className="w-full min-w-0 w-full min-w-0">
               <span className="mb-1.5 block truncate text-[11px] font-bold uppercase tracking-wider text-slate-200">
-                Pickup time <span className="text-[#B9F12F]">*</span>
+                Pick-Up time <span className="text-[#B9F12F]">*</span>
               </span>
               <TimePicker
                 value={pickupTime}
                 onChange={setPickupTime}
                 min={effectiveMinTime}
                 max={effectiveMaxTime}
-                ariaLabel="Pickup time"
+                ariaLabel="Pick-Up time"
               />
             </div>
 
@@ -500,10 +500,10 @@ export function SearchWidget({
               />
             </div>
 
-            <div className="w-full lg:w-auto lg:shrink-0">
+            <div className="w-full lg:w-auto lg:shrink-0 lg:self-start lg:mt-[22px]">
               <button
                 type="submit"
-                className="inline-flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#B9F12F] px-6 text-xs font-extrabold text-[#0B3048] shadow-[0_8px_24px_-4px_rgba(185,241,47,0.55)] transition-all duration-200 hover:bg-[#C7F64B] hover:shadow-[0_10px_28px_-4px_rgba(185,241,47,0.75)] lg:w-auto"
+                className="inline-flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#B9F12F] px-6 text-xs font-extrabold text-[#0B3048] shadow-[0_8px_24px_-4px_rgba(185,241,47,0.55)] transition-all duration-200 hover:bg-[#C7F64B] hover:shadow-[0_10px_28px_-4px_rgba(185,241,47,0.75)] lg:w-auto"
               >
                 <span>Search Cars</span>
                 <span aria-hidden="true">&rarr;</span>
