@@ -204,7 +204,7 @@ export default async function HomePage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#008B8B] dark:text-[#B9F12F]">
-                  CURATED FLEET
+                  Our Fleet
                 </p>
                 <h2 className="mt-1.5 text-2xl font-extrabold text-[#0B3048] dark:text-[#F2F0EA] sm:text-3xl">
                   Built for Aotearoa's Open Roads.
@@ -243,7 +243,7 @@ export default async function HomePage() {
                         {cat.vehicleType}
                       </div>
                     )}
-                    <span className="absolute left-3 top-3 rounded-full border border-white/80 dark:border-white/15 bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B3048] dark:text-[#F2F0EA] shadow-2xs backdrop-blur-md">
+                    <span className="absolute left-3 top-3 rounded-full neu-pill border border-white/80 dark:border-white/15 bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B3048] dark:text-[#F2F0EA] shadow-2xs backdrop-blur-md">
                       {cat.vehicleType}
                     </span>
                     {(() => {
@@ -265,7 +265,7 @@ export default async function HomePage() {
                       >
                         {cat.name}
                       </Link>
-                      <p className="text-xs text-stone dark:text-slate-300">Or Similar Vehicle</p>
+                      <p className="text-xs text-stone dark:text-slate-300">*Or Similar Vehicle</p>
                     </div>
 
                     <SpecBadges
@@ -276,8 +276,8 @@ export default async function HomePage() {
                       iconClassName="h-3.5 w-3.5 shrink-0 text-bush dark:text-emerald-300"
                     />
 
-                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-black/5 pt-4">
-                      <p className="price-mono text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">
+                    <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+                      <p className="text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">
                         {formatNZD(cat.defaultDailyRate)}
                         <span className="text-xs font-normal text-stone dark:text-slate-300">/day</span>
                       </p>

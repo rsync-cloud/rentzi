@@ -315,7 +315,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                     >
                       {formatCategoryNameAllCaps(slot.category.name)}
                     </Link>
-                    <p className="text-xs text-stone dark:text-slate-300">Or Similar Vehicle</p>
+                    <p className="text-xs text-stone dark:text-slate-300">*Or Similar Vehicle</p>
                   </div>
 
                   {slot.category.description && (
@@ -333,7 +333,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                     iconClassName="h-3.5 w-3.5 shrink-0 text-bush dark:text-emerald-400"
                   />
 
-                  <div className="mt-auto border-t border-fog pt-4 dark:border-white/10">
+                  <div className="mt-auto pt-4">
                     <div className="flex items-end justify-between gap-2">
                       <div>
                         {hasDiscount ? (
@@ -341,7 +341,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                             <p className="price-mono text-xs text-stone line-through dark:text-slate-400">
                               {formatNZD(beforeDiscount)}
                             </p>
-                            <p className="price-mono text-xl font-bold text-[#0F1217] dark:text-[#46D60C]">
+                            <p className="text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">
                               {formatNZD(pricing.total)}{" "}
                               <span className="text-xs font-normal text-stone dark:text-slate-300">NZD</span>
                             </p>
@@ -350,7 +350,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                             </span>
                           </div>
                         ) : (
-                          <p className="price-mono text-xl font-bold text-[#0F1217] dark:text-[#F3F6FA]">
+                          <p className="text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">
                             {formatNZD(pricing.total)}{" "}
                             <span className="text-xs font-normal text-stone dark:text-slate-300">NZD</span>
                           </p>

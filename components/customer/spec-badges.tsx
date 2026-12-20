@@ -108,7 +108,7 @@ export function SpecBadges({
     <div className={className}>
       <span className={pillClassName}>
         <SeatIcon className={iconClassName} />
-        <span>{seats} seats</span>
+        <span>{seats}</span>
       </span>
       <span className={pillClassName}>
         <TransmissionIcon className={iconClassName} />

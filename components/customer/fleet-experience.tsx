@@ -351,12 +351,12 @@ export function FleetExperience({
                         <div>
                           <Link
                             href={`/fleet/${cat.slug}`}
-                            className="font-display text-lg font-semibold text-ink hover:text-rust"
+                            className="font-display text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA] hover:underline"
                           >
                             {formatCategoryNameAllCaps(cat.name)}
                           </Link>
                           <p className="mt-0.5 text-[11px] text-stone">
-                            Or Similar Vehicle
+                            *Or Similar Vehicle
                           </p>
                         </div>
                       </div>
@@ -380,10 +380,10 @@ export function FleetExperience({
                         </p>
                       )}
 
-                      <div className="mt-auto border-t border-fog pt-4">
+                      <div className="mt-auto pt-4">
                         <div className="flex items-baseline justify-between">
                           <span className="text-xs text-stone">From</span>
-                          <p className="price-mono text-xl font-semibold text-ink">
+                          <p className="font-display text-lg font-bold text-[#0B3048] dark:text-[#F2F0EA]">
                             {formatNZD(cat.defaultDailyRate)}
                             <span className="text-xs font-normal text-stone">/day</span>
                           </p>
