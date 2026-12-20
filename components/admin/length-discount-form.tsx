@@ -1,8 +1,16 @@
 "use client";
 
+import { ValueStepper } from "@/components/admin/value-stepper";
+
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveLengthDiscountAction } from "@/app/(admin)/admin/(shell)/settings/discount-actions";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
+
+const TYPE_OPTIONS: readonly DropdownOption[] = [
+  { value: "Percent", label: "Percent (%)" },
+  { value: "Fixed", label: "Fixed ($ NZD)" },
+];
 
 type Tier = { minDays: number; type: "Fixed" | "Percent"; value: number };
 
@@ -122,10 +130,10 @@ export function LengthDiscountForm({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl border transition-all ${
+      className={`${expanded ? "overflow-visible" : "overflow-hidden"} rounded-2xl border transition-all ${
         expanded
           ? "border-[#0B3048]/30 bg-white shadow-[0_12px_28px_-12px_rgba(11,48,72,0.18)]"
-          : "border-[#0B3048]/15 bg-white shadow-2xs hover:border-[#0B3048]/30"
+          : "border-[#0B3048]/15 bg-white hover:border-[#0B3048]/30"
       }`}
     >
       {/* Collapsible Summary Header */}
@@ -186,7 +194,7 @@ export function LengthDiscountForm({
                 type="checkbox"
                 checked={active}
                 onChange={(e) => setActive(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-fog accent-[#0B3048]"
+                className="h-3.5 w-3.5 rounded border-[#0B3048]/15 accent-[#0B3048]"
               />
               <span>Enabled</span>
             </label>
@@ -202,31 +210,26 @@ export function LengthDiscountForm({
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0B3048]/75">
                     Min Days
                   </label>
-                  <input
-                    type="number"
+                  <ValueStepper
+                    value={tier.minDays}
+                    onChange={(val) => updateTier(i, { minDays: val })}
                     min={1}
                     max={365}
-                    value={tier.minDays}
-                    onChange={(e) =>
-                      updateTier(i, { minDays: Math.max(1, Number(e.target.value) || 1) })
-                    }
-                    className="h-10 w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none"
+                    step={1}
+                    ariaLabel={`Tier ${i + 1} min days`}
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0B3048]/75">
                     Discount Type
                   </label>
-                  <select
+                  <CustomDropdown
+                size="sm"
                     value={tier.type}
-                    onChange={(e) =>
-                      updateTier(i, { type: e.target.value as "Fixed" | "Percent" })
-                    }
-                    className="h-10 w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none"
-                  >
-                    <option value="Percent">Percent (%)</option>
-                    <option value="Fixed">Fixed ($ NZD)</option>
-                  </select>
+                    onChange={(val) => updateTier(i, { type: val as "Fixed" | "Percent" })}
+                    options={TYPE_OPTIONS}
+                    ariaLabel={`Tier ${i + 1} discount type`}
+                  />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0B3048]/75">

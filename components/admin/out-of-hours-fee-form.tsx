@@ -46,13 +46,13 @@ export function OutOfHoursFeeForm({
 
   return (
     <>
-      <form onSubmit={openConfirm} className="space-y-4 rounded-2xl border border-fog bg-bone/40 p-5">
+      <form onSubmit={openConfirm} className="space-y-4 rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-5">
         <p className="eyebrow">OUT-OF-HOURS FEE</p>
         <p className="text-xs text-stone">
           Charged once per OOH event (pickup and/or return outside business hours).
         </p>
 
-        <div className="rounded-xl border border-fog bg-white p-4">
+        <div className="rounded-xl border border-[#0B3048]/15 bg-white p-4">
           <label className="mb-1.5 block text-xs font-semibold text-stone">Fee per event (NZD)</label>
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-stone">$</span>
@@ -65,7 +65,7 @@ export function OutOfHoursFeeForm({
                 setSuccess(false);
                 setFee(parseFloat(e.target.value) || 0);
               }}
-              className="w-36 rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink price-mono"
+              className="w-36 rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink price-mono"
             />
           </div>
         </div>
@@ -81,14 +81,14 @@ export function OutOfHoursFeeForm({
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+        <div className="flex items-center justify-between gap-4 border-t border-[#0B3048]/15 pt-4">
           <p className="text-xs text-stone">
-            {isDirty ? "1 fee change pending" : "No changes to save"}
+            
           </p>
           <button
             type="submit"
             disabled={pending || !isDirty}
-            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2.5 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] transition-colors hover:bg-[#0B3048]-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Saving..." : "Save changes"}
           </button>
@@ -97,13 +97,13 @@ export function OutOfHoursFeeForm({
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-full max-w-md rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+        className="m-auto w-full max-w-md rounded-2xl border border-[#0B3048]/15 bg-white p-6 shadow-xl backdrop:bg-ink/50"
       >
-        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <p className="eyebrow text-[#0B3048]">CONFIRM CHANGES</p>
         <h2 className="mt-1 font-display text-lg font-semibold text-ink">
           Save out-of-hours fee?
         </h2>
-        <div className="mt-3 rounded-xl border border-fog bg-bone/50 px-3 py-2.5 text-xs">
+        <div className="mt-3 rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3 py-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-ink">Fee per OOH event</span>
             <span className="price-mono text-stone">
@@ -116,7 +116,7 @@ export function OutOfHoursFeeForm({
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="rounded-xl border border-[#0B3048]/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
           >
             Cancel
           </button>
@@ -124,7 +124,7 @@ export function OutOfHoursFeeForm({
             type="button"
             onClick={commit}
             disabled={pending}
-            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] hover:bg-[#0B3048]-dark disabled:opacity-60"
           >
             {pending ? "Saving..." : "Yes, apply changes"}
           </button>

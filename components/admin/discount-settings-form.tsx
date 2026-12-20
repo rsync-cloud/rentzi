@@ -1,8 +1,16 @@
 "use client";
 
+import { ValueStepper } from "@/components/admin/value-stepper";
+
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveDiscountRuleAction } from "@/app/(admin)/admin/(shell)/settings/discount-actions";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
+
+const TYPE_OPTIONS: readonly DropdownOption[] = [
+  { value: "Percent", label: "Percent (%)" },
+  { value: "Fixed", label: "Fixed ($ NZD)" },
+];
 
 type Kind = "EarlyBird" | "LastMinute";
 
@@ -144,10 +152,10 @@ export function DiscountSettingsForm({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl border transition-all ${
+      className={`${expanded ? "overflow-visible" : "overflow-hidden"} rounded-2xl border transition-all ${
         expanded
           ? "border-[#0B3048]/30 bg-white shadow-[0_12px_28px_-12px_rgba(11,48,72,0.18)]"
-          : "border-[#0B3048]/15 bg-white shadow-2xs hover:border-[#0B3048]/30"
+          : "border-[#0B3048]/15 bg-white hover:border-[#0B3048]/30"
       }`}
     >
       {/* Collapsible Summary Header */}
@@ -206,7 +214,7 @@ export function DiscountSettingsForm({
                 type="checkbox"
                 checked={active}
                 onChange={(e) => setActive(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-fog accent-[#0B3048]"
+                className="h-3.5 w-3.5 rounded border-[#0B3048]/15 accent-[#0B3048]"
               />
               <span>Enabled</span>
             </label>
@@ -217,54 +225,53 @@ export function DiscountSettingsForm({
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0B3048]/75">
                 Discount Type
               </label>
-              <select
+              <CustomDropdown
+                size="sm"
                 value={discountType}
-                onChange={(e) => setDiscountType(e.target.value as "Fixed" | "Percent")}
-                className="h-11 w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none focus:ring-2 focus:ring-[#0B3048]/15"
-              >
-                <option value="Percent">Percent (%)</option>
-                <option value="Fixed">Fixed ($ NZD)</option>
-              </select>
+                onChange={(val) => setDiscountType(val as "Fixed" | "Percent")}
+                options={TYPE_OPTIONS}
+                ariaLabel="Discount type"
+              />
             </div>
             <div className="space-y-1.5">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0B3048]/75">
                 Value ({discountType === "Percent" ? "%" : "NZD"})
               </label>
-              <input
-                type="number"
+              <ValueStepper
+                value={Number(valueInput) || 0}
+                onChange={(val) =>
+                  setValueInput(discountType === "Fixed" ? val.toFixed(2) : String(val))
+                }
                 min={0}
                 max={discountType === "Percent" ? 100 : undefined}
-                step={discountType === "Percent" ? "1" : "0.01"}
-                value={valueInput}
-                onChange={(e) => setValueInput(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none focus:ring-2 focus:ring-[#0B3048]/15"
+                step={discountType === "Percent" ? 1 : 5}
+                decimals={discountType === "Fixed" ? 2 : 0}
+                ariaLabel={discountType === "Percent" ? "Discount percentage" : "Discount amount in NZD"}
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0B3048]/75">
-              {isLastMinute ? "Max Hours Before Pickup" : "Min Days Ahead"}
+              {type === "LastMinute" ? "Max Hours Before Pickup" : "Min Days Ahead"}
             </label>
-            {isLastMinute ? (
-              <input
-                type="number"
+            {type === "LastMinute" ? (
+              <ValueStepper
+                value={Number(maxHoursBefore) || 0}
+                onChange={(val) => setMaxHoursBefore(val)}
                 min={1}
-                max={240}
+                max={720}
                 step={1}
-                value={maxHoursBefore}
-                onChange={(e) => setMaxHoursBefore(Math.max(1, Number(e.target.value) || 1))}
-                className="h-11 w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none focus:ring-2 focus:ring-[#0B3048]/15"
+                ariaLabel="Max hours before pickup"
               />
             ) : (
-              <input
-                type="number"
+              <ValueStepper
+                value={Number(minDaysAhead) || 0}
+                onChange={(val) => setMinDaysAhead(val)}
                 min={1}
                 max={365}
                 step={1}
-                value={minDaysAhead}
-                onChange={(e) => setMinDaysAhead(Math.max(1, Number(e.target.value) || 1))}
-                className="h-11 w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 text-xs font-semibold text-[#0B3048] focus:border-[#0B3048] focus:outline-none focus:ring-2 focus:ring-[#0B3048]/15"
+                ariaLabel="Min days ahead"
               />
             )}
           </div>

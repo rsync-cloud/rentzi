@@ -172,15 +172,19 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <header className="rounded-2xl border border-fog bg-white p-5 shadow-2xs">
+      <header className="rounded-2xl border border-white/10 bg-gradient-to-r from-[#0B3048] via-[#0C3C57] to-[#0E5468] p-6 text-white shadow-[0_14px_34px_-16px_rgba(11,48,72,0.5)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="eyebrow">ADMIN SETTINGS</p>
-          <span className="rounded-full border border-bush/30 bg-bush/10 px-3 py-0.5 text-[11px] font-semibold text-bush">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+            Admin Settings
+          </p>
+          <span className="rounded-full bg-[#B9F12F] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B3048]">
             Super Admin
           </span>
         </div>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink md:text-3xl">Business settings</h1>
-        <p className="mt-1.5 text-sm text-stone">
+        <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+          Business settings
+        </h1>
+        <p className="mt-1.5 text-sm text-white/75">
           All changes are audit-logged and apply immediately to new bookings.
         </p>
       </header>
@@ -198,54 +202,74 @@ export default async function SettingsPage() {
         }}
         discounts={
           <>
-            <p className="text-sm text-stone">
-              Only one discount applies per booking - the one with the highest value wins.
-            </p>
+            <div className="flex flex-col gap-1.5 rounded-2xl border border-[#0B3048]/15 bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-5 py-4 text-white shadow-2xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex h-2 w-2 rounded-full bg-[#B9F12F]" />
+                <h2 className="text-sm font-extrabold tracking-tight text-white">
+                  Automatic Booking Discounts
+                </h2>
+                <span className="rounded-full bg-[#B9F12F] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B3048]">
+                  Highest Value Wins
+                </span>
+              </div>
+              <p className="text-xs font-medium text-white/85">
+                All 9 discounts below are applied automatically with no promo code required. Only one discount applies per booking — the one with the highest value wins.
+              </p>
+            </div>
+
             <div className="space-y-3">
               <div>
-                <h3 className="text-sm font-bold text-[#0B3048]">Automatic Booking Discounts</h3>
+                <h3 className="text-sm font-bold text-[#0B3048]">Multi-Day Rental Discount</h3>
                 <p className="text-xs text-stone">
-                  Standard lead-time and multi-day rental discounts applied automatically.
+                  Automatic tiered discounts based on total rental length.
                 </p>
               </div>
-              <div className="grid items-start gap-4 md:grid-cols-2">
-              <DiscountSettingsForm
-                key={`lm-${JSON.stringify({ active: lastMinuteRule.active, config: lastMinuteRule.config })}`}
-                type="LastMinute"
+              <LengthDiscountForm
+                key={`length-${JSON.stringify({ active: lengthRule?.active, tiers: lengthTiers })}`}
                 initial={{
-                  active: lastMinuteRule.active,
-                  discountType: lastMinuteRule.config?.type ?? "Percent",
-                  value: lastMinuteRule.config?.value ?? 500,
-                  maxHoursBefore: lastMinuteRule.config?.maxHoursBefore ?? 48,
-                }}
-              />
-              <DiscountSettingsForm
-                key={`eb-${JSON.stringify({ active: earlyBirdRule.active, config: earlyBirdRule.config })}`}
-                type="EarlyBird"
-                initial={{
-                  active: earlyBirdRule.active,
-                  discountType: earlyBirdRule.config?.type ?? "Percent",
-                  value: earlyBirdRule.config?.value ?? 1000,
-                  minDaysAhead: earlyBirdRule.config?.minDaysAhead ?? 30,
+                  active: lengthRule?.active ?? false,
+                  tiers:
+                    lengthTiers.length > 0
+                      ? lengthTiers
+                      : [
+                          { minDays: 4, type: "Percent", value: 10 },
+                          { minDays: 7, type: "Percent", value: 15 },
+                          { minDays: 14, type: "Percent", value: 20 },
+                          { minDays: 28, type: "Percent", value: 25 },
+                        ],
                 }}
               />
             </div>
-            <LengthDiscountForm
-              key={`length-${JSON.stringify({ active: lengthRule?.active, tiers: lengthTiers })}`}
-              initial={{
-                active: lengthRule?.active ?? false,
-                tiers:
-                  lengthTiers.length > 0
-                    ? lengthTiers
-                    : [
-                        { minDays: 4, type: "Percent", value: 10 },
-                        { minDays: 7, type: "Percent", value: 15 },
-                        { minDays: 14, type: "Percent", value: 20 },
-                        { minDays: 28, type: "Percent", value: 25 },
-                      ],
-              }}
-            />
 
+            <div className="space-y-3 border-t border-fog pt-4">
+              <div>
+                <h3 className="text-sm font-bold text-[#0B3048]">Lead-Time Discounts</h3>
+                <p className="text-xs text-stone">
+                  Automatic discounts for short-notice or advance bookings.
+                </p>
+              </div>
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                <DiscountSettingsForm
+                  key={`lm-${JSON.stringify({ active: lastMinuteRule.active, config: lastMinuteRule.config })}`}
+                  type="LastMinute"
+                  initial={{
+                    active: lastMinuteRule.active,
+                    discountType: lastMinuteRule.config?.type ?? "Percent",
+                    value: lastMinuteRule.config?.value ?? 500,
+                    maxHoursBefore: lastMinuteRule.config?.maxHoursBefore ?? 48,
+                  }}
+                />
+                <DiscountSettingsForm
+                  key={`eb-${JSON.stringify({ active: earlyBirdRule.active, config: earlyBirdRule.config })}`}
+                  type="EarlyBird"
+                  initial={{
+                    active: earlyBirdRule.active,
+                    discountType: earlyBirdRule.config?.type ?? "Percent",
+                    value: earlyBirdRule.config?.value ?? 1000,
+                    minDaysAhead: earlyBirdRule.config?.minDaysAhead ?? 30,
+                  }}
+                />
+              </div>
             </div>
 
             <div className="space-y-3 pt-4 border-t border-fog">
@@ -313,6 +337,10 @@ export default async function SettingsPage() {
                 Business hours are not configured. Defaults are pre-populated below - review and save to activate.
               </p>
             )}
+            <OutOfHoursFeeForm
+              key={`ooh-${JSON.stringify(ooh?.valueJson)}`}
+              initialFeeCents={oohFeeCents}
+            />
             <BusinessHoursForm
               key={`hours-${JSON.stringify(businessHoursJson)}`}
               initialHours={
@@ -339,10 +367,6 @@ export default async function SettingsPage() {
                       },
                     }
               }
-            />
-            <OutOfHoursFeeForm
-              key={`ooh-${JSON.stringify(ooh?.valueJson)}`}
-              initialFeeCents={oohFeeCents}
             />
           </>
         }

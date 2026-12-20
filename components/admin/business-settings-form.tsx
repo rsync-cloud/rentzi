@@ -99,13 +99,13 @@ export function BusinessHoursForm({
       <form onSubmit={openConfirm} className="space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
         {Object.entries(hours).map(([loc]) => (
-          <section key={loc} className="rounded-2xl border border-fog bg-bone/40 p-5">
+          <section key={loc} className="rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-4">
             <p className="eyebrow">{loc.toUpperCase()}</p>
             <div className="mt-3 space-y-2.5">
               {DAYS.map((day) => (
                 <div
                   key={day}
-                  className="grid grid-cols-1 items-center gap-2 rounded-xl border border-fog bg-white p-2.5 sm:grid-cols-[120px_1fr_1fr]"
+                  className="grid grid-cols-1 items-center gap-2 rounded-xl border border-[#0B3048]/10 bg-white px-3 py-1.5 sm:grid-cols-[88px_1fr_1fr]"
                 >
                   <span className="text-xs font-semibold text-ink">{DAY_LABEL[day]}</span>
                   <TimePicker
@@ -128,24 +128,24 @@ export function BusinessHoursForm({
         </div>
 
         {error && (
-          <p className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950">
+          <p className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-1.5 text-xs font-medium text-rose-950">
             {error}
           </p>
         )}
         {success && (
-          <p className="rounded-xl border border-emerald-400 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-950">
+          <p className="rounded-xl border border-emerald-400 bg-emerald-50 px-3.5 py-1.5 text-xs font-medium text-emerald-950">
             Saved. Changes are live.
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+        <div className="flex items-center justify-between gap-4 border-t border-[#0B3048]/15 pt-4">
           <p className="text-xs text-stone">
-            {isDirty ? `${changes.length} time slot change${changes.length === 1 ? "" : "s"} pending` : "No changes to save"}
+            {isDirty ? `${changes.length} time slot change${changes.length === 1 ? "" : "s"} pending` : ""}
           </p>
           <button
             type="submit"
             disabled={pending || !isDirty}
-            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-[#B9F12F] px-5 py-1.5 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] transition-colors hover:bg-[#0B3048]-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Saving..." : "Save changes"}
           </button>
@@ -154,13 +154,13 @@ export function BusinessHoursForm({
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-full max-w-lg rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+        className="m-auto w-full max-w-lg rounded-2xl border border-[#0B3048]/15 bg-white p-6 shadow-xl backdrop:bg-ink/50"
       >
-        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <p className="eyebrow text-[#0B3048]">CONFIRM CHANGES</p>
         <h2 className="mt-1 font-display text-lg font-semibold text-ink">
           Save business hours ({changes.length})?
         </h2>
-        <ul className="mt-3 max-h-60 divide-y divide-fog/70 overflow-y-auto rounded-xl border border-fog bg-bone/50 px-3 text-xs">
+        <ul className="mt-3 max-h-60 divide-y divide-fog/70 overflow-y-auto rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3 text-xs">
           {changes.map((c) => (
             <li key={c.label} className="flex items-center justify-between gap-2 py-2">
               <span className="font-medium text-ink">{c.label}</span>
@@ -174,7 +174,7 @@ export function BusinessHoursForm({
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="rounded-xl border border-[#0B3048]/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
           >
             Cancel
           </button>
@@ -182,7 +182,7 @@ export function BusinessHoursForm({
             type="button"
             onClick={commit}
             disabled={pending}
-            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] hover:bg-[#0B3048]-dark disabled:opacity-60"
           >
             {pending ? "Saving..." : "Yes, apply changes"}
           </button>

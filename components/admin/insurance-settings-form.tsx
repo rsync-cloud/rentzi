@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveInsuranceTiersAction } from "@/app/(admin)/admin/(shell)/settings/insurance-actions";
 import { formatNZD } from "@/lib/format";
@@ -57,6 +57,9 @@ export function InsuranceSettingsForm({
   const [drafts, setDrafts] = useState<DraftTier[]>(() =>
     initialTiers.map((t, i) => toDraft(t, i)),
   );
+  const [baselineJson, setBaselineJson] = useState(() => JSON.stringify(initialTiers.map((t, i) => toDraft(t, i))));
+  const [insConfirmOpen, setInsConfirmOpen] = useState(false);
+
   const [status, setStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -128,8 +131,30 @@ export function InsuranceSettingsForm({
     });
   }
 
+  const isInsuranceDirty = useMemo(() => JSON.stringify(drafts) !== baselineJson, [drafts, baselineJson]);
+  const insuranceChanges = useMemo(() => {
+    const before: DraftTier[] = JSON.parse(baselineJson);
+    const beforeMap = new Map(before.map((t) => [t.key, t]));
+    const out: string[] = [];
+    for (const t of drafts) {
+      const prev = beforeMap.get(t.key);
+      if (!prev) {
+        out.push(`Added tier: ${t.name || "Untitled"} (${t.priceDollars}/day)`);
+      } else {
+        if (prev.name !== t.name) out.push(`Tier name: ${prev.name} → ${t.name}`);
+        if (prev.active !== t.active) out.push(`${t.name}: ${prev.active ? "Active" : "Inactive"} → ${t.active ? "Active" : "Inactive"}`);
+        if (prev.popular !== t.popular) out.push(`${t.name}: ${t.popular ? "Marked as Popular" : "Removed Popular badge"}`);
+        if (prev.priceDollars !== t.priceDollars) out.push(`${t.name} rate: ${prev.priceDollars}/day → ${t.priceDollars}/day`);
+        if (prev.excessDollars !== t.excessDollars) out.push(`${t.name} excess: ${prev.excessDollars} → ${t.excessDollars}`);
+        if (prev.bondDollars !== t.bondDollars) out.push(`${t.name} bond: ${prev.bondDollars} → ${t.bondDollars}`);
+        if (prev.inclusionsText !== t.inclusionsText) out.push(`${t.name}: inclusions updated`);
+      }
+    }
+    return out;
+  }, [drafts, baselineJson]);
+
   return (
-    <form onSubmit={handleSave} className="space-y-6">
+    <form onSubmit={(e) => { e.preventDefault(); if (!isInsuranceDirty || pending) return; setInsConfirmOpen(true); }} className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-semibold text-ink">Insurance Cover Tiers</h2>
@@ -140,7 +165,7 @@ export function InsuranceSettingsForm({
         <button
           type="button"
           onClick={addTier}
-          className="rounded-xl border border-fog bg-bone/70 px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:border-stone hover:bg-bone"
+          className="rounded-xl border border-[#0B3048]/15 bg-white/70 px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:border-stone hover:bg-[#ECEEF3]"
         >
           + Add cover tier
         </button>
@@ -162,12 +187,12 @@ export function InsuranceSettingsForm({
               className={`flex flex-col rounded-2xl border p-4 transition-colors ${
                 tier.active
                   ? tier.popular
-                    ? "border-rust/60 bg-rust/[0.02]"
-                    : "border-fog bg-white"
-                  : "border-fog/70 bg-bone/50 opacity-75"
+                    ? "border-[#0B3048]/40 bg-[#0B3048]/[0.02]"
+                    : "border-[#0B3048]/15 bg-white"
+                  : "border-[#0B3048]/10 bg-[#FAFBFD] opacity-75"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-fog/80 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0B3048]/15/80 pb-3">
                 <span className="eyebrow">TIER 0{index + 1}</span>
                 <div className="flex items-center gap-3">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink">
@@ -177,7 +202,7 @@ export function InsuranceSettingsForm({
                       checked={tier.popular}
                       disabled={!tier.active}
                       onChange={() => updateDraft(tier.key, { popular: true })}
-                      className="accent-rust"
+                      className="accent-[#0B3048]"
                     />
                     <span>Most chosen</span>
                   </label>
@@ -213,7 +238,7 @@ export function InsuranceSettingsForm({
                     value={tier.name}
                     onChange={(e) => updateDraft(tier.key, { name: e.target.value })}
                     placeholder="e.g. Full Cover"
-                    className="mt-1 w-full rounded-xl border border-fog bg-white px-3 py-2 text-sm font-semibold text-ink focus:border-rust focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm font-semibold text-ink focus:border-[#0B3048] focus:outline-none"
                   />
                 </div>
 
@@ -229,7 +254,7 @@ export function InsuranceSettingsForm({
                       required
                       value={tier.priceDollars}
                       onChange={(e) => updateDraft(tier.key, { priceDollars: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-fog bg-white px-2.5 py-2 font-mono text-xs font-semibold text-ink focus:border-rust focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-[#0B3048]/15 bg-white px-2.5 py-2 font-mono text-xs font-semibold text-ink focus:border-[#0B3048] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -243,7 +268,7 @@ export function InsuranceSettingsForm({
                       required
                       value={tier.excessDollars}
                       onChange={(e) => updateDraft(tier.key, { excessDollars: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-fog bg-white px-2.5 py-2 font-mono text-xs font-semibold text-ink focus:border-rust focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-[#0B3048]/15 bg-white px-2.5 py-2 font-mono text-xs font-semibold text-ink focus:border-[#0B3048] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -257,7 +282,7 @@ export function InsuranceSettingsForm({
                       required
                       value={tier.bondDollars}
                       onChange={(e) => updateDraft(tier.key, { bondDollars: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-fog bg-white px-2.5 py-2 font-mono text-xs font-semibold text-ink focus:border-rust focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-[#0B3048]/15 bg-white px-2.5 py-2 font-mono text-xs font-semibold text-ink focus:border-[#0B3048] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -271,13 +296,13 @@ export function InsuranceSettingsForm({
                     value={tier.inclusionsText}
                     onChange={(e) => updateDraft(tier.key, { inclusionsText: e.target.value })}
                     placeholder={"Zero excess\nNo bond\nWindscreen\nTheft\nFire"}
-                    className="mt-1 w-full rounded-xl border border-fog bg-white p-2.5 text-xs leading-relaxed text-ink focus:border-rust focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#0B3048]/15 bg-white p-2.5 text-xs leading-relaxed text-ink focus:border-[#0B3048] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Live Customer Card Preview */}
-              <div className="mt-4 rounded-xl border border-fog/90 bg-bone/60 p-3">
+              <div className="mt-4 rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
                   Customer card preview
                 </p>
@@ -286,7 +311,7 @@ export function InsuranceSettingsForm({
                     {tier.name || "Untitled Tier"}
                   </p>
                   {tier.popular && tier.active && (
-                    <span className="eyebrow text-[10px] text-rust">MOST CHOSEN</span>
+                    <span className="eyebrow text-[10px] text-[#0B3048]">MOST CHOSEN</span>
                   )}
                 </div>
                 <p className="mt-0.5 font-mono text-sm font-semibold text-ink">
@@ -321,15 +346,53 @@ export function InsuranceSettingsForm({
         </p>
       )}
 
-      <div className="flex items-center justify-end gap-3 border-t border-fog pt-4">
+      <div className="flex items-center justify-end gap-3 border-t border-[#0B3048]/15 pt-4">
         <button
           type="submit"
-          disabled={pending}
-          className="rounded-full bg-rust px-6 py-2.5 text-sm font-semibold text-white shadow-2xs transition-opacity hover:opacity-95 disabled:opacity-60"
+          disabled={!isInsuranceDirty || pending}
+          className="rounded-xl bg-[#B9F12F] px-6 py-2.5 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] transition-opacity hover:opacity-95 disabled:opacity-60"
         >
           {pending ? "Saving..." : "Save insurance cover"}
         </button>
       </div>
+      {insConfirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B3048]/50 p-4 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#0B3048]/15 bg-white p-6 shadow-2xl">
+            <h3 className="text-base font-extrabold text-[#0B3048]">
+              Save Insurance Cover ({insuranceChanges.length})?
+            </h3>
+            <ul className="max-h-60 space-y-1.5 overflow-y-auto rounded-xl border border-[#0B3048]/10 bg-[#FAFBFD] p-3.5 text-xs text-[#0B3048]">
+              {insuranceChanges.map((c, idx) => (
+                <li key={idx} className="font-medium">• {c}</li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setInsConfirmOpen(false)}
+                className="inline-flex h-9 items-center rounded-xl border border-[#0B3048]/15 bg-white px-4 text-xs font-bold text-[#0B3048] hover:bg-[#ECEEF3]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInsConfirmOpen(false);
+                  setBaselineJson(JSON.stringify(drafts));
+                  void handleSave({ preventDefault() {} } as React.FormEvent<HTMLFormElement>);
+                }}
+                className="inline-flex h-9 items-center rounded-xl bg-[#B9F12F] px-4 text-xs font-extrabold text-[#0B3048] hover:bg-[#C7F64B]"
+              >
+                Confirm &amp; Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

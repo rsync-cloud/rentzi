@@ -14,6 +14,7 @@ export function CustomDropdown({
   options,
   placeholder = "Select...",
   ariaLabel,
+  size = "md",
   hasError = false,
   showLocationPin = false,
   required = false,
@@ -27,6 +28,7 @@ export function CustomDropdown({
   hasError?: boolean;
   showLocationPin?: boolean;
   required?: boolean;
+  size?: "sm" | "md";
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -74,7 +76,7 @@ export function CustomDropdown({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`neu-picker-trigger flex h-14 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
+        className={`neu-picker-trigger flex ${size === "sm" ? "h-10" : "h-14"} w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs transition-all focus:outline-none focus:ring-2 focus:ring-[#0B3048]/30 ${
           hasError
             ? "border-error bg-white text-[#0B3048] focus:border-error focus:ring-error/25"
             : open

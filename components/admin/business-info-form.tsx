@@ -84,13 +84,13 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
 
   return (
     <>
-      <form onSubmit={openConfirm} className="space-y-4 rounded-2xl border border-fog bg-bone/40 p-5">
+      <form onSubmit={openConfirm} className="space-y-4 rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-5">
         <p className="eyebrow">BUSINESS INFO</p>
         <p className="text-xs text-stone">
           Shown on receipts, invoices, cancellation emails, and used for staff notifications.
         </p>
 
-        <div className="rounded-xl border border-fog bg-white p-4 space-y-4">
+        <div className="rounded-xl border border-[#0B3048]/15 bg-white p-4 space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-stone">Business name</label>
             <input
@@ -102,7 +102,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
               }}
               maxLength={120}
               placeholder="Rentzi Limited"
-              className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink"
+              className="w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink"
             />
           </div>
 
@@ -118,7 +118,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
                 }}
                 maxLength={40}
                 placeholder="123-456-789"
-                className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink price-mono"
+                className="w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink price-mono"
               />
               <p className="mt-1 text-[11px] text-stone">Shown in receipt and invoice footers.</p>
             </div>
@@ -134,7 +134,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
                   setSuccess(false);
                   setGstRatePercent(parseFloat(e.target.value) || 0);
                 }}
-                className="w-full max-w-36 rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink price-mono"
+                className="w-full max-w-36 rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink price-mono"
               />
               <p className="mt-1 text-[11px] text-stone">NZ standard is 15%.</p>
             </div>
@@ -152,7 +152,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
                 }}
                 maxLength={254}
                 placeholder="hello@rentzi.co.nz"
-                className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink"
+                className="w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink"
               />
               <p className="mt-1 text-[11px] text-stone">Displayed publicly on the contact page.</p>
             </div>
@@ -167,7 +167,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
                 }}
                 maxLength={20}
                 placeholder="09 555 0100"
-                className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink price-mono"
+                className="w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink price-mono"
               />
             </div>
           </div>
@@ -185,7 +185,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
               }}
               maxLength={254}
               placeholder="owner@rentzi.co.nz"
-              className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink"
+              className="w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink"
             />
             <p className="mt-1 text-[11px] text-stone">
               Staff email notifications go here. Leave empty to disable.
@@ -204,16 +204,16 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+        <div className="flex items-center justify-between gap-4 border-t border-[#0B3048]/15 pt-4">
           <p className="text-xs text-stone">
             {isDirty
               ? `${changes.length} change${changes.length === 1 ? "" : "s"} pending`
-              : "No changes to save"}
+              : ""}
           </p>
           <button
             type="submit"
             disabled={pending || !isDirty}
-            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2.5 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] transition-colors hover:bg-[#0B3048]-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Saving..." : "Save changes"}
           </button>
@@ -222,13 +222,13 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-full max-w-lg rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+        className="m-auto w-full max-w-lg rounded-2xl border border-[#0B3048]/15 bg-white p-6 shadow-xl backdrop:bg-ink/50"
       >
-        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <p className="eyebrow text-[#0B3048]">CONFIRM CHANGES</p>
         <h2 className="mt-1 font-display text-lg font-semibold text-ink">
           Save business details ({changes.length})?
         </h2>
-        <ul className="mt-3 divide-y divide-fog/70 rounded-xl border border-fog bg-bone/50 px-3 text-xs">
+        <ul className="mt-3 divide-y divide-fog/70 rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3 text-xs">
           {changes.map((c) => (
             <li key={c.label} className="flex items-center justify-between gap-2 py-2">
               <span className="font-medium text-ink">{c.label}</span>
@@ -242,7 +242,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="rounded-xl border border-[#0B3048]/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
           >
             Cancel
           </button>
@@ -250,7 +250,7 @@ export function BusinessInfoForm({ initial }: { initial: Initial }) {
             type="button"
             onClick={commit}
             disabled={pending}
-            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] hover:bg-[#0B3048]-dark disabled:opacity-60"
           >
             {pending ? "Saving..." : "Yes, apply changes"}
           </button>

@@ -1,5 +1,7 @@
 "use client";
 
+import { ValueStepper } from "@/components/admin/value-stepper";
+
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveOperationalSettingsAction } from "@/app/(admin)/admin/(shell)/settings/operational-actions";
@@ -131,7 +133,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
       <form onSubmit={openConfirm} className="space-y-5">
         <p className="eyebrow">OPERATIONAL SETTINGS</p>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Booking hold time (minutes)" hint="Default: 15 min." value={holdMinutes} onChange={setHoldMinutes} min={1} max={120} />
           <Field label="Resume link expiry (hours)" hint="Default: 24 hrs." value={resumeHours} onChange={setResumeHours} min={1} max={720} />
           <Field label="One-way fee (NZD)" hint="Default: $75." value={oneWayFee} onChange={setOneWayFee} min={0} step={0.01} prefix="$" />
@@ -141,9 +143,9 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           <Field label="Return grace period (minutes)" hint="Late buffer before extra day. Default: 59." value={gracePeriodMinutes} onChange={setGracePeriodMinutes} min={0} max={240} />
         </div>
 
-        <div className="rounded-2xl border border-fog bg-bone/40 p-4 space-y-4">
+        <div className="rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-4 space-y-3">
           <p className="eyebrow">RESERVATION &amp; DEPOSIT</p>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Deposit percentage (%)" hint="Upfront share to lock booking. Default: 20." value={depositPercent} onChange={setDepositPercent} min={0} max={100} step={5} />
             <Field label="Reservation expiry (hours)" hint="Unpaid hold duration. Default: 24." value={reservationExpiryHours} onChange={setReservationExpiryHours} min={1} max={168} />
           </div>
@@ -152,7 +154,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
               type="checkbox"
               checked={strictReservationMode}
               onChange={(e) => setStrictReservationMode(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded-sm border border-fog"
+              className="mt-0.5 h-4 w-4 rounded border-[#0B3048]/30 accent-[#0B3048]"
             />
             <span>
               <span className="block text-xs font-semibold text-ink">Strict reservation mode</span>
@@ -163,14 +165,14 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           </label>
         </div>
 
-        <div className="rounded-2xl border border-fog bg-bone/40 p-4">
+        <div className="rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-5">
           <p className="eyebrow mb-2">CANCELLATION &amp; REFUNDS</p>
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
               checked={autoRefundOnCustomerCancel}
               onChange={(e) => setAutoRefundOnCustomerCancel(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded-sm border border-fog"
+              className="mt-0.5 h-4 w-4 rounded border-[#0B3048]/30 accent-[#0B3048]"
             />
             <span>
               <span className="block text-xs font-semibold text-ink">Auto-refund on customer cancellation</span>
@@ -181,9 +183,9 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           </label>
         </div>
 
-        <div className="rounded-2xl border border-fog bg-bone/40 p-4 space-y-3">
+        <div className="rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-4 space-y-2.5">
           <p className="eyebrow">SEARCH TIME RANGE</p>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="searchTimeMin" className="mb-1.5 block text-xs font-semibold text-stone">
                 Earliest allowed time
@@ -222,14 +224,14 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+        <div className="flex items-center justify-between gap-3 border-t border-[#0B3048]/15 pt-4">
           <p className="text-xs text-stone">
-            {isDirty ? `${changes.length} setting change${changes.length === 1 ? "" : "s"} pending` : "No changes to save"}
+            {isDirty ? `${changes.length} setting change${changes.length === 1 ? "" : "s"} pending` : ""}
           </p>
           <button
             type="submit"
             disabled={pending || !isDirty}
-            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-[#B9F12F] px-5 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] transition-all hover:bg-[#C7F64B] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Saving..." : "Save changes"}
           </button>
@@ -238,13 +240,13 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-full max-w-lg rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+        className="m-auto w-full max-w-lg rounded-2xl border border-[#0B3048]/15 bg-white p-6 shadow-2xl backdrop:bg-[#0B3048]/50 backdrop:backdrop-blur-[2px]"
       >
-        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <p className="eyebrow text-[#0B3048]">CONFIRM CHANGES</p>
         <h2 className="mt-1 font-display text-lg font-semibold text-ink">
           Save operational settings ({changes.length})?
         </h2>
-        <ul className="mt-3 max-h-64 divide-y divide-fog/70 overflow-y-auto rounded-xl border border-fog bg-bone/50 px-3 text-xs">
+        <ul className="mt-3 max-h-64 divide-y divide-[#0B3048]/10 overflow-y-auto rounded-xl border border-[#0B3048]/10 bg-[#FAFBFD] px-3.5 text-xs text-[#0B3048]">
           {changes.map((c) => (
             <li key={c.label} className="flex items-center justify-between gap-2 py-2">
               <span className="font-medium text-ink">{c.label}</span>
@@ -258,7 +260,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-[#0B3048]/15 bg-white px-4 text-xs font-bold text-[#0B3048] hover:bg-[#ECEEF3]"
           >
             Cancel
           </button>
@@ -266,7 +268,7 @@ export function OperationalSettingsForm({ initial }: { initial: Initial }) {
             type="button"
             onClick={commit}
             disabled={pending}
-            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+            className="inline-flex h-9 items-center justify-center rounded-xl bg-[#B9F12F] px-4 text-xs font-extrabold text-[#0B3048] transition-all hover:bg-[#C7F64B] disabled:opacity-50"
           >
             {pending ? "Saving..." : "Yes, apply changes"}
           </button>
@@ -300,15 +302,13 @@ function Field({
       <label className="mb-1.5 block text-xs font-semibold text-stone">{label}</label>
       <div className="flex items-center gap-2">
         {prefix && <span className="text-sm font-medium text-stone">{prefix}</span>}
-        <input
-          type="number"
-          min={min}
-          max={max}
-          step={step ?? 1}
-          value={value}
-          onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
-          className="w-full max-w-36 rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink price-mono"
-        />
+        <ValueStepper
+      value={Number(value) || 0}
+      onChange={(next) => onChange(next)}
+      min={0}
+      step={1}
+      ariaLabel={label ?? "Operational value"}
+    />
       </div>
       <p className="mt-1 text-[11px] text-stone">{hint}</p>
     </div>

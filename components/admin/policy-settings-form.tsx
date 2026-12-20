@@ -1,5 +1,7 @@
 "use client";
 
+import { ValueStepper } from "@/components/admin/value-stepper";
+
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { savePolicySettingsAction } from "@/app/(admin)/admin/(shell)/settings/actions";
@@ -90,7 +92,7 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
   return (
     <>
       <form onSubmit={openConfirm} className="space-y-6">
-        <section className="rounded-2xl border border-fog bg-bone/40 p-5 space-y-4">
+        <section className="rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-5 space-y-4">
           <div>
             <p className="eyebrow">CANCELLATION POLICY</p>
             <p className="mt-1 text-xs text-stone">
@@ -102,10 +104,10 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
             {tiers.map((tier, idx) => (
               <div
                 key={idx}
-                className="grid grid-cols-1 items-end gap-3 rounded-xl border border-fog bg-white p-3.5 sm:grid-cols-[120px_1fr_1fr]"
+                className="grid grid-cols-1 items-end gap-3 rounded-xl border border-[#0B3048]/15 bg-white p-3.5 sm:grid-cols-[120px_1fr_1fr]"
               >
                 <div className="sm:pb-2">
-                  <span className="rounded-full bg-bone px-2.5 py-1 text-[11px] font-semibold text-ink">
+                  <span className="rounded-xl bg-[#FAFBFD] px-2.5 py-1 text-[11px] font-semibold text-ink">
                     Tier {idx + 1}
                   </span>
                 </div>
@@ -114,16 +116,13 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-stone">
                     Min hours before pickup
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={8760}
-                    step={1}
+                  <ValueStepper
                     value={tier.minHoursBefore}
-                    onChange={(e) =>
-                      updateTier(idx, { minHoursBefore: parseInt(e.target.value, 10) || 0 })
-                    }
-                    className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink price-mono"
+                    onChange={(val) => updateTier(idx, { minHoursBefore: val })}
+                    min={0}
+                    max={720}
+                    step={6}
+                    ariaLabel="Hours before pickup"
                   />
                 </div>
 
@@ -131,16 +130,13 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-stone">
                     Refund %
                   </label>
-                  <input
-                    type="number"
+                  <ValueStepper
+                    value={tier.refundPercent}
+                    onChange={(val) => updateTier(idx, { refundPercent: val })}
                     min={0}
                     max={100}
-                    step={1}
-                    value={tier.refundPercent}
-                    onChange={(e) =>
-                      updateTier(idx, { refundPercent: parseInt(e.target.value, 10) || 0 })
-                    }
-                    className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm text-ink price-mono"
+                    step={5}
+                    ariaLabel="Refund percent"
                   />
                 </div>
               </div>
@@ -152,30 +148,6 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
           </p>
         </section>
 
-        <section className="rounded-2xl border border-fog bg-bone/40 p-5">
-          <p className="eyebrow">QUOTE VALIDITY</p>
-          <div className="mt-3 max-w-xs">
-            <label htmlFor="quoteValidityDays" className="mb-1.5 block text-xs font-semibold text-stone">
-              Valid for (days)
-            </label>
-            <input
-              id="quoteValidityDays"
-              type="number"
-              min={1}
-              max={90}
-              step={1}
-              value={quoteValidityDays}
-              onChange={(e) => {
-                setSuccess(false);
-                setQuoteValidityDays(parseInt(e.target.value, 10) || 7);
-              }}
-              className="w-full rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink price-mono"
-            />
-            <p className="mt-1 text-[11px] text-stone">
-              How long an instant quote generated via /quote stays valid. Default: 7 days.
-            </p>
-          </div>
-        </section>
 
         {error && (
           <p className="rounded-xl border border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-950">
@@ -188,14 +160,14 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+        <div className="flex items-center justify-between gap-4 border-t border-[#0B3048]/15 pt-4">
           <p className="text-xs text-stone">
-            {isDirty ? `${changes.length} policy change${changes.length === 1 ? "" : "s"} pending` : "No changes to save"}
+            {isDirty ? `${changes.length} policy change${changes.length === 1 ? "" : "s"} pending` : ""}
           </p>
           <button
             type="submit"
             disabled={pending || !isDirty}
-            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2.5 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] transition-colors hover:bg-[#0B3048]-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Saving..." : "Save changes"}
           </button>
@@ -204,13 +176,13 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-full max-w-lg rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+        className="m-auto w-full max-w-lg rounded-2xl border border-[#0B3048]/15 bg-white p-6 shadow-xl backdrop:bg-ink/50"
       >
-        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <p className="eyebrow text-[#0B3048]">CONFIRM CHANGES</p>
         <h2 className="mt-1 font-display text-lg font-semibold text-ink">
           Save policy settings ({changes.length})?
         </h2>
-        <ul className="mt-3 max-h-60 divide-y divide-fog/70 overflow-y-auto rounded-xl border border-fog bg-bone/50 px-3 text-xs">
+        <ul className="mt-3 max-h-60 divide-y divide-fog/70 overflow-y-auto rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3 text-xs">
           {changes.map((c) => (
             <li key={c.label} className="flex items-center justify-between gap-2 py-2">
               <span className="font-medium text-ink">{c.label}</span>
@@ -227,7 +199,7 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="rounded-xl border border-[#0B3048]/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
           >
             Cancel
           </button>
@@ -235,7 +207,7 @@ export function PolicySettingsForm({ initial }: { initial: Initial }) {
             type="button"
             onClick={commit}
             disabled={pending}
-            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] hover:bg-[#0B3048]-dark disabled:opacity-60"
           >
             {pending ? "Saving..." : "Yes, apply changes"}
           </button>

@@ -149,7 +149,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
           </p>
         )}
 
-        <section className="rounded-2xl border border-fog bg-bone/40 p-5 space-y-4">
+        <section className="rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="eyebrow">PICKUP REMINDER</p>
@@ -157,15 +157,14 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
                 SMS the customer before they collect the vehicle.
               </p>
             </div>
-            <label className="flex items-center gap-2 rounded-xl border border-fog bg-white px-3 py-1.5 text-xs font-semibold text-ink">
-              <input
+            <label className="flex items-center gap-2 rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3.5 py-2.5 text-xs font-bold text-[#0B3048] transition-colors hover:border-[#0B3048]/35"><input
                 type="checkbox"
                 checked={pickupEnabled}
                 onChange={(e) => {
                   setSuccess(false);
                   setPickupEnabled(e.target.checked);
                 }}
-                className="h-4 w-4 rounded-sm border border-fog"
+                className="h-4 w-4 rounded-sm border border-[#0B3048]/15"
               />
               <span>Enabled</span>
             </label>
@@ -184,7 +183,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
                 setSuccess(false);
                 setPickupHoursBefore(Math.max(1, parseInt(e.target.value, 10) || 24));
               }}
-              className="w-36 rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink price-mono"
+              className="w-36 rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink price-mono"
             />
           </div>
 
@@ -198,7 +197,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
               }}
               rows={3}
               maxLength={320}
-              className="w-full rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink font-mono"
+              className="w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink font-mono"
             />
             <div className="mt-1 flex flex-wrap justify-between gap-2 text-[11px] text-stone">
               <span>
@@ -211,7 +210,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-fog bg-bone/40 p-5 space-y-4">
+        <section className="rounded-2xl border border-[#0B3048]/15 bg-[#FAFBFD] p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="eyebrow">RETURN REMINDER</p>
@@ -219,15 +218,14 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
                 SMS the customer before their return is due.
               </p>
             </div>
-            <label className="flex items-center gap-2 rounded-xl border border-fog bg-white px-3 py-1.5 text-xs font-semibold text-ink">
-              <input
+            <label className="flex items-center gap-2 rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3.5 py-2.5 text-xs font-bold text-[#0B3048] transition-colors hover:border-[#0B3048]/35"><input
                 type="checkbox"
                 checked={returnEnabled}
                 onChange={(e) => {
                   setSuccess(false);
                   setReturnEnabled(e.target.checked);
                 }}
-                className="h-4 w-4 rounded-sm border border-fog"
+                className="h-4 w-4 rounded-sm border border-[#0B3048]/15"
               />
               <span>Enabled</span>
             </label>
@@ -246,7 +244,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
                 setSuccess(false);
                 setReturnHoursBefore(Math.max(1, parseInt(e.target.value, 10) || 4));
               }}
-              className="w-36 rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink price-mono"
+              className="w-36 rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink price-mono"
             />
           </div>
 
@@ -260,7 +258,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
               }}
               rows={3}
               maxLength={320}
-              className="w-full rounded-xl border border-fog bg-white px-3 py-2 text-sm text-ink font-mono"
+              className="w-full rounded-xl border border-[#0B3048]/15 bg-white px-3 py-2 text-sm text-ink font-mono"
             />
             <div className="mt-1 flex flex-wrap justify-between gap-2 text-[11px] text-stone">
               <span>
@@ -284,16 +282,16 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-fog pt-4">
+        <div className="flex items-center justify-between gap-4 border-t border-[#0B3048]/15 pt-4">
           <p className="text-xs text-stone">
             {isDirty
               ? `${changes.length} change${changes.length === 1 ? "" : "s"} pending`
-              : "No changes to save"}
+              : ""}
           </p>
           <button
             type="submit"
             disabled={pending || !isDirty}
-            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2.5 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] transition-colors hover:bg-[#0B3048]-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Saving..." : "Save changes"}
           </button>
@@ -302,13 +300,13 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-full max-w-lg rounded-2xl border border-fog bg-white p-6 shadow-xl backdrop:bg-ink/50"
+        className="m-auto w-full max-w-lg rounded-2xl border border-[#0B3048]/15 bg-white p-6 shadow-xl backdrop:bg-ink/50"
       >
-        <p className="eyebrow text-rust">CONFIRM CHANGES</p>
+        <p className="eyebrow text-[#0B3048]">CONFIRM CHANGES</p>
         <h2 className="mt-1 font-display text-lg font-semibold text-ink">
           Save SMS settings ({changes.length})?
         </h2>
-        <ul className="mt-3 divide-y divide-fog/70 rounded-xl border border-fog bg-bone/50 px-3 text-xs">
+        <ul className="mt-3 divide-y divide-fog/70 rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3 text-xs">
           {changes.map((c) => (
             <li key={c.label} className="flex items-center justify-between gap-2 py-2">
               <span className="font-medium text-ink">{c.label}</span>
@@ -322,7 +320,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="rounded-xl border border-[#0B3048]/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
           >
             Cancel
           </button>
@@ -330,7 +328,7 @@ export function SmsSettingsForm({ initial }: { initial: Initial }) {
             type="button"
             onClick={commit}
             disabled={pending}
-            className="rounded-full bg-rust px-5 py-2 text-xs font-semibold text-white hover:bg-rust-dark disabled:opacity-60"
+            className="rounded-xl bg-[#B9F12F] px-5 py-2 text-xs font-extrabold text-[#0B3048] shadow-[0_6px_18px_-4px_rgba(185,241,47,0.55)] hover:bg-[#C7F64B] hover:bg-[#0B3048]-dark disabled:opacity-60"
           >
             {pending ? "Saving..." : "Yes, apply changes"}
           </button>
