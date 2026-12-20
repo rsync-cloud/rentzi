@@ -469,14 +469,14 @@ button:disabled,
   box-shadow: var(--neu-shadow-light);
 }
 
-.home-neu .neu-pill {
+.neu-pill {
   background: var(--neu-surface);
   border: 1px solid var(--neu-rim);
   box-shadow: 6px 6px 14px rgba(164, 176, 196, 0.4), -6px -6px 14px rgba(255, 255, 255, 0.92);
   transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 
-.home-neu .neu-pill:hover {
+.neu-pill:hover {
   background: linear-gradient(135deg, #0B3048 0%, #0E5468 100%);
   border-color: #0B3048;
   color: #FFFFFF;
@@ -484,16 +484,16 @@ button:disabled,
   box-shadow: 8px 8px 18px rgba(11, 48, 72, 0.24), -5px -5px 12px rgba(255, 255, 255, 0.95);
 }
 
-.home-neu .neu-pill:active {
+.neu-pill:active {
   box-shadow: var(--neu-inset);
   transform: scale(0.985);
 }
 
-:is(.dark, [data-theme="dark"]) .home-neu .neu-pill {
+:is(.dark, [data-theme="dark"]) .neu-pill {
   box-shadow: 6px 6px 14px rgba(2, 10, 17, 0.65), -5px -5px 12px rgba(23, 69, 100, 0.26);
 }
 
-:is(.dark, [data-theme="dark"]) .home-neu .neu-pill:hover {
+:is(.dark, [data-theme="dark"]) .neu-pill:hover {
   background: linear-gradient(135deg, #B9F12F 0%, #4CE0B3 100%);
   border-color: rgba(255, 255, 255, 0.45);
   color: #071E2E;

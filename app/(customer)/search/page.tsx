@@ -288,9 +288,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                       {slot.category.vehicleType}
                     </div>
                   )}
-                  <span className="absolute left-3 top-3 rounded-full border border-white/80 bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0F1217] shadow-2xs">
-                    {slot.category.vehicleType}
-                  </span>
+                  <span className="absolute left-3 top-3 rounded-full neu-pill px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0F1217]">{slot.category.vehicleType}</span>
                   <div className="absolute right-3 top-3 flex items-center gap-1.5">
                     {(() => {
                       const badge = getCategoryTagBadge(slot.category.tag);

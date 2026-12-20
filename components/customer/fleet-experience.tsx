@@ -332,9 +332,7 @@ export function FleetExperience({
                           {cat.vehicleType}
                         </div>
                       )}
-                      <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink shadow-2xs">
-                        {cat.vehicleType}
-                      </span>
+                      <span className="absolute left-3 top-3 rounded-full neu-pill px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">{cat.vehicleType}</span>
                       {(() => {
                         const badge = getCategoryTagBadge((cat as typeof cat & { tag?: string | null }).tag);
                         if (!badge) return null;
