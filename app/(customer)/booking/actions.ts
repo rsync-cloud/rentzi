@@ -730,7 +730,7 @@ export async function createOrRetrievePaymentIntent(
         description: `Rentzi booking ${access.reference}${mode === "deposit" ? " (deposit)" : ""}`,
         receipt_email: access.guestEmail ?? undefined,
       },
-      { idempotencyKey: `pi_${access.id}_${mode}_${randomUUID()}` }
+      { idempotencyKey: `pi_${access.id}_${mode}_${targetAmount}` }
     );
   } catch (e) {
     console.error("[createOrRetrievePaymentIntent] paymentIntents.create failed:", e);

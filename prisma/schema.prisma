@@ -398,7 +398,7 @@ model Extra {
 model Payment {
   id             String   @id @default(cuid())
   bookingId      String
-  stripeIntentId String?
+  stripeIntentId String?  @unique
   amount         Int
   currency       String   @default("NZD")
   status         String
