@@ -860,15 +860,6 @@ export async function finalizeBooking(
     return { ok: true };
   }
 
-  // Buffer-aware conflict re-check inside transaction
-  const { getBookingBufferMinutes } = await import("@/lib/settings");
-  const bufferMs = (await getBookingBufferMinutes()) * 60_000;
-  const expandedPickup = new Date(access.pickupDate.getTime() - bufferMs);
-  const expandedReturn = new Date(access.returnDate.getTime() + bufferMs);
-
-  const { getReservationSettings } = await import("@/lib/settings");
-  const { strictReservationMode } = await getReservationSettings();
-
   type TxResult =
     | { conflict: false }
     | { conflict: true; kind: "booking"; reference: string }
@@ -1015,6 +1006,7 @@ export async function finalizeBooking(
 export async function updateBookingRentalDetails(
   bookingId: string,
   input: {
+    categoryId?: string;
     pickupLocationName: string;
     returnLocationName: string;
     pickupDate: string;
@@ -1027,6 +1019,7 @@ export async function updateBookingRentalDetails(
   if (!access) return { ok: false, error: "Access expired." };
 
   const schema = z.object({
+    categoryId: z.string().min(1).max(120).optional(),
     pickupLocationName: z.enum(["Auckland", "Hamilton"]),
     returnLocationName: z.enum(["Auckland", "Hamilton"]),
     pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid pickup date."),
@@ -1060,11 +1053,17 @@ export async function updateBookingRentalDetails(
     return { ok: false, error: "Return must be after pickup." };
   }
 
-  const [maxWindowDays, pickupLocation, returnLocation] = await Promise.all([
+  const [maxWindowDays, pickupLocation, returnLocation, targetCategory] = await Promise.all([
     getMaxBookingWindowDays(),
     prisma.location.findFirst({ where: { name: d.pickupLocationName, active: true } }),
     prisma.location.findFirst({ where: { name: d.returnLocationName, active: true } }),
+    d.categoryId
+      ? prisma.vehicleCategory.findUnique({ where: { id: d.categoryId } })
+      : Promise.resolve(null),
   ]);
+  if (d.categoryId && (!targetCategory || !targetCategory.active)) {
+    return { ok: false, error: "Selected vehicle category is unavailable." };
+  }
   const maxPickup = new Date(now.getTime() + maxWindowDays * 86_400_000);
   if (pickupAt > maxPickup) {
     return {
@@ -1085,11 +1084,26 @@ export async function updateBookingRentalDetails(
     returnTime: booking.returnTime,
   };
 
+  const shouldUnassignVehicle =
+    Boolean(targetCategory) &&
+    Boolean(booking.vehicleId) &&
+    booking.vehicle?.categoryId !== undefined &&
+    booking.vehicle.categoryId !== targetCategory!.id;
+
+  const isOneWay = pickupLocation.id !== returnLocation.id;
+  const effectiveCategory = targetCategory ?? booking.category;
+  const nextReturnLocationId =
+    isOneWay && effectiveCategory && !effectiveCategory.oneWayEligible
+      ? pickupLocation.id
+      : returnLocation.id;
+
   await prisma.booking.update({
     where: { id: bookingId },
     data: {
+      ...(targetCategory ? { categoryId: targetCategory.id } : {}),
+      ...(shouldUnassignVehicle ? { vehicleId: null } : {}),
       pickupLocationId: pickupLocation.id,
-      returnLocationId: returnLocation.id,
+      returnLocationId: nextReturnLocationId,
       pickupDate: pickupAt,
       returnDate: returnAt,
       pickupTime: d.pickupTime,

@@ -51,6 +51,8 @@ export async function POST(request: Request) {
         type: event.type,
         payloadJson: event as any,
       },
+    }).catch((e: any) => {
+      if (e?.code !== "P2002") throw e;
     });
   } catch (err) {
     console.error("[stripe-webhook] Handler failed:", {
