@@ -66,44 +66,38 @@ export function ReviewForm({
     ? Math.round((total * depositPercent) / 100)
     : 0;
 
-  function persistAcceptance(nextTerms: boolean, nextCancel: boolean, nextNotes = notes) {
+  function persistAcceptance(nextTerms: boolean, nextCancel: boolean, _nextNotes = notes) {
     if (!nextTerms || !nextCancel) {
       setAcceptedSaved(false);
+    }
+    setError(null);
+  }
+
+  async function handleSelectPaymentMode(mode: "full" | "deposit") {
+    setError(null);
+    if (typeof window !== "undefined") {
+      window.__paymentInProgress = true;
+    }
+    if (acceptedSaved) {
+      router.push(`/booking/${bookingId}/payment?mode=${mode}`);
       return;
     }
     startTransition(async () => {
       const res = await acceptTermsAndProceed(bookingId, {
         acceptTerms: true,
         acceptCancellation: true,
-        notes: nextNotes.trim() || undefined,
+        notes: notes.trim() || undefined,
       });
       if (!res.ok) {
+        if (typeof window !== "undefined") {
+          window.__paymentInProgress = false;
+        }
         setError(res.error);
-        setAcceptedSaved(false);
         return;
       }
       setAcceptedSaved(true);
-      router.refresh();
-    });
-  }
-
-  async function handleSelectPaymentMode(mode: "full" | "deposit") {
-    setError(null);
-    if (acceptedSaved) {
       router.push(`/booking/${bookingId}/payment?mode=${mode}`);
-      return;
-    }
-    const res = await acceptTermsAndProceed(bookingId, {
-      acceptTerms: true,
-      acceptCancellation: true,
-      notes: notes.trim() || undefined,
     });
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    setAcceptedSaved(true);
-    router.push(`/booking/${bookingId}/payment?mode=${mode}`);
   }
 
   return (
