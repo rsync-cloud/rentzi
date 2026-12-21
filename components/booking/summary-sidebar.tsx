@@ -175,11 +175,7 @@ export function SummarySidebar({
         }
         setEditing(false);
         setHighlightModify(false);
-        if (isAutoEdit) {
-          router.replace(`/booking/${booking.id}`);
-          return;
-        }
-        scheduleRefresh();
+        router.replace(`/booking/${booking.id}`, { scroll: false });
       });
     });
   }
