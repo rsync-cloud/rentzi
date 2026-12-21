@@ -38,6 +38,13 @@ export async function getBookingPricingForDisplay(
     promoCode: booking.promoCode,
     customerId: booking.customerId,
     hasSecondDriver: booking.hasSecondDriver,
+    additionalDriverCount: (() => {
+      const raw = booking.driver2Json as Record<string, unknown> | null;
+      if (raw && Array.isArray(raw._extraDrivers)) {
+        return Math.max(booking.hasSecondDriver ? 1 : 0, raw._extraDrivers.length);
+      }
+      return booking.hasSecondDriver ? 1 : 0;
+    })(),
     now: new Date(),
   });
 }
