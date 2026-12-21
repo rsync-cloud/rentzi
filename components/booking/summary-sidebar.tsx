@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Booking, Vehicle, VehicleCategory, Location, InsuranceTier } from "@prisma/client";
 import { formatNZD } from "@/lib/format";
@@ -66,6 +66,39 @@ export function SummarySidebar({
     }
   }, [isAutoEdit, allowModify]);
   const [isPending, startTransition] = useTransition();
+  const sidebarFlightRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(true);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
+
+  function scheduleRefresh() {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) {
+        startTransition(() => {
+          router.refresh();
+        });
+      }
+    }, 250);
+  }
+
+  function runSidebarSerialized(task: () => Promise<void>) {
+    const next = (sidebarFlightRef.current ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        if (!mountedRef.current) return;
+        await task();
+      });
+    sidebarFlightRef.current = next;
+    return next;
+  }
   const [editError, setEditError] = useState<string | null>(null);
 
   const [editCategoryId, setEditCategoryId] = useState(
@@ -123,32 +156,37 @@ export function SummarySidebar({
     }
 
     startTransition(async () => {
-      const currentCatId = category?.id ?? vehicle?.categoryId ?? "";
-      if (editCategoryId && editCategoryId !== currentCatId) {
-        const catRes = await updateBookingCategory(booking.id, editCategoryId);
-        if (!catRes.ok) {
-          setEditError(catRes.error);
+      await runSidebarSerialized(async () => {
+        const currentCatId = category?.id ?? vehicle?.categoryId ?? "";
+        if (editCategoryId && editCategoryId !== currentCatId) {
+          const catRes = await updateBookingCategory(booking.id, editCategoryId);
+          if (!mountedRef.current) return;
+          if (!catRes.ok) {
+            setEditError(catRes.error);
+            return;
+          }
+        }
+        const res = await updateBookingRentalDetails(booking.id, {
+          pickupLocationName: editPickupLoc,
+          returnLocationName: editReturnLoc,
+          pickupDate: editPickupDate,
+          pickupTime: editPickupTime,
+          returnDate: editReturnDate,
+          returnTime: editReturnTime,
+        });
+        if (!mountedRef.current) return;
+        if (!res.ok) {
+          setEditError(res.error);
           return;
         }
-      }
-      const res = await updateBookingRentalDetails(booking.id, {
-        pickupLocationName: editPickupLoc,
-        returnLocationName: editReturnLoc,
-        pickupDate: editPickupDate,
-        pickupTime: editPickupTime,
-        returnDate: editReturnDate,
-        returnTime: editReturnTime,
+        setEditing(false);
+        setHighlightModify(false);
+        if (isAutoEdit) {
+          router.replace(`/booking/${booking.id}`);
+          return;
+        }
+        scheduleRefresh();
       });
-      if (!res.ok) {
-        setEditError(res.error);
-        return;
-      }
-      setEditing(false);
-      setHighlightModify(false);
-      if (isAutoEdit) {
-        router.replace(`/booking/${booking.id}`);
-      }
-      router.refresh();
     });
   }
 
