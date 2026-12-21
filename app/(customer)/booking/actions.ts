@@ -698,7 +698,7 @@ export async function createOrRetrievePaymentIntent(
         return {
           ok: true,
           clientSecret: existing.client_secret,
-          publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!,
+          publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",
         };
       }
 
@@ -751,7 +751,7 @@ export async function createOrRetrievePaymentIntent(
   return {
     ok: true,
     clientSecret: pi.client_secret!,
-    publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!,
+    publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",
   };
 }
 

@@ -49,7 +49,7 @@ export async function Footer() {
       <div className="mx-auto grid max-w-[1520px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-12">
         <div className="lg:col-span-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link href="/" className="group inline-flex items-center gap-2.5">
+            <Link href="/" className="group inline-flex items-center gap-2.5" prefetch={false}>
               <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/15 bg-[#09283D] transition-transform duration-200 group-hover:scale-105">
                 <FernMark className="h-5 w-5 text-[#B9F12F]" />
               </span>
@@ -117,7 +117,7 @@ export async function Footer() {
                     <Link
                       href={link.href}
                       className="text-sm font-medium text-slate-200 transition-colors hover:text-[#B9F12F] hover:underline"
-                    >
+                     prefetch={false}>
                       {link.label}
                     </Link>
                   </li>
