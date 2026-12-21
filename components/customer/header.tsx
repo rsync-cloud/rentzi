@@ -114,7 +114,7 @@ export async function Header() {
           )}
 
           <Link
-            href="/booking/new"
+            href="/booking/new" prefetch={false}
             className="neu-chrome-cta inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold"
           >
             <span>Book Now</span>

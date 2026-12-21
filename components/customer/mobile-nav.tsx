@@ -150,7 +150,7 @@ export function MobileNav({
 
                 <div className="mt-6 space-y-2.5 border-t border-fog pt-5">
                   <Link
-                    href="/booking/new"
+                    href="/booking/new" prefetch={false}
                     className="block rounded-xl bg-rust px-4 py-3 text-center text-sm font-semibold text-white shadow-xs hover:bg-rust-dark"
                   >
                     Book Now

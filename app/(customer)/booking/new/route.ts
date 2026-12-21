@@ -28,6 +28,12 @@ function defaultNzDates() {
 }
 
 export async function GET(request: NextRequest) {
+  if (
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch"
+  ) {
+    return new NextResponse(null, { status: 204 });
+  }
   const url = new URL(request.url);
   const sp = url.searchParams;
 

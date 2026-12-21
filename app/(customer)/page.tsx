@@ -282,7 +282,7 @@ export default async function HomePage() {
                         <span className="text-xs font-normal text-stone dark:text-slate-300">/day</span>
                       </p>
                       <Link
-                        href={`/booking/new?categoryId=${encodeURIComponent(cat.id)}`}
+                        href={`/booking/new?categoryId=${encodeURIComponent(cat.id)} prefetch={false}`}
                         className="neu-cta rounded-full bg-[#0B3048] px-4 py-2.5 text-xs font-bold text-[#B9F12F] hover:bg-[#072234] dark:bg-[#B9F12F] dark:text-[#0B3048] dark:hover:bg-[#C7F64B]"
                       >
                         Book Now
