@@ -29,11 +29,25 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
   ]);
   if (!booking) notFound();
 
+  const [customer, categories, tier, additionalDriverExtra, _pricing] = await Promise.all([
+    user ? prisma.customer.findUnique({ where: { userId: user.id } }) : Promise.resolve(null),
+    prisma.vehicleCategory.findMany({
+      where: { active: true },
+      orderBy: { defaultDailyRate: "asc" },
+      select: { id: true, name: true, defaultDailyRate: true },
+    }),
+    booking.insuranceTierId
+      ? prisma.insuranceTier.findUnique({ where: { id: booking.insuranceTierId } })
+      : Promise.resolve(null),
+    prisma.extra.findFirst({
+      where: { name: "Additional driver", active: true },
+      select: { pricePerDay: true },
+    }),
+    getBookingPricingForDisplay(id),
+  ]);
+
   let profileDefaults: ProfileDefaults | null = null;
   if (user) {
-    const customer = await prisma.customer.findUnique({
-      where: { userId: user.id },
-    });
     profileDefaults = {
       email: user.email ?? "",
       firstName: customer?.firstName ?? "",
@@ -53,24 +67,6 @@ export default async function BookingStep4({ params }: { params: Promise<{ id: s
       country: customer?.country ?? "NZ",
     };
   }
-
-  const categories = await prisma.vehicleCategory.findMany({
-    where: { active: true },
-    orderBy: { defaultDailyRate: "asc" },
-    select: { id: true, name: true, defaultDailyRate: true },
-  });
-
-  const tier = booking.insuranceTierId
-    ? await prisma.insuranceTier.findUnique({ where: { id: booking.insuranceTierId } })
-    : null;
-
-  const [additionalDriverExtra, _pricing] = await Promise.all([
-    prisma.extra.findFirst({
-      where: { name: "Additional driver", active: true },
-      select: { pricePerDay: true },
-    }),
-    getBookingPricingForDisplay(id),
-  ]);
   const { computeDays } = await import("@/lib/pricing");
   const rentalDays = computeDays(booking.pickupDate, booking.returnDate);
 
