@@ -415,7 +415,7 @@ export function SummarySidebar({
             disabled={isPending}
             className="w-full rounded-xl bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-4 py-2.5 text-xs font-bold text-[#B9F12F] shadow-sm transition-all hover:brightness-110 disabled:opacity-50 dark:from-[#B9F12F] dark:to-[#4CE0B3] dark:text-[#071E2E]"
           >
-            {isPending ? "Checking availability..." : "Update rental & pricing"}
+            {isPending ? "Saving..." : "Update rental & pricing"}
           </button>
         </form>
       )}

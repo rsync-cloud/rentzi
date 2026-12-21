@@ -6,7 +6,8 @@
 	"upload_source_maps": true,
 	"compatibility_date": "2026-12-09",
 	"compatibility_flags": [
-		"nodejs_compat"
+		"nodejs_compat",
+		"no_handle_cross_request_promise_resolution"
 	],
 	"assets": {
 		"directory": ".open-next/assets",

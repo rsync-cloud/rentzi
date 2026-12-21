@@ -1064,23 +1064,6 @@ export async function updateBookingRentalDetails(
     return { ok: false, error: "Selected location is unavailable." };
   }
 
-  // Check conflicts for this vehicle excluding the current booking draft
-  const { findBookingConflict } = await import("@/lib/booking-conflicts");
-  if (booking.vehicleId && booking.vehicle) {
-    const conflict = await findBookingConflict({
-      vehicleId: booking.vehicleId,
-      pickupAt,
-      returnAt,
-      excludeBookingId: bookingId,
-    });
-    if (conflict && !conflict.isExpiredDraft) {
-      return {
-        ok: false,
-        error: `${booking.vehicle.make} ${booking.vehicle.model} is already booked during those dates/times. Please choose different dates or times.`,
-      };
-    }
-  }
-
   const prevState = {
     pickupLocationId: booking.pickupLocationId,
     returnLocationId: booking.returnLocationId,
