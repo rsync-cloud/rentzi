@@ -16,7 +16,11 @@ export function LeaveGuard() {
   // Steps 1-2 are cheap to rebuild from a fresh draft - a browser-back from
   // those should be silent. Step 3 records legal consent AND creates a Stripe
   // payment intent - losing progress there is expensive.
-  const isCommittedStep = pathname.endsWith("/payment");
+  const isCommittedStep =
+    /^\/booking\/[^/]+(\/(details|payment))?$/.test(pathname) &&
+    !pathname.startsWith("/booking/new") &&
+    !pathname.startsWith("/booking/expired") &&
+    !pathname.startsWith("/booking/resume");
 
   useEffect(() => {
     if (!isCommittedStep) {
