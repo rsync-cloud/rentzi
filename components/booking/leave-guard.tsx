@@ -19,7 +19,10 @@ export function LeaveGuard() {
   const isCommittedStep = pathname.endsWith("/payment");
 
   useEffect(() => {
-    if (!isCommittedStep) return;
+    if (!isCommittedStep) {
+      if (typeof window !== "undefined") window.__paymentInProgress = false;
+      return;
+    }
 
     const handler = (e: BeforeUnloadEvent) => {
       // Don't warn while payment is actively being submitted - Stripe is

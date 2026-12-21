@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DatePicker } from "@/components/customer/date-picker";
 import { CustomDropdown } from "@/components/customer/custom-dropdown";
@@ -212,6 +212,36 @@ export function DriverForm({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [pending, startTransition] = useTransition();
+  const flightRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(true);
+  const countDepthRef = useRef(0);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
+
+  function scheduleRefresh() {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) router.refresh();
+    }, 250);
+  }
+
+  function runSerialized(task: () => Promise<void>) {
+    const next = (flightRef.current ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        if (!mountedRef.current) return;
+        await task();
+      });
+    flightRef.current = next;
+    return next;
+  }
 
   const mergedDriver: Record<string, string> = {};
   const fields: (keyof ProfileDefaults)[] = [
@@ -282,17 +312,29 @@ export function DriverForm({
         : prev.slice(0, clamped);
 
     setExtraDrivers(nextList);
+    countDepthRef.current += 1;
     setUpdatingCount(true);
     setError(null);
     setFieldErrors({});
-    const res = await setAdditionalDriverCount(bookingId, clamped);
-    setUpdatingCount(false);
-    if (!res.ok) {
-      setExtraDrivers(prev);
-      setError(res.error);
-      return;
-    }
-    router.refresh();
+    await runSerialized(async () => {
+      try {
+        const res = await setAdditionalDriverCount(bookingId, clamped);
+        if (!mountedRef.current) return;
+        if (!res.ok) {
+          setExtraDrivers(prev);
+          setError(res.error);
+          return;
+        }
+        startTransition(() => {
+          scheduleRefresh();
+        });
+      } finally {
+        countDepthRef.current = Math.max(0, countDepthRef.current - 1);
+        if (mountedRef.current && countDepthRef.current === 0) {
+          setUpdatingCount(false);
+        }
+      }
+    });
   }
 
   function updateExtraField(index: number, key: keyof ExtraDriverState, val: string) {
@@ -368,19 +410,21 @@ export function DriverForm({
     setFieldErrors({});
     setError(null);
     startTransition(async () => {
-      const res = await updateDriverDetails(
-        bookingId,
-        driver,
-        undefined,
-        smsAvailable ? smsOptIn : false,
-        extraDrivers,
-      );
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      router.refresh();
-      router.push(`/booking/${bookingId}/payment`);
+      await runSerialized(async () => {
+        const res = await updateDriverDetails(
+          bookingId,
+          driver,
+          undefined,
+          smsAvailable ? smsOptIn : false,
+          extraDrivers,
+        );
+        if (!mountedRef.current) return;
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        router.push(`/booking/${bookingId}/payment`);
+      });
     });
   }
 

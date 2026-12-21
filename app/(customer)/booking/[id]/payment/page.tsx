@@ -177,6 +177,7 @@ export default async function BookingStep3({
             <div className="mt-6">
               <StripePaymentForm
                 clientSecret={pi.clientSecret}
+                publishableKey={pi.publishableKey}
                 bookingId={id}
                 buttonLabel={
                   mode === "deposit"
