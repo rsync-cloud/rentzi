@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { cookies } from "next/headers";
+import { getActiveSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,20 @@ type R2GetBucket = {
   get(key: string): Promise<R2GetObject | null>;
 };
 
+async function canReadCustomerKey(userId: string, role: string, key: string): Promise<boolean> {
+  if (["super_admin", "manager", "staff", "read_only"].includes(role)) {
+    return true;
+  }
+  const parts = key.split("/");
+  const keyCustomerId = parts[1];
+  if (!keyCustomerId) return false;
+  const customer = await prisma.customer.findFirst({
+    where: { id: keyCustomerId, userId },
+    select: { id: true },
+  });
+  return Boolean(customer);
+}
+
 export async function GET(request: NextRequest) {
   try {
     const rawKey = request.nextUrl.searchParams.get("key") ?? "";
@@ -22,9 +37,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (key.startsWith("customers/")) {
-      const cookieStore = await cookies();
-      if (!cookieStore.get("rentzi_session")?.value) {
+      const session = await getActiveSession();
+      if (!session) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const allowed = await canReadCustomerKey(session.id, session.role, key);
+      if (!allowed) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }
 

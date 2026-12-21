@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { cookies } from "next/headers";
+import { getActiveSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +24,24 @@ type R2PutBucket = {
   ): Promise<unknown>;
 };
 
+async function canUploadCustomerKey(userId: string, role: string, key: string): Promise<boolean> {
+  if (["super_admin", "manager", "staff"].includes(role)) {
+    return true;
+  }
+  const parts = key.split("/");
+  const keyCustomerId = parts[1];
+  if (!keyCustomerId) return false;
+  const customer = await prisma.customer.findFirst({
+    where: { id: keyCustomerId, userId },
+    select: { id: true },
+  });
+  return Boolean(customer);
+}
+
 export async function PUT(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const hasSession = Boolean(cookieStore.get("rentzi_session")?.value);
-    if (!hasSession) {
+    const session = await getActiveSession();
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -44,6 +58,16 @@ export async function PUT(request: NextRequest) {
       key.startsWith("categories/");
     if (!allowedPrefix) {
       return NextResponse.json({ error: "Forbidden key prefix" }, { status: 403 });
+    }
+
+    const isStaff = ["super_admin", "manager", "staff"].includes(session.role);
+    if (key.startsWith("customers/")) {
+      const allowed = await canUploadCustomerKey(session.id, session.role, key);
+      if (!allowed) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    } else if (!isStaff) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const contentType =
@@ -79,10 +103,6 @@ export async function PUT(request: NextRequest) {
     });
   } catch (err) {
     console.error("[api/storage/upload] error:", err);
-    return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to upload object" }, { status: 500 });
   }
-}
-
-export async function POST(request: NextRequest) {
-  return PUT(request);
 }
