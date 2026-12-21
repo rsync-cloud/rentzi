@@ -30,7 +30,8 @@ function defaultNzDates() {
 export async function GET(request: NextRequest) {
   if (
     request.headers.get("next-router-prefetch") === "1" ||
-    request.headers.get("purpose") === "prefetch"
+    request.headers.get("purpose") === "prefetch" ||
+    new URL(request.url).searchParams.has("_rsc")
   ) {
     return new NextResponse(null, { status: 204 });
   }

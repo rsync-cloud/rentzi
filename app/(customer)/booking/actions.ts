@@ -1029,7 +1029,11 @@ export async function updateBookingRentalDetails(
     return { ok: false, error: "Return must be after pickup." };
   }
 
-  const maxWindowDays = await getMaxBookingWindowDays();
+  const [maxWindowDays, pickupLocation, returnLocation] = await Promise.all([
+    getMaxBookingWindowDays(),
+    prisma.location.findFirst({ where: { name: d.pickupLocationName, active: true } }),
+    prisma.location.findFirst({ where: { name: d.returnLocationName, active: true } }),
+  ]);
   const maxPickup = new Date(now.getTime() + maxWindowDays * 86_400_000);
   if (pickupAt > maxPickup) {
     return {
@@ -1037,11 +1041,6 @@ export async function updateBookingRentalDetails(
       error: `Bookings can only be made up to ${maxWindowDays} days ahead.`,
     };
   }
-
-  const [pickupLocation, returnLocation] = await Promise.all([
-    prisma.location.findFirst({ where: { name: d.pickupLocationName, active: true } }),
-    prisma.location.findFirst({ where: { name: d.returnLocationName, active: true } }),
-  ]);
   if (!pickupLocation || !returnLocation) {
     return { ok: false, error: "Selected location is unavailable." };
   }
