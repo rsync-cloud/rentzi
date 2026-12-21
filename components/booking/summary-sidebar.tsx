@@ -182,6 +182,7 @@ export function SummarySidebar({
 
   return (
     <aside
+      data-sidebar-saving={isPending ? "true" : "false"}
       className="h-fit space-y-4 rounded-2xl border border-fog bg-white p-6 font-sans shadow-md sticky top-20 z-20 lg:sticky lg:top-24 lg:self-start"
     >
       <div className="border-b border-fog pb-4">

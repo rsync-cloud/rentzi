@@ -602,6 +602,8 @@ export async function updateDriverDetails(
     });
   }
 
+  revalidatePath(`/booking/${bookingId}`);
+  revalidatePath(`/booking/${bookingId}/details`);
   return { ok: true };
 }
 
