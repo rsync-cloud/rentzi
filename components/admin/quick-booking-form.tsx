@@ -139,6 +139,7 @@ export function QuickBookingForm({
   const [selectedExtras, setSelectedExtras] = useState<Record<string, number>>({});
   const [pricing, setPricing] = useState<PricingPreview | null>(null);
   const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState<string | null>(null);
 
   // Payment details & capture
   const [capturePayment, setCapturePayment] = useState(false);
@@ -226,40 +227,58 @@ export function QuickBookingForm({
   useEffect(() => {
     if (!categoryId || !pickupLocationId || !returnLocationId || !pickupDate || !returnDate) {
       setPricing(null);
+      setPricingError(null);
+      setPricingLoading(false);
+      return;
+    }
+    if (`${returnDate}T${returnTime}` <= `${pickupDate}T${pickupTime}`) {
+      setPricing(null);
+      setPricingError("Return date and time must be after pickup.");
+      setPricingLoading(false);
       return;
     }
     let cancelled = false;
     setPricingLoading(true);
-    previewManualBookingPricing({
-      categoryId,
-      vehicleId: vehicleId || null,
-      pickupLocationId,
-      returnLocationId,
-      pickupDateIso: pickupDate,
-      pickupTime,
-      returnDateIso: returnDate,
-      returnTime,
-      insuranceTierId: insuranceTierId || null,
-      hasSecondDriver,
-      extras: activeExtrasPayload,
-    })
-      .then((res) => {
-        if (cancelled) return;
-        if (res.ok) {
-          setPricing(res);
-          if (!paymentAmountTouched) setPaymentAmountDollars((res.total / 100).toFixed(2));
-        } else {
-          setPricing(null);
-        }
+    setPricingError(null);
+    const timer = setTimeout(() => {
+      previewManualBookingPricing({
+        categoryId,
+        vehicleId: vehicleId || null,
+        pickupLocationId,
+        returnLocationId,
+        pickupDateIso: pickupDate,
+        pickupTime,
+        returnDateIso: returnDate,
+        returnTime,
+        insuranceTierId: insuranceTierId || null,
+        hasSecondDriver,
+        extras: activeExtrasPayload,
       })
-      .finally(() => {
-        if (!cancelled) setPricingLoading(false);
-      });
+        .then((res) => {
+          if (cancelled) return;
+          if (res.ok) {
+            setPricing(res);
+            setPricingError(null);
+            if (!paymentAmountTouched) setPaymentAmountDollars((res.total / 100).toFixed(2));
+          } else {
+            setPricing(null);
+            setPricingError(res.error || "Unable to calculate pricing.");
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setPricing(null);
+          setPricingError(err instanceof Error ? err.message : "Failed to calculate pricing.");
+        })
+        .finally(() => {
+          if (!cancelled) setPricingLoading(false);
+        });
+    }, 250);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [
-    paymentAmountTouched,
     categoryId,
     vehicleId,
     pickupLocationId,
@@ -655,6 +674,7 @@ export function QuickBookingForm({
         <div className="flex items-center justify-between">
           <p className="eyebrow">AUTO-CALCULATED RATE SUMMARY</p>
           {pricingLoading && <span className="text-xs text-stone">Calculating…</span>}
+          {!pricingLoading && pricingError && <span className="text-xs text-error">{pricingError}</span>}
         </div>
         {!pricing ? (
           <p className="text-xs text-stone">

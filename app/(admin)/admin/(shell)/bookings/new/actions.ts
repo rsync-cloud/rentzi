@@ -91,6 +91,7 @@ export async function previewManualBookingPricing(input: {
     return { ok: false, error: "Return date/time must be after pickup." };
   }
 
+  try {
   const pricing = await computePricing({
     vehicle: {
       dailyRate: category.defaultDailyRate,
@@ -125,6 +126,13 @@ export async function previewManualBookingPricing(input: {
     total: pricing.total,
     breakdown: pricing.breakdown,
   };
+  } catch (err) {
+    console.error("[previewManualBookingPricing] failed:", err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Failed to calculate pricing.",
+    };
+  }
 }
 
 export async function createManualBooking(input: {
