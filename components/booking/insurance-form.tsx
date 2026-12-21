@@ -171,12 +171,7 @@ export function InsuranceForm({
                 return;
               }
               setError(null);
-              startTransition(async () => {
-                const res = await updateInsurance(bookingId, selected);
-                if (!res.ok) {
-                  setError(res.error);
-                  return;
-                }
+              startTransition(() => {
                 router.push(`/booking/${bookingId}/details`);
               });
             }}

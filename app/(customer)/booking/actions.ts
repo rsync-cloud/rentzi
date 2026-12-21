@@ -305,7 +305,6 @@ export async function updateExtras(
   ]);
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true };
 }
 
@@ -333,7 +332,6 @@ export async function updateInsurance(
   });
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true };
 }
 
@@ -378,7 +376,6 @@ export async function validatePromo(bookingId: string, code: string): Promise<Pr
     },
   });
 
-  revalidatePath(`/booking/${bookingId}/payment`);
 
   const promoWon = r.pricing.appliedDiscountKind === "Promo";
   const promo = r.pricing.candidateDiscounts.find((c) => c.kind === "Promo");
@@ -417,7 +414,6 @@ export async function clearPromo(bookingId: string): Promise<{ ok: true } | { ok
     },
   });
 
-  revalidatePath(`/booking/${bookingId}/payment`);
 
   return { ok: true };
 }
@@ -797,8 +793,6 @@ export async function acceptTermsAndProceed(
   });
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/payment`);
-  revalidatePath(`/booking/${bookingId}/review`);
   return { ok: true };
 }
 
@@ -1107,8 +1101,6 @@ export async function updateBookingRentalDetails(
   });
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/details`);
-  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true, total: r.pricing.total };
 }
 
@@ -1170,7 +1162,6 @@ export async function updateReturnLocation(
   });
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true, total: r.pricing.total };
 }
 
@@ -1255,9 +1246,6 @@ export async function updateBookingCategory(
   });
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/details`);
-  revalidatePath(`/booking/${bookingId}/payment`);
-  revalidatePath(`/booking/${bookingId}/receipt`);
   return { ok: true, total: r.pricing.total };
 }
 
@@ -1311,8 +1299,6 @@ export async function setAdditionalDriverCount(
   });
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/details`);
-  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true, total: r.pricing.total };
 }
 
@@ -1346,7 +1332,6 @@ export async function setSecondDriver(
   });
 
   revalidatePath(`/booking/${bookingId}`);
-  revalidatePath(`/booking/${bookingId}/payment`);
   return { ok: true, total: r.pricing.total };
 }
 

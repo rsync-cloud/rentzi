@@ -246,15 +246,7 @@ export function ExtrasForm({
           type="button"
           disabled={pending || saving}
           onClick={() =>
-            startTransition(async () => {
-              const payload = Object.entries(sel)
-                .filter(([, qty]) => qty > 0)
-                .map(([extraId, quantity]) => ({ extraId, quantity }));
-              const res = await updateExtras(bookingId, payload);
-              if (!res.ok) {
-                setError(res.error);
-                return;
-              }
+            startTransition(() => {
               router.push(`/booking/${bookingId}/details`);
             })
           }
