@@ -139,19 +139,41 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
   }
 
   if (!txResult.conflict) {
-    await prisma.$transaction([
-      prisma.payment.create({
-        data: {
-          bookingId,
-          stripeIntentId: pi.id,
-          amount: pi.amount,
-          currency: pi.currency,
-          status: "succeeded",
-          method: pi.payment_method_types?.[0] ?? "card",
-        },
-      }),
-      prisma.booking.update({
-        where: { id: bookingId },
+    try {
+      await prisma.$transaction([
+        prisma.payment.create({
+          data: {
+            bookingId,
+            stripeIntentId: pi.id,
+            amount: pi.amount,
+            currency: pi.currency,
+            status: "succeeded",
+            method: pi.payment_method_types?.[0] ?? "card",
+          },
+        }),
+        prisma.booking.update({
+          where: { id: bookingId },
+          data: {
+            status: "Confirmed",
+            paidAmount: pi.amount,
+            paymentStatus: isFullPayment ? "paid_full" : "deposit_paid",
+            depositPaidAmount: isFullPayment ? 0 : pi.amount,
+            expiresAt: null,
+            accessTokenExpiresAt: null,
+            paymentIntentId: pi.id,
+            acceptedTermsAt: booking.acceptedTermsAt ?? now,
+            acceptedCancellationAt: booking.acceptedCancellationAt ?? now,
+          },
+        }),
+      ]);
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? err.code : undefined;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (code !== "P2002" && !/UNIQUE constraint failed/i.test(msg)) {
+        throw err;
+      }
+      await prisma.booking.updateMany({
+        where: { id: bookingId, status: { not: "Cancelled" } },
         data: {
           status: "Confirmed",
           paidAmount: pi.amount,
@@ -163,8 +185,8 @@ async function handlePaymentSucceeded(pi: Stripe.PaymentIntent) {
           acceptedTermsAt: booking.acceptedTermsAt ?? now,
           acceptedCancellationAt: booking.acceptedCancellationAt ?? now,
         },
-      }),
-    ]);
+      });
+    }
   }
 
   if (txResult.conflict) {
@@ -265,6 +287,11 @@ async function handleChargeRefunded(charge: Stripe.Charge) {
   const alreadyRefunded = existingRefunds._sum.amount ?? 0;
   const delta = refundAmount - alreadyRefunded;
   if (delta <= 0) return;
+
+  const existingChargeRefund = await prisma.refund.findFirst({
+    where: { paymentId: payment.id, stripeRefundId: charge.id, amount: delta },
+  });
+  if (existingChargeRefund) return;
 
   await prisma.refund.create({
     data: {

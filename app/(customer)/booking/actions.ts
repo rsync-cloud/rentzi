@@ -880,29 +880,54 @@ export async function finalizeBooking(
       select: { totalAmount: true },
     });
     const isFull = targetBooking ? pi.amount >= targetBooking.totalAmount : true;
-    await prisma.$transaction([
-      prisma.payment.create({
-        data: {
-          bookingId,
-          stripeIntentId: pi.id,
-          amount: pi.amount,
-          currency: pi.currency,
-          status: "succeeded",
-          method: pi.payment_method_types?.[0] ?? "card",
-        },
-      }),
-      prisma.booking.update({
-        where: { id: bookingId },
+    try {
+      await prisma.$transaction([
+        prisma.payment.create({
+          data: {
+            bookingId,
+            stripeIntentId: pi.id,
+            amount: pi.amount,
+            currency: pi.currency,
+            status: "succeeded",
+            method: pi.payment_method_types?.[0] ?? "card",
+          },
+        }),
+        prisma.booking.update({
+          where: { id: bookingId },
+          data: {
+            status: "Confirmed",
+            paidAmount: pi.amount,
+            paymentStatus: isFull ? "paid_full" : "deposit_paid",
+            depositPaidAmount: isFull ? 0 : pi.amount,
+            expiresAt: null,
+            accessTokenExpiresAt: null,
+          },
+        }),
+      ]);
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? err.code : undefined;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (code !== "P2002" && !/UNIQUE constraint failed/i.test(msg)) {
+        throw err;
+      }
+      const existingPayment = await prisma.payment.findUnique({
+        where: { stripeIntentId: pi.id },
+      });
+      if (!existingPayment) {
+        throw err;
+      }
+      await prisma.booking.updateMany({
+        where: { id: bookingId, status: { not: "Cancelled" } },
         data: {
           status: "Confirmed",
-          paidAmount: pi.amount,
+          paidAmount: existingPayment.amount,
           paymentStatus: isFull ? "paid_full" : "deposit_paid",
-          depositPaidAmount: isFull ? 0 : pi.amount,
+          depositPaidAmount: isFull ? 0 : existingPayment.amount,
           expiresAt: null,
           accessTokenExpiresAt: null,
         },
-      }),
-    ]);
+      });
+    }
   }
 
   if (txResult.conflict) {
