@@ -1553,12 +1553,6 @@ export async function reserveBooking(
   if (access.status !== "Draft") {
     return { ok: false, error: "This booking cannot be reserved." };
   }
-  if (!access.acceptedTermsAt || !access.acceptedCancellationAt) {
-    return {
-      ok: false,
-      error: "Please accept the rental terms and cancellation policy first.",
-    };
-  }
   if (!access.vehicleId) {
   }
 
@@ -1574,41 +1568,17 @@ export async function reserveBooking(
     }
   }
 
-  const { findBookingConflict } = await import("@/lib/booking-conflicts");
-  const conflict = access.vehicleId
-    ? await findBookingConflict({
-        vehicleId: access.vehicleId,
-    pickupAt: access.pickupDate,
-    returnAt: access.returnDate,
-    excludeBookingId: bookingId,
-        })
-    : null;
-  if (conflict && !conflict.isExpiredDraft) {
-    const conflictingBooking = await prisma.booking.findFirst({
-      where: { reference: conflict.reference },
-      select: { guestEmail: true },
-    });
-    const isOwnBooking = conflictingBooking?.guestEmail === access.guestEmail;
-    if (isOwnBooking) {
-      return {
-        ok: false,
-        error: `You already have booking ${conflict.reference} on this vehicle for overlapping dates.`,
-      };
-    }
-    return {
-      ok: false,
-      error: "This vehicle is already booked for overlapping dates. Please choose different dates or a different vehicle.",
-    };
-  }
-
   const { getReservationSettings } = await import("@/lib/settings");
   const { reservationExpiryHours } = await getReservationSettings();
   const paymentDueAt = new Date(Date.now() + reservationExpiryHours * 3_600_000);
 
-  await prisma.booking.update({
-    where: { id: bookingId },
+  const now = new Date();
+  await prisma.booking.updateMany({
+    where: { id: bookingId, status: "Draft" },
     data: {
       status: "Reserved",
+      acceptedTermsAt: access.acceptedTermsAt ?? now,
+      acceptedCancellationAt: access.acceptedCancellationAt ?? now,
       ...(notes !== undefined ? { customerNotes: notes.trim() || null } : {}),
       paymentStatus: "unpaid",
       paymentDueAt,
