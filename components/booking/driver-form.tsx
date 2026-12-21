@@ -468,7 +468,7 @@ export function DriverForm({
             type="tel"
             defaultVal={d.phone}
             maxLength={30}
-            pattern="\+?[0-9][0-9\s\-()]{6,25}"
+            pattern="[+]?[0-9][0-9 \\-()]{6,25}"
             title="Enter a valid phone number (e.g. +64 21 123 4567 or 021 123 4567)"
             errorText={fieldErrors.d1_phone}
             onChange={() => clearFieldError("d1_phone")}

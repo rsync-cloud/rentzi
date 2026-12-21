@@ -446,13 +446,25 @@ export async function updateDriverDetails(
     d2 = parsed2.data;
   }
 
+  const normalizedExtraDrivers = Array.isArray(additionalDriversInput)
+    ? additionalDriversInput.map((entry) => {
+        if (!entry || typeof entry !== "object") return entry;
+        const rec = { ...(entry as Record<string, unknown>) };
+        if (typeof rec.phone === "string") rec.phone = rec.phone.trim();
+        return rec;
+      })
+    : additionalDriversInput;
   const parsedExtraDrivers = z
     .array(schema)
     .max(5)
     .optional()
-    .safeParse(additionalDriversInput);
+    .safeParse(normalizedExtraDrivers);
   if (!parsedExtraDrivers.success) {
-    return { ok: false, error: "Invalid additional driver details." };
+    const details = parsedExtraDrivers.error.issues
+      .map((i) => i.message)
+      .filter(Boolean)
+      .join(". ");
+    return { ok: false, error: details || "Invalid additional driver details." };
   }
   const extraDrivers = parsedExtraDrivers.data ?? [];
   const primaryExtraDriver = d2 ?? extraDrivers[0] ?? null;

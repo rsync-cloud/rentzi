@@ -38,7 +38,7 @@ export function ReserveButton({ bookingId, notes }: { bookingId: string; notes?:
         disabled={pending}
         className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-bush px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-bush-dark disabled:opacity-60 sm:w-auto"
       >
-        <span>{pending ? "Reserving..." : "Reserve now - pay later"}</span>
+        <span>{pending ? "Reserving..." : "Reserve Now - Pay Later"}</span>
         <span aria-hidden="true">&rarr;</span>
       </button>
       {error && (

@@ -247,7 +247,7 @@ export function ReviewForm({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-ink">Reserve &mdash; pay later</p>
+                  <p className="text-sm font-semibold text-ink">Reserve Now - Pay Later</p>
                   <span className="rounded-full border border-fog bg-white px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-stone">
                     $0.00 due today
                   </span>
@@ -261,13 +261,7 @@ export function ReviewForm({
               </p>
             </div>
             <div className="mt-3.5">
-              {acceptedSaved ? (
-                <ReserveButton bookingId={bookingId} notes={notes} />
-              ) : (
-                <span className="inline-block rounded-full bg-fog px-4 py-2 text-xs font-semibold text-stone">
-                  Confirming terms...
-                </span>
-              )}
+              <ReserveButton bookingId={bookingId} notes={notes} />
             </div>
           </div>
         </div>
