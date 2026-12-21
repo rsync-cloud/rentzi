@@ -158,15 +158,9 @@ export function SummarySidebar({
     startTransition(async () => {
       await runSidebarSerialized(async () => {
         const currentCatId = category?.id ?? vehicle?.categoryId ?? "";
-        if (editCategoryId && editCategoryId !== currentCatId) {
-          const catRes = await updateBookingCategory(booking.id, editCategoryId);
-          if (!mountedRef.current) return;
-          if (!catRes.ok) {
-            setEditError(catRes.error);
-            return;
-          }
-        }
+        const categoryChanged = Boolean(editCategoryId && editCategoryId !== currentCatId);
         const res = await updateBookingRentalDetails(booking.id, {
+          ...(categoryChanged ? { categoryId: editCategoryId } : {}),
           pickupLocationName: editPickupLoc,
           returnLocationName: editReturnLoc,
           pickupDate: editPickupDate,
