@@ -10,12 +10,12 @@ export async function getCustomersList(
   const where = query?.trim()
     ? {
         OR: [
-          { firstName: { contains: query, mode: "insensitive" as const } },
-          { lastName: { contains: query, mode: "insensitive" as const } },
-          { phone: { contains: query, mode: "insensitive" as const } },
-          { licenceNumber: { contains: query, mode: "insensitive" as const } },
-          { country: { contains: query, mode: "insensitive" as const } },
-          { user: { email: { contains: query, mode: "insensitive" as const } } },
+          { firstName: { contains: query } },
+          { lastName: { contains: query } },
+          { phone: { contains: query } },
+          { licenceNumber: { contains: query } },
+          { country: { contains: query } },
+          { user: { email: { contains: query } } },
         ],
       }
     : {};

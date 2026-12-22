@@ -16,9 +16,9 @@ export async function getQuotesForAdmin(filter: QuotesFilter = {}) {
   if (filter.search) {
     const s = filter.search.trim();
     where.OR = [
-      { reference: { contains: s, mode: "insensitive" } },
-      { fullName: { contains: s, mode: "insensitive" } },
-      { email: { contains: s, mode: "insensitive" } },
+      { reference: { contains: s } },
+      { fullName: { contains: s } },
+      { email: { contains: s } },
       { phone: { contains: s } },
     ];
   }

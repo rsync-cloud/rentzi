@@ -94,11 +94,11 @@ export default async function BookingsListPage({
     ...(sp.q
       ? {
           OR: [
-            { reference: { contains: sp.q, mode: "insensitive" as const } },
-            { guestName: { contains: sp.q, mode: "insensitive" as const } },
-            { guestEmail: { contains: sp.q, mode: "insensitive" as const } },
-            { guestPhone: { contains: sp.q, mode: "insensitive" as const } },
-            { vehicle: { rego: { contains: sp.q, mode: "insensitive" as const } } },
+            { reference: { contains: sp.q } },
+            { guestName: { contains: sp.q } },
+            { guestEmail: { contains: sp.q } },
+            { guestPhone: { contains: sp.q } },
+            { vehicle: { rego: { contains: sp.q } } },
           ],
         }
       : {}),

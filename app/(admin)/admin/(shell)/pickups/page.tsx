@@ -52,13 +52,13 @@ export default async function PickupsPage({
   const searchFilter = q
     ? {
         OR: [
-          { reference: { contains: q, mode: "insensitive" as const } },
-          { guestName: { contains: q, mode: "insensitive" as const } },
-          { guestEmail: { contains: q, mode: "insensitive" as const } },
-          { guestPhone: { contains: q, mode: "insensitive" as const } },
-          { vehicle: { rego: { contains: q, mode: "insensitive" as const } } },
-          { vehicle: { make: { contains: q, mode: "insensitive" as const } } },
-          { vehicle: { model: { contains: q, mode: "insensitive" as const } } },
+          { reference: { contains: q } },
+          { guestName: { contains: q } },
+          { guestEmail: { contains: q } },
+          { guestPhone: { contains: q } },
+          { vehicle: { rego: { contains: q } } },
+          { vehicle: { make: { contains: q } } },
+          { vehicle: { model: { contains: q } } },
         ],
       }
     : undefined;

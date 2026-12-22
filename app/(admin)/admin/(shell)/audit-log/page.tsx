@@ -85,7 +85,7 @@ export default async function AuditLogPage({
     ? { id: "__none__" as string }
     : {
         ...(sp.entity ? { entity: sp.entity } : {}),
-        ...(sp.action ? { action: { contains: sp.action, mode: "insensitive" as const } } : {}),
+        ...(sp.action ? { action: { contains: sp.action } } : {}),
         ...(userIdForWhere ? { userId: userIdForWhere } : {}),
         ...(fromDate || toDate
           ? {
