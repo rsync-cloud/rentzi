@@ -40,6 +40,12 @@ function toIso(y: number, m: number, d: number): string {
   return `${y}-${pad2(m)}-${pad2(d)}`;
 }
 
+function formatFullDate(iso: string): string | null {
+  const p = parseIso(iso);
+  if (!p) return null;
+  return `${p.d} ${MONTHS[p.m - 1].label} ${p.y}`;
+}
+
 type Props = {
   value: string;
   onChange: (isoDate: string) => void;
@@ -77,6 +83,14 @@ export function TripleDatePicker({
   useEffect(() => {
     const p = parseIso(value);
     if (p) {
+      if (min && value < min) {
+        onChange("");
+        return;
+      }
+      if (max && value > max) {
+        onChange("");
+        return;
+      }
       setYearStr(String(p.y));
       setMonthStr(pad2(p.m));
       setDayStr(pad2(p.d));
@@ -85,7 +99,7 @@ export function TripleDatePicker({
       setMonthStr("");
       setDayStr("");
     }
-  }, [value]);
+  }, [value, min, max, onChange]);
 
   const years = useMemo(() => {
     const list: number[] = [];
@@ -128,28 +142,16 @@ export function TripleDatePicker({
     const y = Number(nextY);
     const m = Number(nextM);
     const maxD = daysInMonth(y, m);
-    let d = Math.min(Number(nextD), maxD);
+    const d = Math.min(Number(nextD), maxD);
+    const iso = toIso(y, m, d);
 
-    let iso = toIso(y, m, d);
     if (min && iso < min) {
-      const mp = parseIso(min);
-      if (mp && y === mp.y && m === mp.m) {
-        d = mp.d;
-        iso = min;
-      } else {
-        onChange("");
-        return;
-      }
+      onChange("");
+      return;
     }
     if (max && iso > max) {
-      const xp = parseIso(max);
-      if (xp && y === xp.y && m === xp.m) {
-        d = xp.d;
-        iso = max;
-      } else {
-        onChange("");
-        return;
-      }
+      onChange("");
+      return;
     }
 
     const clampedD = pad2(d);
@@ -201,15 +203,17 @@ export function TripleDatePicker({
   };
 
   const selectClass =
-    "h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-2 text-sm font-medium text-[#0B3048] outline-none transition focus:border-[#0B3048] focus:ring-2 focus:ring-[#0B3048]/15";
+    "h-10 shrink-0 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#0B3048] outline-none transition focus:border-[#0E5468] focus:ring-2 focus:ring-[#0E5468]/25 sm:text-sm";
+
+  const fullDateLabel = formatFullDate(value);
 
   return (
-    <div className="grid w-full min-w-0 grid-cols-[minmax(60px,72px)_minmax(74px,1fr)_minmax(74px,88px)_40px] items-center gap-1.5">
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 overflow-visible sm:flex-nowrap">
       <select
         aria-label={`${ariaLabel} day`}
         value={dayStr}
         onChange={(e) => handleDayChange(e.target.value)}
-        className={selectClass}
+        className={`${selectClass} w-[78px]`}
       >
         <option value="">Day</option>
         {Array.from({ length: maxDayForMonth }, (_, i) => {
@@ -217,7 +221,7 @@ export function TripleDatePicker({
           const val = pad2(d);
           return (
             <option key={val} value={val} disabled={isDayDisabled(d)}>
-              {val}
+              {d}
             </option>
           );
         })}
@@ -227,7 +231,7 @@ export function TripleDatePicker({
         aria-label={`${ariaLabel} month`}
         value={monthStr}
         onChange={(e) => handleMonthChange(e.target.value)}
-        className={selectClass}
+        className={`${selectClass} w-[96px]`}
       >
         <option value="">Month</option>
         {MONTHS.map((m, idx) => (
@@ -241,7 +245,7 @@ export function TripleDatePicker({
         aria-label={`${ariaLabel} year`}
         value={yearStr}
         onChange={(e) => handleYearChange(e.target.value)}
-        className={selectClass}
+        className={`${selectClass} w-[86px]`}
       >
         <option value="">Year</option>
         {years.map((y) => (
@@ -251,10 +255,18 @@ export function TripleDatePicker({
         ))}
       </select>
 
-      <div
-        title={`Open ${ariaLabel} calendar`}
-        className="relative h-10 w-10 shrink-0 overflow-visible [&_button]:!flex [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!w-10 [&_button]:!items-center [&_button]:!justify-center [&_button]:!overflow-hidden [&_button]:!px-0 [&_button]:!py-0 [&_button>span]:!sr-only"
+      <span
+        title={fullDateLabel ?? "Select date"}
+        className="inline-flex h-10 w-[88px] shrink-0 items-center truncate rounded-xl border border-slate-200 bg-slate-50/90 px-2 text-xs font-medium text-slate-600 sm:w-[96px]"
       >
+        {fullDateLabel ? (
+          <span className="truncate font-semibold text-[#0B3048]">{fullDateLabel}</span>
+        ) : (
+          <span className="truncate text-slate-400">Select date</span>
+        )}
+      </span>
+
+      <div className="relative shrink-0 overflow-visible">
         <DatePicker
           ariaLabel={ariaLabel}
           value={value}

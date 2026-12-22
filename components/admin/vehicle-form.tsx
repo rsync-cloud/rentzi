@@ -54,11 +54,33 @@ const FUEL_LEVEL_OPTIONS: readonly DropdownOption[] = [
   { value: "Full", label: "Full (100%)" },
 ];
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  active = false,
+  onFocusSection,
+  onBlurSection,
+  children,
+}: {
+  title: string;
+  active?: boolean;
+  onFocusSection?: () => void;
+  onBlurSection?: (e: React.FocusEvent<HTMLElement>) => void;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
-      <p className="eyebrow mb-4 text-stone">{title}</p>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    <section
+      onFocusCapture={onFocusSection}
+      onBlurCapture={onBlurSection}
+      className={`rounded-2xl border bg-white p-4 transition-all duration-200 sm:p-5 ${
+        active
+          ? "-translate-y-0.5 border-[#0E5468] ring-2 ring-[#0E5468]/35 shadow-[0_20px_40px_-16px_rgba(14,84,104,0.35)]"
+          : "border-slate-200 shadow-[0_10px_26px_-18px_rgba(11,48,72,0.24)]"
+      }`}
+    >
+      <p className={`eyebrow mb-3 text-[11px] font-extrabold uppercase tracking-[0.14em] transition-colors ${active ? "text-[#0E5468]" : "text-[#0B3048]"}`}>
+        {title}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">{children}</div>
     </section>
   );
 }
@@ -69,6 +91,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
   const [photos, setPhotos] = useState<string[]>(parseStringArray(vehicle?.photos));
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [activeSection, setActiveSection] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [rego, setRego] = useState(vehicle?.rego ?? "");
 
@@ -262,8 +285,17 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6">
-      <Section title="IDENTITY">
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <Section
+        title="IDENTITY"
+        active={activeSection === "IDENTITY"}
+        onFocusSection={() => setActiveSection("IDENTITY")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "IDENTITY" ? null : prev));
+          }
+        }}
+      >
         <div>
           <Label required>
             Rego{" "}
@@ -361,7 +393,16 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
       </Section>
 
-      <Section title="SPECIFICATIONS">
+      <Section
+        title="SPECIFICATIONS"
+        active={activeSection === "SPECIFICATIONS"}
+        onFocusSection={() => setActiveSection("SPECIFICATIONS")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "SPECIFICATIONS" ? null : prev));
+          }
+        }}
+      >
         <div>
           <Label required>Seats (2-12)</Label>
           <Input
@@ -420,7 +461,16 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
       </Section>
 
-      <Section title="SECURITY BOND (NZD)">
+      <Section
+        title="SECURITY BOND (NZD)"
+        active={activeSection === "SECURITY BOND (NZD)"}
+        onFocusSection={() => setActiveSection("SECURITY BOND (NZD)")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "SECURITY BOND (NZD)" ? null : prev));
+          }
+        }}
+      >
         <div>
           <Label required>
             Deposit{" "}
@@ -437,7 +487,16 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
       </Section>
 
-      <Section title="LOCATION & STATUS">
+      <Section
+        title="LOCATION & STATUS"
+        active={activeSection === "LOCATION & STATUS"}
+        onFocusSection={() => setActiveSection("LOCATION & STATUS")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "LOCATION & STATUS" ? null : prev));
+          }
+        }}
+      >
         <div>
           <Label required>Location</Label>
           <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
@@ -474,7 +533,16 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </label>
       </Section>
 
-      <Section title="COMPLIANCE">
+      <Section
+        title="COMPLIANCE"
+        active={activeSection === "COMPLIANCE"}
+        onFocusSection={() => setActiveSection("COMPLIANCE")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "COMPLIANCE" ? null : prev));
+          }
+        }}
+      >
         <div>
           <Label required>Odometer (km)</Label>
           <Input
@@ -502,7 +570,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             WOF expiry{" "}
             <FieldHint text="Warrant of Fitness expiry date. Vehicles without a current WOF cannot legally be hired." />
           </Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0">
               <TripleDatePicker
               ariaLabel="WOF expiry"
               value={wofExpiry}
@@ -516,12 +584,12 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Registration expiry{" "}
             <FieldHint text="NZ vehicle registration (rego) expiry date." />
           </Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0">
               <TripleDatePicker
               ariaLabel="Registration expiry"
               value={regoExpiry}
               onChange={setRegoExpiry}
-              align="left" />
+              align="right" />
             </div>
         {renderFieldError("regoExpiry")}</div>
         <div>
@@ -529,7 +597,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Service due{" "}
             <FieldHint text="Date of next scheduled service." />
           </Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0">
               <TripleDatePicker
               ariaLabel="Service due date"
               value={serviceDueDate}
@@ -556,20 +624,29 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Inspection expiry{" "}
             <FieldHint text="Optional Certificate of Fitness (COF) or independent inspection expiry." />
           </Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0">
               <TripleDatePicker
                 ariaLabel="Inspection expiry"
                 value={inspectionExpiry}
                 onChange={setInspectionExpiry}
                 min={todayNz}
-                align="left"
+                align="right"
               />
             </div>
           {renderFieldError("inspectionExpiry")}
         </div>
       </Section>
 
-      <Section title="INSURANCE & EXTRAS">
+      <Section
+        title="INSURANCE & EXTRAS"
+        active={activeSection === "INSURANCE & EXTRAS"}
+        onFocusSection={() => setActiveSection("INSURANCE & EXTRAS")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "INSURANCE & EXTRAS" ? null : prev));
+          }
+        }}
+      >
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone">
             Insurance tiers eligible (at least 1)
@@ -616,10 +693,19 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </fieldset>
       </Section>
 
-      <Section title="PURCHASE & VALUATION">
+      <Section
+        title="PURCHASE & VALUATION"
+        active={activeSection === "PURCHASE & VALUATION"}
+        onFocusSection={() => setActiveSection("PURCHASE & VALUATION")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "PURCHASE & VALUATION" ? null : prev));
+          }
+        }}
+      >
         <div>
           <Label>Purchase date</Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0">
               <TripleDatePicker
                 ariaLabel="Purchase date"
                 value={purchaseDate}
@@ -676,14 +762,32 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
       </Section>
 
-      <Section title="PHOTOS">
+      <Section
+        title="PHOTOS"
+        active={activeSection === "PHOTOS"}
+        onFocusSection={() => setActiveSection("PHOTOS")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "PHOTOS" ? null : prev));
+          }
+        }}
+      >
         <div className="sm:col-span-2">
           <ImageUploader rego={rego} photos={photos} onChange={setPhotos} />
           {renderFieldError("photos")}
         </div>
       </Section>
 
-      <Section title="DESCRIPTION & NOTES">
+      <Section
+        title="DESCRIPTION & NOTES"
+        active={activeSection === "DESCRIPTION & NOTES"}
+        onFocusSection={() => setActiveSection("DESCRIPTION & NOTES")}
+        onBlurSection={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setActiveSection((prev) => (prev === "DESCRIPTION & NOTES" ? null : prev));
+          }
+        }}
+      >
         <div className="sm:col-span-2">
           <Label>Description (max 2000)</Label>
           <Textarea
