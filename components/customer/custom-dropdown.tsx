@@ -5,7 +5,26 @@ import { useEffect, useRef, useState } from "react";
 export type DropdownOption = {
   value: string;
   label: string;
+  meta?: string;
+  starred?: boolean;
 };
+
+function OptionStarIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="#16A34A"
+      stroke="#1D4ED8"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-3.5 w-3.5 shrink-0"
+      aria-hidden="true"
+    >
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  );
+}
 
 export function CustomDropdown({
   name,
@@ -133,7 +152,21 @@ export function CustomDropdown({
                       : "text-[#0B3048] hover:bg-[#0B3048]/5 hover:text-[#0B3048]"
                   }`}
                 >
-                  <span>{opt.label}</span>
+                  <span className="flex min-w-0 flex-col text-left">
+                    <span className="flex items-center gap-1.5">
+                      {opt.starred && <OptionStarIcon />}
+                      <span className="truncate">{opt.label}</span>
+                    </span>
+                    {opt.meta && (
+                      <span
+                        className={`mt-0.5 text-[11px] font-medium ${
+                          selected ? "text-white/80" : "text-[#0B3048]/65"
+                        }`}
+                      >
+                        {opt.meta}
+                      </span>
+                    )}
+                  </span>
                   {selected && <span aria-hidden="true">&#10003;</span>}
                 </button>
               </li>

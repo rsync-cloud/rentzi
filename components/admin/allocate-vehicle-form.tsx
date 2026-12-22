@@ -60,15 +60,21 @@ export function AllocateVehicleForm({
     const suggested = vehicles.filter((v) => suggestedSet.has(v.id));
     const others = vehicles.filter((v) => !suggestedSet.has(v.id));
 
+    const buildMeta = (v: VehicleOption) =>
+      `Last drop off: ${v.lastDropLabel ?? "—"} · Next pick up: ${v.nextPickupLabel ?? "—"}`;
+
     return [
       { value: "", label: "Select any available vehicle…" },
       ...suggested.map((v) => ({
         value: v.id,
-        label: `★ ${v.rego} · ${v.make} ${v.model} (${v.location})`,
+        label: `${v.rego} · ${v.make} ${v.model} (${v.location})`,
+        meta: buildMeta(v),
+        starred: true,
       })),
       ...others.map((v) => ({
         value: v.id,
         label: `${v.rego} · ${v.make} ${v.model}${v.categoryName ? ` [${v.categoryName}]` : ""} (${v.location})`,
+        meta: buildMeta(v),
       })),
     ];
   }, [vehicles, suggestedSet]);
@@ -100,7 +106,7 @@ export function AllocateVehicleForm({
   return (
     <form onSubmit={submit} className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-[240px] flex-1 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+        <div className="min-w-[240px] flex-1 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
           <CustomDropdown
             ariaLabel="Select vehicle to allocate"
             value={selected}
