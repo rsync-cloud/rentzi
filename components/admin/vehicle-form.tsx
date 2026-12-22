@@ -10,7 +10,7 @@ import { Textarea, Checkbox } from "@/components/ui/form";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { FieldHint } from "@/components/ui/field-hint";
 import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
-import { DatePicker } from "@/components/customer/date-picker";
+import { TripleDatePicker } from "@/components/admin/triple-date-picker";
 import { createVehicle, updateVehicle } from "@/app/(admin)/admin/(shell)/vehicles/actions";
 import { normalizeFuelLevel, type FuelLevel } from "@/lib/booking-inspection";
 
@@ -308,7 +308,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Category</Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
               <CustomDropdown
               ariaLabel="Vehicle category"
               value={categoryId}
@@ -388,7 +388,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Transmission</Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
               <CustomDropdown
               ariaLabel="Transmission"
               value={transmission}
@@ -399,7 +399,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Fuel type</Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
               <CustomDropdown
               ariaLabel="Fuel type"
               value={fuelType}
@@ -440,7 +440,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       <Section title="LOCATION & STATUS">
         <div>
           <Label required>Location</Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
               <CustomDropdown
               ariaLabel="Location"
               value={locationId}
@@ -455,7 +455,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Status</Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
               <CustomDropdown
               ariaLabel="Status"
               value={status}
@@ -488,7 +488,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Fuel level</Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
               <CustomDropdown
               ariaLabel="Fuel level"
               value={fuelLevel}
@@ -502,14 +502,12 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             WOF expiry{" "}
             <FieldHint text="Warrant of Fitness expiry date. Vehicles without a current WOF cannot legally be hired." />
           </Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
-              <DatePicker
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <TripleDatePicker
               ariaLabel="WOF expiry"
               value={wofExpiry}
               onChange={setWofExpiry}
-              mode="pickup"
-              align="left"
-             quickMonthYear max={todayNz} />
+              align="left" max={todayNz} />
             </div>
           {renderFieldError("wofExpiry")}
         </div>
@@ -518,14 +516,12 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Registration expiry{" "}
             <FieldHint text="NZ vehicle registration (rego) expiry date." />
           </Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
-              <DatePicker
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <TripleDatePicker
               ariaLabel="Registration expiry"
               value={regoExpiry}
               onChange={setRegoExpiry}
-              mode="pickup"
-              align="left"
-             quickMonthYear />
+              align="left" />
             </div>
         {renderFieldError("regoExpiry")}</div>
         <div>
@@ -533,14 +529,12 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Service due{" "}
             <FieldHint text="Date of next scheduled service." />
           </Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
-              <DatePicker
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <TripleDatePicker
               ariaLabel="Service due date"
               value={serviceDueDate}
               onChange={setServiceDueDate}
-              mode="pickup"
-              align="left"
-             quickMonthYear />
+              align="left" />
             </div>
           {renderFieldError("serviceDueDate")}
         </div>
@@ -562,15 +556,16 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Inspection expiry{" "}
             <FieldHint text="Optional Certificate of Fitness (COF) or independent inspection expiry." />
           </Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
-              <DatePicker
-              ariaLabel="Inspection expiry"
-              value={inspectionExpiry}
-              onChange={setInspectionExpiry}
-              mode="pickup"
-              align="left"
-            />
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <TripleDatePicker
+                ariaLabel="Inspection expiry"
+                value={inspectionExpiry}
+                onChange={setInspectionExpiry}
+                min={todayNz}
+                align="left"
+              />
             </div>
+          {renderFieldError("inspectionExpiry")}
         </div>
       </Section>
 
@@ -624,15 +619,16 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       <Section title="PURCHASE & VALUATION">
         <div>
           <Label>Purchase date</Label>
-          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
-              <DatePicker
-              ariaLabel="Purchase date"
-              value={purchaseDate}
-              onChange={setPurchaseDate}
-              mode="pickup"
-              align="left"
-            />
+          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <TripleDatePicker
+                ariaLabel="Purchase date"
+                value={purchaseDate}
+                onChange={setPurchaseDate}
+                max={todayNz}
+                align="left"
+              />
             </div>
+          {renderFieldError("purchaseDate")}
         </div>
         <div>
           <Label>Purchase price (NZD)</Label>
