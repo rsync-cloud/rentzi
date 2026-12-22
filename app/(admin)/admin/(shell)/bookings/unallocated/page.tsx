@@ -5,6 +5,16 @@ import { requireRead } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ } from "@/lib/nz-time";
+
+function fmtShortNzDate(date: Date | null | undefined): string {
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("en-NZ", {
+    timeZone: "Pacific/Auckland",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+  }).format(date);
+}
 import { getBookingBufferMinutes } from "@/lib/settings";
 import { AllocateVehicleForm } from "@/components/admin/allocate-vehicle-form";
 import { UnallocatedFilters } from "@/components/admin/unallocated-filters";
@@ -47,7 +57,7 @@ export default async function UnallocatedPage({
     availability: sp.availability,
   };
 
-  const [unallocated, vehicles, bufferMinutes] = await Promise.all([
+  const [unallocated, vehicles, bufferMinutes, vehicleBookings] = await Promise.all([
     prisma.booking.findMany({
       where: {
         vehicleId: null,
@@ -65,6 +75,18 @@ export default async function UnallocatedPage({
       orderBy: { rego: "asc" },
     }),
     getBookingBufferMinutes(),
+    prisma.booking.findMany({
+      where: {
+        vehicleId: { not: null },
+        status: { notIn: ["Cancelled"] },
+      },
+      select: {
+        vehicleId: true,
+        pickupDate: true,
+        returnDate: true,
+      },
+      orderBy: { pickupDate: "asc" },
+    }),
   ]);
 
   const bufferMs = bufferMinutes * 60_000;
@@ -164,6 +186,26 @@ export default async function UnallocatedPage({
   const noMatchCount = unallocated.length - readyCount;
   const isFiltered = Boolean(q || statusFilter || categoryFilter || locationFilter || availabilityFilter);
 
+  const nowMs = Date.now();
+  const lastDropByVehicle = new Map<string, Date>();
+  const nextPickupByVehicle = new Map<string, Date>();
+
+  for (const row of vehicleBookings) {
+    if (!row.vehicleId) continue;
+    if (row.returnDate.getTime() <= nowMs) {
+      const prev = lastDropByVehicle.get(row.vehicleId);
+      if (!prev || row.returnDate.getTime() > prev.getTime()) {
+        lastDropByVehicle.set(row.vehicleId, row.returnDate);
+      }
+    }
+    if (row.pickupDate.getTime() >= nowMs) {
+      const next = nextPickupByVehicle.get(row.vehicleId);
+      if (!next || row.pickupDate.getTime() < next.getTime()) {
+        nextPickupByVehicle.set(row.vehicleId, row.pickupDate);
+      }
+    }
+  }
+
   const allVehicleOptions = vehicles.map((v) => ({
     id: v.id,
     rego: v.rego,
@@ -171,6 +213,8 @@ export default async function UnallocatedPage({
     model: v.model,
     location: v.location.name,
     categoryName: v.category.name,
+    lastDropLabel: fmtShortNzDate(lastDropByVehicle.get(v.id)),
+    nextPickupLabel: fmtShortNzDate(nextPickupByVehicle.get(v.id)),
   }));
 
   return (
@@ -288,6 +332,7 @@ export default async function UnallocatedPage({
                   searchParams={sortParams}
                   basePath="/admin/bookings/unallocated"
                 />
+                <th className="p-3.5">Status</th>
                 <SortableTh
                   label="Customer"
                   column="customer"
@@ -331,7 +376,7 @@ export default async function UnallocatedPage({
                 />
                 <th className="p-3.5">
                   <span className="inline-flex items-center">
-                    Allocate
+                    Allocated Vehicle
                     <FieldHint text="★ Starred vehicles match the booked category and are free. You can also assign any free vehicle from another category." />
                   </span>
                 </th>
@@ -346,8 +391,10 @@ export default async function UnallocatedPage({
                       <Link href={`/admin/bookings/${b.id}`} className="font-semibold text-rust hover:underline">
                         {b.reference}
                       </Link>
+                    </td>
+                    <td className="whitespace-nowrap p-3.5">
                       <span
-                        className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                           b.status === "Confirmed"
                             ? "bg-sky-100 text-sky-900"
                             : "bg-amber-100 text-amber-900"
