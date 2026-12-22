@@ -6,9 +6,7 @@ type CloudflareEnvWithD1 = {
   rentzi_prod?: D1Database;
 };
 
-const globalForPrisma = globalThis as unknown as {
-  __rentziPrisma?: PrismaClient;
-};
+const clientsByBinding = new WeakMap<D1Database, PrismaClient>();
 
 function resolveD1Database(): D1Database {
   try {
@@ -34,11 +32,13 @@ function createD1PrismaClient(db: D1Database): PrismaClient {
 }
 
 function getPrismaClient(): PrismaClient {
-  if (!globalForPrisma.__rentziPrisma) {
-    const db = resolveD1Database();
-    globalForPrisma.__rentziPrisma = createD1PrismaClient(db);
+  const db = resolveD1Database();
+  let client = clientsByBinding.get(db);
+  if (!client) {
+    client = createD1PrismaClient(db);
+    clientsByBinding.set(db, client);
   }
-  return globalForPrisma.__rentziPrisma;
+  return client;
 }
 
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {

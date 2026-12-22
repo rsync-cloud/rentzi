@@ -534,7 +534,7 @@ export function ReservationsBoard({
                   </button>
                 ))}
               </div>
-              <div className="w-40">
+              <div className="w-40 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
                 <DatePicker
                   value={range.startIso}
                   onChange={(v) => v && applyDateRange(v, addDaysIso(v, range.days - 1))}
@@ -544,7 +544,7 @@ export function ReservationsBoard({
                 />
               </div>
               <span className="text-xs font-medium text-stone">to</span>
-              <div className="w-40">
+              <div className="w-40 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
                 <DatePicker
                   value={rangeEndIso}
                   onChange={(v) => v && applyDateRange(range.startIso, v)}
@@ -596,23 +596,21 @@ export function ReservationsBoard({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search customer, reference (FD...), email, phone, or rego..."
-            className="w-full rounded-xl border border-fog bg-bone px-3.5 py-2 text-sm"
+            className="h-10 w-full rounded-xl border border-fog bg-bone px-3.5 text-sm leading-none"
           />
-          <CustomDropdown
+          <div className="min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0"><CustomDropdown
             value={locationFilter}
             onChange={setLocationFilter}
             options={locationOptions}
             ariaLabel="Filter by location"
             placeholder="All locations"
-            showLocationPin
-          />
-          <CustomDropdown
+            showLocationPin /></div>
+          <div className="min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0"><CustomDropdown
             value={categoryFilter}
             onChange={setCategoryFilter}
             options={categoryOptions}
             ariaLabel="Filter by category"
-            placeholder="All categories"
-          />
+            placeholder="All categories" /></div>
           <button
             type="button"
             onClick={() => {
@@ -622,7 +620,7 @@ export function ReservationsBoard({
               setLifecycleFilter("all");
               setHighlightedStatus(null);
             }}
-            className="rounded-xl border border-fog px-3.5 py-2 text-xs font-medium text-stone hover:border-stone hover:text-ink"
+            className="inline-flex h-10 items-center rounded-xl border border-fog px-3.5 text-xs font-medium text-stone hover:border-stone hover:text-ink"
           >
             Reset
           </button>
@@ -929,7 +927,7 @@ export function ReservationsBoard({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-fog bg-white p-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-sm font-medium text-ink">Inspect Date:</span>
-              <div className="w-44">
+              <div className="w-44 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
                 <DatePicker
                   value={inspectDate}
                   onChange={(v) => v && setInspectDate(v)}
@@ -1282,23 +1280,22 @@ export function ReservationsBoard({
 
                 <div>
                   <span className="mb-1 block text-xs font-medium text-stone">Assigned Vehicle</span>
-                  <CustomDropdown
+                  <div className="min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0"><CustomDropdown
                     value={editVehicleId}
                     onChange={setEditVehicleId}
                     options={inspectorVehicleOptions}
-                    ariaLabel="Assigned Vehicle"
-                  />
+                    ariaLabel="Assigned Vehicle" /></div>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Pickup Date</span>
-                    <DatePicker
+                    <div className="min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none"><DatePicker
                       value={editPickupDate}
                       onChange={(v) => v && setEditPickupDate(v)}
                       mode="pickup"
                       ariaLabel="Pickup Date"
-                    />
+                    /></div>
                   </div>
                   <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Pickup Time</span>
@@ -1310,14 +1307,14 @@ export function ReservationsBoard({
                   </div>
                   <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Return Date</span>
-                    <DatePicker
+                    <div className="min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none"><DatePicker
                       value={editReturnDate}
                       onChange={(v) => v && setEditReturnDate(v)}
                       mode="return"
                       rangeStartIso={editPickupDate || undefined}
                       fallbackViewIso={editPickupDate || undefined}
                       ariaLabel="Return Date"
-                    />
+                    /></div>
                   </div>
                   <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Return Time</span>
@@ -1329,23 +1326,21 @@ export function ReservationsBoard({
                   </div>
                   <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Pickup Location</span>
-                    <CustomDropdown
+                    <div className="min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0"><CustomDropdown
                       value={editPickupLocId}
                       onChange={setEditPickupLocId}
                       options={inspectorLocationOptions}
                       ariaLabel="Pickup Location"
-                      showLocationPin
-                    />
+                      showLocationPin /></div>
                   </div>
                   <div>
                     <span className="mb-1 block text-xs font-medium text-stone">Return Location</span>
-                    <CustomDropdown
+                    <div className="min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0"><CustomDropdown
                       value={editReturnLocId}
                       onChange={setEditReturnLocId}
                       options={inspectorLocationOptions}
                       ariaLabel="Return Location"
-                      showLocationPin
-                    />
+                      showLocationPin /></div>
                   </div>
                 </div>
 
@@ -1365,7 +1360,7 @@ export function ReservationsBoard({
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
                     disabled={!canWrite}
-                    className="w-full rounded-xl border border-fog bg-bone px-3 py-2 text-sm disabled:opacity-60"
+                    className="h-10 w-full rounded-xl border border-fog bg-bone px-3 text-sm leading-none disabled:opacity-60"
                   />
                 </label>
 
