@@ -139,7 +139,7 @@ export default async function BookingDetailPage({
       {booking.paymentStatus === "deposit_paid" &&
         booking.totalAmount > booking.paidAmount &&
         booking.status !== "Cancelled" && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
+          <div className="rounded-2xl border-l-4 border-l-amber-500 border border-amber-200 bg-amber-50/90 p-5 shadow-[0_10px_24px_-16px_rgba(180,83,9,0.35)]">
             <p className="eyebrow text-amber-900">DEPOSIT PAID - BALANCE DUE</p>
             <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
               <div>
@@ -161,7 +161,7 @@ export default async function BookingDetailPage({
         )}
 
       {booking.status === "Cancelled" && refundableAmount > 0 && (
-        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 sm:p-5">
+        <div className="rounded-2xl border-l-4 border-l-rose-600 border border-rose-200 bg-rose-50/90 p-5 shadow-[0_10px_24px_-16px_rgba(190,24,93,0.35)]">
           <p className="eyebrow text-rose-900">REFUND PENDING - REVIEW AND PROCESS</p>
           <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
             <div>
@@ -251,7 +251,7 @@ export default async function BookingDetailPage({
       )}
 
       {booking.status === "Reserved" && booking.paymentStatus === "unpaid" && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
+        <div className="rounded-2xl border-l-4 border-l-amber-500 border border-amber-200 bg-amber-50/90 p-5 shadow-[0_10px_24px_-16px_rgba(180,83,9,0.35)]">
           <p className="eyebrow text-amber-900">PENDING PAYMENT - AWAITING CUSTOMER</p>
           <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
             <div>
@@ -297,7 +297,7 @@ export default async function BookingDetailPage({
                       href={`/admin/customers/${booking.customerId}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-semibold text-rust hover:underline"
+                      className="font-semibold text-[#0B3048] hover:underline"
                     >
                       View customer &rarr;
                     </Link>
@@ -309,7 +309,7 @@ export default async function BookingDetailPage({
 
           <Section title="DRIVERS">
             {driver?.firstName || driver?.fullName ? (
-              <details open className="group rounded-2xl border border-slate-300/90 bg-white p-4 shadow-[0_8px_24px_-12px_rgba(11,48,72,0.14)]">
+              <details open className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_20px_-14px_rgba(11,48,72,0.22)]">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                   <span className="eyebrow text-[#0B3048]">PRIMARY DRIVER</span>
                   <svg className="h-4 w-4 text-[#0B3048] transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -354,7 +354,7 @@ export default async function BookingDetailPage({
                     <details
                       key={idx}
                       open
-                      className="group rounded-2xl border border-slate-300/90 bg-white p-4 shadow-[0_8px_24px_-12px_rgba(11,48,72,0.14)]"
+                      className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_20px_-14px_rgba(11,48,72,0.22)]"
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                         <span className="eyebrow text-[#0B3048]">ADDITIONAL DRIVER {idx + 1}</span>
@@ -399,7 +399,7 @@ export default async function BookingDetailPage({
                       href={`/admin/vehicles/${booking.vehicle.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-semibold text-rust hover:underline"
+                      className="font-semibold text-[#0B3048] hover:underline"
                     >
                       View vehicle &rarr;
                     </Link>
@@ -466,11 +466,11 @@ export default async function BookingDetailPage({
                 <div>
                   <Line label="Extras" amount={booking.extrasAmount} />
                   {booking.items.length > 0 && (
-                    <details className="mt-1.5 rounded-xl border border-fog/80 bg-bone/50 px-3 py-2 text-xs">
+                    <details className="mt-1.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] px-3 py-2 text-xs">
                       <summary className="cursor-pointer font-semibold text-stone hover:text-ink">
                         Extras breakdown ({booking.items.length} item{booking.items.length === 1 ? "" : "s"})
                       </summary>
-                      <ul className="mt-2 space-y-1.5 border-t border-fog/70 pt-2">
+                      <ul className="mt-2 space-y-1.5 border-t border-slate-200/70 pt-2">
                         {booking.items.map((i) => (
                           <li key={i.id} className="flex items-center justify-between gap-2">
                             <span className="font-medium text-ink">
@@ -493,7 +493,7 @@ export default async function BookingDetailPage({
               {booking.outOfHoursFee > 0 && (
                 <Line label="Out-of-hours fee" amount={booking.outOfHoursFee} />
               )}
-              <div className="mt-2 flex justify-between border-t border-fog pt-2.5">
+              <div className="mt-2 flex justify-between border-t border-slate-200 pt-2.5">
                 <span className="font-semibold text-ink">Total (incl. GST)</span>
                 <span className="price-mono text-base font-semibold text-ink">
                   {formatNZD(booking.totalAmount)}
@@ -654,7 +654,7 @@ export default async function BookingDetailPage({
               </ul>
             )}
             {booking.refunds.length > 0 && (
-              <div className="mt-4 rounded-2xl border border-fog bg-bone/50 p-3.5">
+              <div className="mt-4 rounded-2xl border border-slate-200 bg-[#f8fafc] p-3.5">
                 <p className="eyebrow mb-2 text-stone">REFUNDS</p>
                 <ul className="space-y-1.5 text-sm">
                   {booking.refunds.map((r) => (
@@ -681,7 +681,7 @@ export default async function BookingDetailPage({
             <Section title="INSPECTION">
               <div className="grid gap-4 sm:grid-cols-2">
                 {booking.pickupInspectedAt && (
-                  <div className="rounded-2xl border border-fog bg-bone/40 p-3.5">
+                  <div className="rounded-2xl border border-slate-200 bg-[#f8fafc]/40 p-3.5">
                     <p className="eyebrow mb-2 text-bush">CHECK-IN</p>
                     <dl className="space-y-1 text-xs">
                       <div className="flex justify-between">
@@ -716,8 +716,8 @@ export default async function BookingDetailPage({
                   </div>
                 )}
                 {booking.returnInspectedAt && (
-                  <div className="rounded-2xl border border-fog bg-bone/40 p-3.5">
-                    <p className="eyebrow mb-2 text-rust">CHECK-OUT</p>
+                  <div className="rounded-2xl border border-slate-200 bg-[#f8fafc]/40 p-3.5">
+                    <p className="eyebrow mb-2 text-[#0B3048]">CHECK-OUT</p>
                     <dl className="space-y-1 text-xs">
                       <div className="flex justify-between">
                         <dt className="text-stone">Odometer</dt>
@@ -833,18 +833,22 @@ export default async function BookingDetailPage({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
-      <p className="eyebrow mb-3.5 text-stone">{title}</p>
-      {children}
+    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_30px_-18px_rgba(11,48,72,0.28)]">
+      <div className="flex items-center justify-between border-b border-slate-200/80 bg-gradient-to-r from-[#f8fafc] to-white px-5 py-3.5">
+        <h2 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048]">
+          {title}
+        </h2>
+      </div>
+      <div className="p-5">{children}</div>
     </section>
   );
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-fog/70 bg-bone/40 px-3 py-2">
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone">{label}</dt>
-      <dd className="mt-0.5 text-sm font-medium text-ink">{value}</dd>
+    <div className="flex flex-col gap-0.5 rounded-xl border border-slate-100 bg-[#f8fafc]/80 px-3.5 py-2.5">
+      <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</dt>
+      <dd className="text-sm font-medium text-[#0B3048] break-words">{value}</dd>
     </div>
   );
 }
