@@ -225,56 +225,60 @@ export default async function BookingsListPage({
 
   return (
     <div className="space-y-5">
-      <header className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+      <header className="rounded-2xl border border-white/10 bg-gradient-to-r from-[#0B3048] via-[#0C3C57] to-[#0E5468] p-6 text-white shadow-[0_14px_34px_-16px_rgba(11,48,72,0.5)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="eyebrow text-rust">OPERATIONS</p>
-            <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+              Operations
+            </p>
+            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white md:text-3xl">
               Bookings
             </h1>
-            <p className="mt-1.5 text-sm text-stone">
+            <p className="mt-1.5 text-sm text-white/75">
               Manage reservations, vehicle allocations, payment balances, and pickup schedules.
             </p>
           </div>
-          {auth.role !== "read_only" && (
-            <Link
-              href="/admin/bookings/new"
-              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full bg-rust px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-rust-dark"
-            >
-              + New booking
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {auth.role !== "read_only" && (
+              <Link
+                href="/admin/bookings/new"
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full bg-[#B9F12F] px-5 text-sm font-bold text-[#0B3048] shadow-xs transition-colors hover:bg-[#a9df24]"
+              >
+                + New booking
+              </Link>
+            )}
+          </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-fog/80 pt-4 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-fog bg-bone px-3 py-1 font-semibold text-ink tabular-nums">
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/15 pt-4 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-semibold text-white tabular-nums">
             {total.toLocaleString()} matching booking{total === 1 ? "" : "s"}
           </span>
           <Link
             href="/admin/bookings/unallocated"
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 font-semibold text-amber-950 tabular-nums transition-colors hover:bg-amber-100"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/20 px-3 py-1 font-semibold text-amber-100 tabular-nums transition-colors hover:bg-amber-400/30"
           >
             {unallocatedCount} unallocated
           </Link>
           {pagePendingPayCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-3 py-1 font-semibold text-sky-950 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/60 bg-sky-400/20 px-3 py-1 font-semibold text-sky-100 tabular-nums">
               {pagePendingPayCount} awaiting payment on page
             </span>
           )}
           {pageOverdueCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1 font-semibold text-rose-950 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/60 bg-rose-400/20 px-3 py-1 font-semibold text-rose-100 tabular-nums">
               {pageOverdueCount} overdue on page
             </span>
           )}
           {pageRefundPendingCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 font-semibold text-emerald-950 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/60 bg-emerald-400/20 px-3 py-1 font-semibold text-emerald-100 tabular-nums">
               {pageRefundPendingCount} refund pending on page
             </span>
           )}
           {!isUnfiltered && (
             <Link
               href="/admin/bookings"
-              className="ml-auto font-semibold text-rust hover:underline"
+              className="ml-auto font-semibold text-[#B9F12F] hover:underline"
             >
               Clear filters
             </Link>

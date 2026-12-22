@@ -116,7 +116,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible">
+        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Status
           </label>
@@ -132,7 +132,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible">
+        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Pickup location
           </label>
@@ -148,7 +148,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible">
+        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Sort by
           </label>
@@ -173,7 +173,7 @@ export function BookingsFilters({
           >
             Pickup from
           </label>
-          <DatePicker
+          <div className="min-w-0 [&_>_button]:!h-10 [&_>_button]:!min-h-10 [&_>_button]:!py-0 [&_>_button]:!leading-none"><DatePicker
             id="bookings-from"
             ariaLabel="Pickup from date"
             value={fromDate}
@@ -186,8 +186,9 @@ export function BookingsFilters({
             }}
             max={toDate || undefined}
             mode="dob"
+            quickMonthYear
             align="left"
-          />
+          /></div>
         </div>
 
         <div className="min-w-0 overflow-visible">
@@ -197,7 +198,7 @@ export function BookingsFilters({
           >
             Pickup to
           </label>
-          <DatePicker
+          <div className="min-w-0 [&_>_button]:!h-10 [&_>_button]:!min-h-10 [&_>_button]:!py-0 [&_>_button]:!leading-none"><DatePicker
             id="bookings-to"
             ariaLabel="Pickup to date"
             value={toDate}
@@ -208,8 +209,9 @@ export function BookingsFilters({
             min={fromDate || undefined}
             rangeStartIso={fromDate || undefined}
             mode="dob"
+            quickMonthYear
             align="right"
-          />
+          /></div>
         </div>
 
         <div className="flex items-center gap-2">
