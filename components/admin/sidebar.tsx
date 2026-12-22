@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { FernMark } from "@/components/brand/fern-mark";
 import { BookingsBadge } from "@/components/admin/bookings-badge";
 import { ScheduleBadge } from "@/components/admin/schedule-badge";
+import { UnallocatedBadge } from "@/components/admin/unallocated-badge";
 
 type Role = "super_admin" | "manager" | "staff" | "read_only";
 
@@ -91,6 +92,8 @@ export function Sidebar({ role }: { role: Role }) {
                       >
                         {item.href === "/admin/bookings" ? (
                           <BookingsBadge label={item.label} active={active} />
+                        ) : item.href === "/admin/bookings/unallocated" ? (
+                          <UnallocatedBadge label={item.label} active={active} />
                         ) : item.href === "/admin/pickups" ? (
                           <ScheduleBadge label={item.label} active={active} />
                         ) : (
