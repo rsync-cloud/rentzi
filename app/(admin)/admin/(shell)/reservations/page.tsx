@@ -58,7 +58,7 @@ export default async function ReservationsPage({
             Reservations
           </h1>
           <p className="mt-1 text-sm text-stone">
-            {startIso} to {rangeEndIso} ({days}d) - {data.vehicles.length} vehicles - {data.reservations.length} reservations
+            {startIso} to {rangeEndIso} ({days}d) - {data.vehicles.length} vehicles - {data.reservations.length} reservations{data.reservations.filter((r) => r.lifecycle === "cancelled").length > 0 ? ` (${data.reservations.filter((r) => r.lifecycle === "cancelled").length} cancelled)` : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

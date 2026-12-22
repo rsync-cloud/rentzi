@@ -447,12 +447,14 @@ export function ReservationsBoard({
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         <StatFilterCard
           label="All Active & Planned"
+          tooltip="All non-cancelled bookings in the selected date window (excludes Cancelled; header total includes Cancelled)."
           count={counts.all}
           active={lifecycleFilter === "all"}
           onClick={() => setLifecycleFilter("all")}
         />
         <StatFilterCard
           label="Upcoming (Reserved / Confirmed)"
+          tooltip="Bookings in Reserved, Confirmed, or non-cancelled planned states not yet Hired or past return."
           count={counts.upcoming}
           active={lifecycleFilter === "upcoming"}
           accent="text-sky-800"
@@ -460,6 +462,7 @@ export function ReservationsBoard({
         />
         <StatFilterCard
           label="Currently On Hire"
+          tooltip="Vehicles currently checked out (status Hired) and still within their scheduled return time."
           count={counts.active}
           active={lifecycleFilter === "active"}
           accent="text-emerald-800"
@@ -467,6 +470,7 @@ export function ReservationsBoard({
         />
         <StatFilterCard
           label="Overdue Returns"
+          tooltip="Active Hired bookings whose scheduled returnDate is in the past (Pacific/Auckland)."
           count={counts.overdue}
           active={lifecycleFilter === "overdue"}
           accent="text-rose-800"
@@ -474,6 +478,7 @@ export function ReservationsBoard({
         />
         <StatFilterCard
           label="Past (Returned / Closed)"
+          tooltip="Completed bookings with status Returned or Closed inside the selected date window."
           count={counts.past}
           active={lifecycleFilter === "past"}
           accent="text-slate-700"
@@ -1412,12 +1417,14 @@ export function ReservationsBoard({
 
 function StatFilterCard({
   label,
+  tooltip,
   count,
   active,
   accent = "text-ink",
   onClick,
 }: {
   label: string;
+  tooltip?: string;
   count: number;
   active: boolean;
   accent?: string;
@@ -1427,12 +1434,31 @@ function StatFilterCard({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-2xl border p-3.5 text-left transition-colors ${
+      aria-label={tooltip ? `${label}: ${tooltip}` : label}
+      className={`group relative rounded-2xl border p-3.5 text-left transition-colors ${
         active ? "border-rust bg-rust/5" : "border-fog bg-white hover:border-stone"
       }`}
     >
-      <p className="text-[11px] font-medium text-stone">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[11px] font-medium text-stone">{label}</p>
+        {tooltip && (
+          <span
+            aria-hidden="true"
+            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-stone/40 text-[10px] font-bold text-stone group-hover:border-ink group-hover:text-ink"
+          >
+            i
+          </span>
+        )}
+      </div>
       <p className={`price-mono mt-1 text-2xl font-semibold ${accent}`}>{count}</p>
+      {tooltip && (
+        <span
+          role="tooltip"
+          className="pointer-events-none invisible absolute left-1/2 top-full z-50 mt-2 w-64 -translate-x-1/2 rounded-xl border border-slate-700 bg-[#0B3048] px-3 py-2 text-[11px] font-normal leading-snug text-white opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+        >
+          {tooltip}
+        </span>
+      )}
     </button>
   );
 }
