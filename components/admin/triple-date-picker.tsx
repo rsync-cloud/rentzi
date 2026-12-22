@@ -257,7 +257,7 @@ export function TripleDatePicker({
 
 
 
-      <div className="relative h-10 shrink-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!w-11 [&>div>button]:!py-0">
+      <div className="relative h-10 shrink-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!w-auto [&>div>button]:!px-3">
         <DatePicker
           ariaLabel={ariaLabel}
           value={value}
