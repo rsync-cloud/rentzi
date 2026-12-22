@@ -7,13 +7,45 @@ import { formatNZD } from "@/lib/format";
 import { fmtNZ } from "@/lib/nz-time";
 import { getBookingBufferMinutes } from "@/lib/settings";
 import { AllocateVehicleForm } from "@/components/admin/allocate-vehicle-form";
+import { UnallocatedFilters } from "@/components/admin/unallocated-filters";
+import { SortableTh } from "@/components/admin/sortable-th";
 import { FieldHint } from "@/components/ui/field-hint";
 
 export const metadata = { title: "Unallocated bookings" };
 
-export default async function UnallocatedPage() {
+export default async function UnallocatedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    q?: string;
+    status?: string;
+    category?: string;
+    location?: string;
+    availability?: string;
+    sort?: string;
+    dir?: string;
+  }>;
+}) {
   const auth = await requireRead();
   if (!auth.ok) redirect(auth.reason === "unauthenticated" ? "/admin/login" : "/");
+
+  const sp = await searchParams;
+  const q = sp.q?.trim().toLowerCase() ?? "";
+  const statusFilter = sp.status === "Reserved" || sp.status === "Confirmed" ? sp.status : "";
+  const categoryFilter = sp.category?.trim() ?? "";
+  const locationFilter = sp.location?.trim() ?? "";
+  const availabilityFilter =
+    sp.availability === "ready" || sp.availability === "none" ? sp.availability : "";
+  const sort = sp.sort ?? "pickup";
+  const dir: "asc" | "desc" = sp.dir === "desc" ? "desc" : "asc";
+
+  const sortParams = {
+    q: sp.q,
+    status: sp.status,
+    category: sp.category,
+    location: sp.location,
+    availability: sp.availability,
+  };
 
   const [unallocated, vehicles, bufferMinutes] = await Promise.all([
     prisma.booking.findMany({
@@ -79,6 +111,59 @@ export default async function UnallocatedPage() {
     suggestions[b.id] = categoryVehicles.filter((v) => !busyIds.has(v.id)).map((v) => v.id);
   }
 
+  const categoryOptions = Array.from(new Set(unallocated.map((b) => b.category.name))).sort();
+  const locationOptions = Array.from(new Set(unallocated.map((b) => b.pickupLocation.name))).sort();
+
+  const filtered = unallocated.filter((b) => {
+    if (statusFilter && b.status !== statusFilter) return false;
+    if (categoryFilter && b.category.name !== categoryFilter) return false;
+    if (locationFilter && b.pickupLocation.name !== locationFilter) return false;
+
+    const suggestedCount = (suggestions[b.id] ?? []).length;
+    if (availabilityFilter === "ready" && suggestedCount === 0) return false;
+    if (availabilityFilter === "none" && suggestedCount > 0) return false;
+
+    if (q) {
+      const hay = [
+        b.reference,
+        b.guestName ?? "",
+        b.guestEmail ?? "",
+        b.guestPhone ?? "",
+        b.category.name,
+        b.pickupLocation.name,
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    let diff = 0;
+    if (sort === "reference") {
+      diff = a.reference.localeCompare(b.reference);
+    } else if (sort === "customer") {
+      diff = (a.guestName ?? "Guest").localeCompare(b.guestName ?? "Guest");
+    } else if (sort === "category") {
+      diff = a.category.name.localeCompare(b.category.name);
+    } else if (sort === "location") {
+      diff = a.pickupLocation.name.localeCompare(b.pickupLocation.name);
+    } else if (sort === "return") {
+      diff = a.returnDate.getTime() - b.returnDate.getTime();
+    } else if (sort === "total") {
+      diff = a.totalAmount - b.totalAmount;
+    } else {
+      diff = a.pickupDate.getTime() - b.pickupDate.getTime();
+    }
+    return dir === "asc" ? diff : -diff;
+  });
+
+  const readyCount = unallocated.filter((b) => (suggestions[b.id] ?? []).length > 0).length;
+  const noMatchCount = unallocated.length - readyCount;
+  const isFiltered = Boolean(q || statusFilter || categoryFilter || locationFilter || availabilityFilter);
+
   const allVehicleOptions = vehicles.map((v) => ({
     id: v.id,
     rego: v.rego,
@@ -89,24 +174,55 @@ export default async function UnallocatedPage() {
   }));
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
-        <div>
-          <p className="eyebrow text-rust">OPERATIONS</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
-            Unallocated bookings
-          </h1>
-          <p className="mt-1 text-sm text-stone">
-            {unallocated.length} {unallocated.length === 1 ? "booking" : "bookings"} awaiting fleet vehicle assignment (matching category or cross-category upgrade/swap)
-          </p>
+    <div className="space-y-5">
+      <header className="rounded-2xl border border-white/10 bg-gradient-to-r from-[#0B3048] via-[#0C3C57] to-[#0E5468] p-6 text-white shadow-[0_14px_34px_-16px_rgba(11,48,72,0.5)]">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+              Operations
+            </p>
+            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+              Unallocated bookings
+            </h1>
+            <p className="mt-1.5 text-sm text-white/75">
+              Reserved or confirmed category bookings awaiting fleet vehicle assignment.
+            </p>
+          </div>
+          {auth.role !== "read_only" && (
+            <Link
+              href="/admin/bookings/new"
+              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full bg-[#B9F12F] px-5 text-sm font-bold text-[#0B3048] shadow-xs transition-colors hover:bg-[#a9df24]"
+            >
+              + New booking
+            </Link>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/admin/bookings/new"
-            className="rounded-full bg-rust px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark"
-          >
-            + New booking
-          </Link>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/15 pt-4 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-semibold text-white tabular-nums">
+            {unallocated.length} awaiting assignment
+          </span>
+          {isFiltered && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/60 bg-sky-400/20 px-3 py-1 font-semibold text-sky-100 tabular-nums">
+              {filtered.length} matching filters
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/60 bg-emerald-400/20 px-3 py-1 font-semibold text-emerald-100 tabular-nums">
+            {readyCount} with suggested vehicle
+          </span>
+          {noMatchCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/20 px-3 py-1 font-semibold text-amber-100 tabular-nums">
+              {noMatchCount} needing manual swap
+            </span>
+          )}
+          {isFiltered && (
+            <Link
+              href="/admin/bookings/unallocated"
+              className="ml-auto font-semibold text-[#B9F12F] hover:underline"
+            >
+              Clear filters
+            </Link>
+          )}
         </div>
       </header>
 
@@ -131,6 +247,10 @@ export default async function UnallocatedPage() {
         </span>
       </div>
 
+      {unallocated.length > 0 && (
+        <UnallocatedFilters categories={categoryOptions} locations={locationOptions} />
+      )}
+
       {unallocated.length === 0 ? (
         <div className="rounded-3xl border border-fog bg-white px-6 py-14 text-center shadow-xs">
           <h2 className="font-display text-lg font-semibold text-ink">
@@ -140,17 +260,75 @@ export default async function UnallocatedPage() {
             There are no reserved or confirmed bookings awaiting a vehicle right now.
           </p>
         </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-3xl border border-fog bg-white px-6 py-14 text-center shadow-xs">
+          <h2 className="font-display text-lg font-semibold text-ink">
+            No matching unallocated bookings
+          </h2>
+          <p className="mt-1 text-xs text-stone">
+            No bookings matched your current search or filter criteria.
+          </p>
+          <Link
+            href="/admin/bookings/unallocated"
+            className="mt-4 inline-flex h-10 items-center justify-center rounded-full border border-fog bg-bone px-4 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust"
+          >
+            Clear all filters
+          </Link>
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-3xl border border-fog bg-white shadow-xs">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-fog bg-bone/80 text-[11px] font-semibold uppercase tracking-wider text-stone">
               <tr>
-                <th className="p-3.5">Reference</th>
-                <th className="p-3.5">Customer</th>
-                <th className="p-3.5">Booked Category</th>
-                <th className="p-3.5">Dates</th>
-                <th className="p-3.5">Pickup</th>
-                <th className="p-3.5 text-right">Total</th>
+                <SortableTh
+                  label="Reference"
+                  column="reference"
+                  currentSort={sort}
+                  currentDir={dir}
+                  searchParams={sortParams}
+                  basePath="/admin/bookings/unallocated"
+                />
+                <SortableTh
+                  label="Customer"
+                  column="customer"
+                  currentSort={sort}
+                  currentDir={dir}
+                  searchParams={sortParams}
+                  basePath="/admin/bookings/unallocated"
+                />
+                <SortableTh
+                  label="Booked Category"
+                  column="category"
+                  currentSort={sort}
+                  currentDir={dir}
+                  searchParams={sortParams}
+                  basePath="/admin/bookings/unallocated"
+                />
+                <SortableTh
+                  label="Dates"
+                  column="pickup"
+                  currentSort={sort}
+                  currentDir={dir}
+                  searchParams={sortParams}
+                  basePath="/admin/bookings/unallocated"
+                />
+                <SortableTh
+                  label="Pickup"
+                  column="location"
+                  currentSort={sort}
+                  currentDir={dir}
+                  searchParams={sortParams}
+                  basePath="/admin/bookings/unallocated"
+                />
+                <SortableTh
+                  label="Total"
+                  column="total"
+                  currentSort={sort}
+                  currentDir={dir}
+                  searchParams={sortParams}
+                  basePath="/admin/bookings/unallocated"
+                  align="right"
+                />
                 <th className="p-3.5">
                   <span className="inline-flex items-center">
                     Allocate
@@ -160,7 +338,7 @@ export default async function UnallocatedPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-fog/70">
-              {unallocated.map((b) => {
+              {filtered.map((b) => {
                 const suggestedCount = (suggestions[b.id] ?? []).length;
                 return (
                   <tr key={b.id} className="transition-colors hover:bg-bone/30">
