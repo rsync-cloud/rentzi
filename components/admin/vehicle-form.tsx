@@ -64,6 +64,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function VehicleForm({ categories, locations, tiers, extras, vehicle, mode }: Props) {
+  const todayNz = new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Auckland" });
   const router = useRouter();
   const [photos, setPhotos] = useState<string[]>(parseStringArray(vehicle?.photos));
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +160,11 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       if (!wofExpiry) nextFieldErrors.wofExpiry = "WOF expiry is required.";
       if (!regoExpiry) nextFieldErrors.regoExpiry = "Registration expiry is required.";
       if (!serviceDueDate) nextFieldErrors.serviceDueDate = "Service due date is required.";
+      if (wofExpiry && wofExpiry < todayNz) nextFieldErrors.wofExpiry = "WOF expiry cannot be in the past.";
+      if (regoExpiry && regoExpiry < todayNz) nextFieldErrors.regoExpiry = "Registration expiry cannot be in the past.";
+      if (serviceDueDate && serviceDueDate < todayNz) nextFieldErrors.serviceDueDate = "Service due date cannot be in the past.";
+      if (inspectionExpiry && inspectionExpiry < todayNz) nextFieldErrors.inspectionExpiry = "Inspection expiry cannot be in the past.";
+      if (purchaseDate && purchaseDate > todayNz) nextFieldErrors.purchaseDate = "Purchase date cannot be in the future.";
       if (!serviceDueOdoVal || Number.isNaN(Number(serviceDueOdoVal))) {
         nextFieldErrors.serviceDueOdometer = "Service due odometer is required.";
       }
@@ -302,14 +308,14 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Category</Label>
-          <div className="mt-1">
-            <CustomDropdown
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <CustomDropdown
               ariaLabel="Vehicle category"
               value={categoryId}
               options={categoryOptions}
               onChange={setCategoryId}
             />
-          </div>
+            </div>
           {categories.length === 0 && (
             <p className="mt-1 text-xs text-amber-800">No active categories found. Create one under Categories first.</p>
           )}
@@ -382,25 +388,25 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Transmission</Label>
-          <div className="mt-1">
-            <CustomDropdown
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <CustomDropdown
               ariaLabel="Transmission"
               value={transmission}
               options={TRANSMISSION_OPTIONS}
               onChange={setTransmission}
             />
-          </div>
+            </div>
         </div>
         <div>
           <Label required>Fuel type</Label>
-          <div className="mt-1">
-            <CustomDropdown
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <CustomDropdown
               ariaLabel="Fuel type"
               value={fuelType}
               options={FUEL_TYPE_OPTIONS}
               onChange={setFuelType}
             />
-          </div>
+            </div>
         </div>
         <div className="sm:col-span-2">
           <Label>Features (one per line)</Label>
@@ -434,14 +440,14 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       <Section title="LOCATION & STATUS">
         <div>
           <Label required>Location</Label>
-          <div className="mt-1">
-            <CustomDropdown
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <CustomDropdown
               ariaLabel="Location"
               value={locationId}
               options={locationOptions}
               onChange={setLocationId}
             />
-          </div>
+            </div>
           {locations.length === 0 && (
             <p className="mt-1 text-xs text-amber-800">No active locations found. Add a branch location (e.g. Auckland, Hamilton) in D1 or Settings first.</p>
           )}
@@ -449,14 +455,14 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Status</Label>
-          <div className="mt-1">
-            <CustomDropdown
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <CustomDropdown
               ariaLabel="Status"
               value={status}
               options={STATUS_OPTIONS}
               onChange={setStatus}
             />
-          </div>
+            </div>
         </div>
         <label className="flex items-center gap-2.5 rounded-2xl border border-fog bg-bone/50 p-3 opacity-85 sm:col-span-2">
           <input type="hidden" name="oneWayEligible" value="on" />
@@ -482,29 +488,29 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Fuel level</Label>
-          <div className="mt-1">
-            <CustomDropdown
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <CustomDropdown
               ariaLabel="Fuel level"
               value={fuelLevel}
               options={FUEL_LEVEL_OPTIONS}
               onChange={(val) => setFuelLevel(normalizeFuelLevel(val) ?? ("Full" as FuelLevel))}
             />
-          </div>
+            </div>
         </div>
         <div>
           <Label required>
             WOF expiry{" "}
             <FieldHint text="Warrant of Fitness expiry date. Vehicles without a current WOF cannot legally be hired." />
           </Label>
-          <div className="mt-1">
-            <DatePicker
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <DatePicker
               ariaLabel="WOF expiry"
               value={wofExpiry}
               onChange={setWofExpiry}
-              mode="dob"
+              mode="pickup"
               align="left"
-            />
-          </div>
+             quickMonthYear max={todayNz} />
+            </div>
           {renderFieldError("wofExpiry")}
         </div>
         <div>
@@ -512,31 +518,31 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Registration expiry{" "}
             <FieldHint text="NZ vehicle registration (rego) expiry date." />
           </Label>
-          <div className="mt-1">
-            <DatePicker
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <DatePicker
               ariaLabel="Registration expiry"
               value={regoExpiry}
               onChange={setRegoExpiry}
-              mode="dob"
+              mode="pickup"
               align="left"
-            />
-          </div>
-        </div>
+             quickMonthYear />
+            </div>
+        {renderFieldError("regoExpiry")}</div>
         <div>
           <Label required>
             Service due{" "}
             <FieldHint text="Date of next scheduled service." />
           </Label>
-          <div className="mt-1">
-            <DatePicker
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <DatePicker
               ariaLabel="Service due date"
               value={serviceDueDate}
               onChange={setServiceDueDate}
-              mode="dob"
+              mode="pickup"
               align="left"
-            />
-          </div>
-          {renderFieldError("regoExpiry")}
+             quickMonthYear />
+            </div>
+          {renderFieldError("serviceDueDate")}
         </div>
         <div>
           <Label required>
@@ -546,7 +552,6 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
           <Input
             name="serviceDueOdometer"
             type="number"
-            min={0}
             defaultValue={vehicle?.serviceDueOdometer ?? undefined}
             className="mt-1 rounded-xl"
           />
@@ -557,15 +562,15 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
             Inspection expiry{" "}
             <FieldHint text="Optional Certificate of Fitness (COF) or independent inspection expiry." />
           </Label>
-          <div className="mt-1">
-            <DatePicker
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <DatePicker
               ariaLabel="Inspection expiry"
               value={inspectionExpiry}
               onChange={setInspectionExpiry}
-              mode="dob"
+              mode="pickup"
               align="left"
             />
-          </div>
+            </div>
         </div>
       </Section>
 
@@ -619,15 +624,15 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       <Section title="PURCHASE & VALUATION">
         <div>
           <Label>Purchase date</Label>
-          <div className="mt-1">
-            <DatePicker
+          <div className="mt-1 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+              <DatePicker
               ariaLabel="Purchase date"
               value={purchaseDate}
               onChange={setPurchaseDate}
-              mode="dob"
+              mode="pickup"
               align="left"
             />
-          </div>
+            </div>
         </div>
         <div>
           <Label>Purchase price (NZD)</Label>
