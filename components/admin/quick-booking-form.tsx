@@ -7,7 +7,7 @@ import {
   previewManualBookingPricing,
 } from "@/app/(admin)/admin/(shell)/bookings/new/actions";
 import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
-import { DatePicker } from "@/components/customer/date-picker";
+import { TripleDatePicker } from "@/components/admin/triple-date-picker";
 import { TimePicker } from "@/components/customer/time-picker";
 import { formatNZD } from "@/lib/format";
 
@@ -150,6 +150,12 @@ export function QuickBookingForm({
       }).format(new Date()),
     [],
   );
+  const maxDobNz = useMemo(() => {
+    const [y, m, d] = todayNz.split("-").map(Number);
+    if (!y || !m || !d) return undefined;
+    const clampedDay = Math.min(d, new Date(y - 18, m, 0).getDate());
+    return `${y - 18}-${String(m).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+  }, [todayNz]);
 
   const defaultTierId = useMemo(
     () => insuranceTiers.find((t) => t.popular)?.id ?? insuranceTiers[0]?.id ?? "",
@@ -348,11 +354,13 @@ export function QuickBookingForm({
       return "Enter a valid primary driver email address.";
     }
     if (!driverDob.trim()) return "Select primary driver date of birth.";
+    if (maxDobNz && driverDob > maxDobNz) return "Primary driver must be at least 18 years old.";
     if (!licenceNumber.trim()) return "Enter primary driver licence number.";
     if (!/^[A-Za-z0-9][A-Za-z0-9\s-]{3,24}$/.test(licenceNumber.trim())) {
       return "Enter a valid primary driver licence number (min 4 letters/digits).";
     }
     if (!licenceExpiry.trim()) return "Select primary driver licence expiry date.";
+    if (licenceExpiry < todayNz) return "Primary driver licence expiry cannot be in the past.";
 
     for (let i = 0; i < extraDrivers.length; i++) {
       const d = extraDrivers[i];
@@ -367,6 +375,7 @@ export function QuickBookingForm({
         return `Enter a valid licence number for Additional driver ${i + 1}.`;
       }
       if (!d.licenceExpiry.trim()) return `Select licence expiry date for Additional driver ${i + 1}.`;
+      if (d.licenceExpiry < todayNz) return `Licence expiry for Additional driver ${i + 1} cannot be in the past.`;
     }
     return null;
   }, [
@@ -378,6 +387,8 @@ export function QuickBookingForm({
     licenceNumber,
     licenceExpiry,
     extraDrivers,
+    maxDobNz,
+    todayNz,
   ]);
 
   const step3Error = useMemo(() => {
@@ -640,17 +651,15 @@ export function QuickBookingForm({
               <span className="mb-1.5 block text-xs font-medium text-slate-700">
                 Pickup date<span className="ml-0.5 text-red-700">*</span>
               </span>
-              <div className="[&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none"><DatePicker
+              <div className="min-w-0 overflow-visible"><TripleDatePicker
+                ariaLabel="Pickup date"
                 value={pickupDate}
                 onChange={(val) => {
                   setPickupDate(val);
                   setError(null);
                 }}
-                mode="pickup"
                 min={todayNz}
-                quickMonthYear
-                ariaLabel="Pickup date"
-                placeholder="Select pickup date"
+                align="left"
               /></div>
             </div>
 
@@ -665,19 +674,15 @@ export function QuickBookingForm({
               <span className="mb-1.5 block text-xs font-medium text-slate-700">
                 Return date<span className="ml-0.5 text-red-700">*</span>
               </span>
-              <div className="[&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none"><DatePicker
+              <div className="min-w-0 overflow-visible"><TripleDatePicker
+                ariaLabel="Return date"
                 value={returnDate}
                 onChange={(val) => {
                   setReturnDate(val);
                   setError(null);
                 }}
-                mode="return"
                 min={pickupDate || todayNz}
-                rangeStartIso={pickupDate || undefined}
-                fallbackViewIso={pickupDate || undefined}
-                quickMonthYear
-                ariaLabel="Return date"
-                placeholder="Select return date"
+                align="left"
               /></div>
             </div>
 
@@ -812,13 +817,16 @@ export function QuickBookingForm({
               <span className="mb-1.5 block text-xs font-medium text-slate-700">
                 Date of birth<span className="ml-0.5 text-red-700">*</span>
               </span>
-              <div className="[&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none"><DatePicker
-                value={driverDob}
-                onChange={setDriverDob}
-                mode="dob"
-                quickMonthYear
+              <div className="min-w-0 overflow-visible"><TripleDatePicker
                 ariaLabel="Date of birth"
-                placeholder="Select date of birth"
+                value={driverDob}
+                onChange={(val) => {
+                  setDriverDob(val);
+                  setError(null);
+                }}
+                max={maxDobNz}
+                minYear={1925}
+                align="left"
               /></div>
             </div>
             <F label="Licence number *" value={licenceNumber} onChange={setLicenceNumber} required />
@@ -826,15 +834,15 @@ export function QuickBookingForm({
               <span className="mb-1.5 block text-xs font-medium text-slate-700">
                 Licence expiry date<span className="ml-0.5 text-red-700">*</span>
               </span>
-              <div className="[&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none"><DatePicker
-                value={licenceExpiry}
-                onChange={setLicenceExpiry}
-                mode="pickup"
-                min={todayNz}
-                fallbackViewIso={todayNz}
-                quickMonthYear
+              <div className="min-w-0 overflow-visible"><TripleDatePicker
                 ariaLabel="Licence expiry date"
-                placeholder="Select expiry date"
+                value={licenceExpiry}
+                onChange={(val) => {
+                  setLicenceExpiry(val);
+                  setError(null);
+                }}
+                min={todayNz}
+                align="right"
               /></div>
             </div>
             <F label="Licence issuing country" value={licenceCountry} onChange={setLicenceCountry} />
@@ -923,17 +931,15 @@ export function QuickBookingForm({
                 <span className="mb-1.5 block text-xs font-medium text-slate-700">
                   Licence expiry date<span className="ml-0.5 text-red-700">*</span>
                 </span>
-                <div className="[&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none"><DatePicker
-                  value={drv.licenceExpiry}
-                  onChange={(v) =>
-                    setExtraDrivers((prev) => prev.map((r, i) => (i === idx ? { ...r, licenceExpiry: v } : r)))
-                  }
-                  mode="pickup"
-                  min={todayNz}
-                  fallbackViewIso={todayNz}
-                  quickMonthYear
+                <div className="min-w-0 overflow-visible"><TripleDatePicker
                   ariaLabel={`Additional driver ${idx + 1} licence expiry date`}
-                  placeholder="Select expiry date"
+                  value={drv.licenceExpiry}
+                  onChange={(v) => {
+                    setExtraDrivers((prev) => prev.map((r, i) => (i === idx ? { ...r, licenceExpiry: v } : r)));
+                    setError(null);
+                  }}
+                  min={todayNz}
+                  align="right"
                 /></div>
               </div>
               <F
