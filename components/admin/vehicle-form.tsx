@@ -575,7 +575,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               ariaLabel="WOF expiry"
               value={wofExpiry}
               onChange={setWofExpiry}
-              align="left" max={todayNz} />
+              align="left" min={todayNz} />
             </div>
           {renderFieldError("wofExpiry")}
         </div>
@@ -589,7 +589,9 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               ariaLabel="Registration expiry"
               value={regoExpiry}
               onChange={setRegoExpiry}
-              align="right" />
+              min={todayNz}
+                align="right"
+              />
             </div>
         {renderFieldError("regoExpiry")}</div>
         <div>
@@ -602,7 +604,9 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
               ariaLabel="Service due date"
               value={serviceDueDate}
               onChange={setServiceDueDate}
-              align="left" />
+              min={todayNz}
+                align="left"
+              />
             </div>
           {renderFieldError("serviceDueDate")}
         </div>

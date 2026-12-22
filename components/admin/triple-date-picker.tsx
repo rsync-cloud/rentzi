@@ -255,18 +255,9 @@ export function TripleDatePicker({
         ))}
       </select>
 
-      <span
-        title={fullDateLabel ?? "Select date"}
-        className="inline-flex h-10 w-[88px] shrink-0 items-center truncate rounded-xl border border-slate-200 bg-slate-50/90 px-2 text-xs font-medium text-slate-600 sm:w-[96px]"
-      >
-        {fullDateLabel ? (
-          <span className="truncate font-semibold text-[#0B3048]">{fullDateLabel}</span>
-        ) : (
-          <span className="truncate text-slate-400">Select date</span>
-        )}
-      </span>
 
-      <div className="relative shrink-0 overflow-visible">
+
+      <div className="relative h-10 shrink-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!w-11 [&>div>button]:!py-0">
         <DatePicker
           ariaLabel={ariaLabel}
           value={value}
