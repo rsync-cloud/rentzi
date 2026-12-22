@@ -16,14 +16,14 @@ import { getCancellationPolicy } from "@/lib/settings";
 export const metadata = { title: "Booking detail" };
 
 const STATUS_MEANING: Record<string, string> = {
-  Draft: "Draft checkout session — not yet a confirmed or held rental.",
-  Reserved: "Pay-later hold — awaiting payment before expiry.",
-  Confirmed: "Confirmed booking — ready for vehicle check-in at pickup.",
-  Hired: "Active rental — vehicle is currently with the customer.",
-  Overdue: "Past scheduled return time — vehicle has not been checked in yet.",
-  Returned: "Vehicle checked back in — complete remaining settlement/checks before closing.",
+  Draft: "Draft checkout session - not yet a confirmed or held rental.",
+  Reserved: "Pay-later hold - awaiting payment before expiry.",
+  Confirmed: "Confirmed booking - ready for vehicle check-in at pickup.",
+  Hired: "Active rental - vehicle is currently with the customer.",
+  Overdue: "Past scheduled return time - vehicle has not been checked in yet.",
+  Returned: "Vehicle checked back in - complete remaining settlement/checks before closing.",
   Closed: "Completed and finalized booking record.",
-  Cancelled: "Cancelled booking — check payment/refund status if funds were collected.",
+  Cancelled: "Cancelled booking - check payment/refund status if funds were collected.",
 };
 
 const STATUS_STYLES: Record<string, string> = {
@@ -100,16 +100,18 @@ export default async function BookingDetailPage({
         &larr; Back to all bookings
       </Link>
 
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+            <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/15 bg-gradient-to-r from-[#0B3048] via-[#0C3C57] to-[#0E5468] p-6 text-white shadow-[0_14px_34px_-16px_rgba(11,48,72,0.55)]">
         <div className="space-y-2">
-          <p className="eyebrow text-rust">BOOKING RECORD</p>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+            BOOKING RECORD
+          </p>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-white md:text-3xl">
             <span className="price-mono">{booking.reference}</span>
           </h1>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-stone">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-white/85">
             <span
               className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                STATUS_STYLES[booking.status] ?? "border border-fog bg-bone text-ink"
+                STATUS_STYLES[booking.status] ?? "border border-white/25 bg-white/15 text-white"
               }`}
             >
               {booking.status}
@@ -120,15 +122,15 @@ export default async function BookingDetailPage({
               </span>
             )}
             <span>{STATUS_MEANING[booking.status] ?? ""}</span>
-            <span className="text-stone/70">&middot; created {fmtNZ(booking.createdAt)} at {fmtNZTime(booking.createdAt)}</span>
+            <span className="text-white/70">&middot; created {fmtNZ(booking.createdAt)} at {fmtNZTime(booking.createdAt)}</span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-fog bg-bone/60 px-4 py-3 text-right">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-right backdrop-blur-xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75">
             Total booking
           </p>
-          <p className="mt-0.5 price-mono text-2xl font-semibold text-ink">
+          <p className="mt-0.5 price-mono text-2xl font-extrabold text-[#B9F12F]">
             {formatNZD(booking.totalAmount)}
           </p>
         </div>
@@ -138,7 +140,7 @@ export default async function BookingDetailPage({
         booking.totalAmount > booking.paidAmount &&
         booking.status !== "Cancelled" && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
-            <p className="eyebrow text-amber-900">DEPOSIT PAID — BALANCE DUE</p>
+            <p className="eyebrow text-amber-900">DEPOSIT PAID - BALANCE DUE</p>
             <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
               <div>
                 <p className="text-xs text-amber-900/80">Deposit paid</p>
@@ -160,7 +162,7 @@ export default async function BookingDetailPage({
 
       {booking.status === "Cancelled" && refundableAmount > 0 && (
         <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 sm:p-5">
-          <p className="eyebrow text-rose-900">REFUND PENDING — REVIEW AND PROCESS</p>
+          <p className="eyebrow text-rose-900">REFUND PENDING - REVIEW AND PROCESS</p>
           <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <p className="text-xs text-rose-900/80">Customer paid</p>
@@ -250,7 +252,7 @@ export default async function BookingDetailPage({
 
       {booking.status === "Reserved" && booking.paymentStatus === "unpaid" && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
-          <p className="eyebrow text-amber-900">PENDING PAYMENT — AWAITING CUSTOMER</p>
+          <p className="eyebrow text-amber-900">PENDING PAYMENT - AWAITING CUSTOMER</p>
           <div className="mt-2.5 grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <p className="text-xs text-amber-900/80">Amount due</p>
@@ -307,8 +309,14 @@ export default async function BookingDetailPage({
 
           <Section title="DRIVERS">
             {driver?.firstName || driver?.fullName ? (
-              <div className="rounded-2xl border border-slate-300/90 bg-[#eef1f5] p-4 shadow-[4px_4px_12px_rgba(15,23,42,0.06),-4px_-4px_12px_rgba(255,255,255,0.9)]">
-                <p className="eyebrow mb-3 text-[#0B3048]">PRIMARY DRIVER</p>
+              <details open className="group rounded-2xl border border-slate-300/90 bg-white p-4 shadow-[0_8px_24px_-12px_rgba(11,48,72,0.14)]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                  <span className="eyebrow text-[#0B3048]">PRIMARY DRIVER</span>
+                  <svg className="h-4 w-4 text-[#0B3048] transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+                  </svg>
+                </summary>
+                <div className="mt-3">
                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
                   <Row
                     label="Name"
@@ -327,13 +335,14 @@ export default async function BookingDetailPage({
                   />
                   <Row label="City" value={[driver.city, driver.postcode].filter(Boolean).join(" ") || "-"} />
                 </dl>
-              </div>
+                </div>
+              </details>
             ) : (
               <p className="text-sm text-stone">No primary driver details captured.</p>
             )}
 
             {(() => {
-              const rawExtra = Array.isArray((driver2 as any)?._extraDrivers)
+              const rawExtra = Array.isArray((driver2 as any)?._extraDrivers) && (driver2 as any)._extraDrivers.length > 0
                 ? ((driver2 as any)._extraDrivers as any[])
                 : driver2 && (driver2.firstName || (driver2 as any).fullName)
                   ? [driver2]
@@ -342,11 +351,18 @@ export default async function BookingDetailPage({
               return (
                 <div className="mt-4 space-y-3">
                   {rawExtra.map((ex, idx) => (
-                    <div
+                    <details
                       key={idx}
-                      className="rounded-2xl border border-slate-300/90 bg-white p-4 shadow-[4px_4px_12px_rgba(15,23,42,0.06)]"
+                      open
+                      className="group rounded-2xl border border-slate-300/90 bg-white p-4 shadow-[0_8px_24px_-12px_rgba(11,48,72,0.14)]"
                     >
-                      <p className="eyebrow mb-2.5 text-[#0B3048]">ADDITIONAL DRIVER {idx + 1}</p>
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                        <span className="eyebrow text-[#0B3048]">ADDITIONAL DRIVER {idx + 1}</span>
+                        <svg className="h-4 w-4 text-[#0B3048] transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+                        </svg>
+                      </summary>
+                      <div className="mt-3">
                       <dl className="grid gap-2.5 text-sm sm:grid-cols-2">
                         <Row
                           label="Name"
@@ -359,7 +375,8 @@ export default async function BookingDetailPage({
                         <Row label="Country" value={ex.licenceCountry ?? "-"} />
                         <Row label="City" value={ex.city ?? "-"} />
                       </dl>
-                    </div>
+                      </div>
+                    </details>
                   ))}
                 </div>
               );
@@ -390,9 +407,28 @@ export default async function BookingDetailPage({
                 />
               </dl>
             ) : (
-              <p className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
-                Unallocated — no specific fleet vehicle assigned yet.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
+                <span>Unallocated - no specific fleet vehicle assigned yet.</span>
+                <a
+                  href="/admin/bookings?filter=unallocated"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-[#0B3048] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0E5468]"
+                >
+                  Allocate Vehicle
+                </a>
+              </div>
+            )}
+            {booking.vehicle && (
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  disabled
+                  className="cursor-not-allowed rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400"
+                >
+                  Allocate Vehicle
+                </button>
+              </div>
             )}
           </Section>
 
@@ -463,7 +499,7 @@ export default async function BookingDetailPage({
                   {formatNZD(booking.totalAmount)}
                 </span>
               </div>
-              <p className="text-xs text-stone">GST included — {formatNZD(booking.gstAmount)}</p>
+              <p className="text-xs text-stone">GST included - {formatNZD(booking.gstAmount)}</p>
 
               {(() => {
                 const balanceDue = Math.max(0, booking.totalAmount - booking.paidAmount);
@@ -494,14 +530,14 @@ export default async function BookingDetailPage({
                 const statusLabel = isFullyPaid
                   ? "PAID IN FULL"
                   : isDepositPaid
-                    ? "DEPOSIT PAID — BALANCE DUE"
+                    ? "DEPOSIT PAID - BALANCE DUE"
                     : isCancelled
                       ? refundableAmount > 0
-                        ? "CANCELLED — REFUND PENDING"
+                        ? "CANCELLED - REFUND PENDING"
                         : alreadyRefunded > 0
-                          ? "CANCELLED — REFUNDED"
-                          : "CANCELLED — UNPAID"
-                      : "UNPAID — PAYMENT PENDING";
+                          ? "CANCELLED - REFUNDED"
+                          : "CANCELLED - UNPAID"
+                      : "UNPAID - PAYMENT PENDING";
 
                 return (
                   <div className={`mt-4 rounded-2xl border p-4 ${boxStyle}`}>
@@ -585,7 +621,7 @@ export default async function BookingDetailPage({
                     )}
                     {!isCancelled && overpaidAmount > 0 && (
                       <p className="mt-2.5 rounded-xl border border-amber-300 bg-amber-50/90 px-3 py-2 text-xs font-semibold text-amber-950">
-                        OVERPAYMENT — REFUND REVIEW: Paid amount ({formatNZD(booking.paidAmount)}) exceeds updated total ({formatNZD(booking.totalAmount)}) by {formatNZD(overpaidAmount)}. Review and process a partial refund if required.
+                        OVERPAYMENT - REFUND REVIEW: Paid amount ({formatNZD(booking.paidAmount)}) exceeds updated total ({formatNZD(booking.totalAmount)}) by {formatNZD(overpaidAmount)}. Review and process a partial refund if required.
                       </p>
                     )}
                   </div>

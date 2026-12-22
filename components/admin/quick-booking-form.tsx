@@ -999,12 +999,6 @@ export function QuickBookingForm({
                     )}
                   </>
                 )}
-                {pickupLocationId !== returnLocationId && pricing.oneWayFee > 0 && (
-                  <div className="flex justify-between text-[#0B3048]">
-                    <span>One-way return fee (different return location)</span>
-                    <span className="font-semibold tabular-nums">{formatNZD(pricing.oneWayFee)}</span>
-                  </div>
-                )}
                 <div className="flex justify-between border-t border-slate-300 pt-1.5 text-sm font-bold text-[#0B3048]">
                   <span>Total</span>
                   <span className="tabular-nums">{formatNZD(pricing.total)}</span>
@@ -1126,14 +1120,19 @@ export function QuickBookingForm({
             <button
               key="submit-booking"
               type="submit"
-              disabled={pending || Boolean(step1Error) || Boolean(step2Error) || Boolean(step3Error)}
+              disabled={pending || pricingLoading || Boolean(step1Error) || Boolean(step2Error) || Boolean(step3Error)}
               className="h-10 rounded-xl bg-[#0B3048] px-5 text-xs font-semibold text-white hover:bg-[#0B3048]/90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {pending
                 ? "Creating booking…"
-                : pricing
-                  ? `Create booking (${formatNZD(pricing.total)})`
-                  : "Create booking"}
+                : pricingLoading
+                  ? "Calculating rate…"
+                  : `Create Booking with ${formatNZD((() => {
+                      if (!capturePayment) return 0;
+                      const amt = Number(paymentAmountDollars);
+                      if (!paymentAmountDollars.trim() || !Number.isFinite(amt) || amt <= 0) return 0;
+                      return Math.round(amt * 100);
+                    })())}`}
             </button>
           )}
         </div>

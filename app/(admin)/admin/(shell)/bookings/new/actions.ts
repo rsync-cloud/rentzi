@@ -308,18 +308,55 @@ export async function createManualBooking(input: {
     email: primaryEmail || null,
     licenseNumber: input.driver?.licenseNumber?.trim() || null,
     licenseExpiry: input.driver?.licenseExpiry?.trim() || null,
+    dob: input.primaryDriverExtra?.dob?.trim() || null,
+    licenceCountry: input.primaryDriverExtra?.licenceCountry?.trim() || null,
+    licenceClass: input.primaryDriverExtra?.licenceClass?.trim() || null,
+    address1: input.primaryDriverExtra?.address1?.trim() || null,
+    city: input.primaryDriverExtra?.city?.trim() || null,
+    postcode: input.primaryDriverExtra?.postcode?.trim() || null,
   };
 
+  const normalizedExtraDrivers = Array.isArray(input.additionalDrivers)
+    ? input.additionalDrivers
+        .filter((d) => Boolean(d && ((d.firstName || "").trim() || (d.lastName || "").trim() || (d.fullName || "").trim())))
+        .map((d) => {
+          const fn = (d.firstName || "").trim();
+          const ln = (d.lastName || "").trim();
+          const full = (d.fullName || (fn + " " + ln)).trim();
+          return {
+            firstName: fn || null,
+            lastName: ln || null,
+            fullName: full || null,
+            phone: d.phone?.trim() || null,
+            email: d.email?.trim() || null,
+            licenceNumber: d.licenceNumber?.trim() || null,
+            licenseNumber: d.licenceNumber?.trim() || null,
+            licenceExpiry: d.licenceExpiry?.trim() || null,
+            licenseExpiry: d.licenceExpiry?.trim() || null,
+            licenceCountry: d.licenceCountry?.trim() || null,
+            address1: d.address1?.trim() || null,
+            city: d.city?.trim() || null,
+          };
+        })
+    : [];
+
   const driver2Json =
-    hasSecond && input.secondDriver
+    normalizedExtraDrivers.length > 0
       ? {
-          fullName: input.secondDriver.fullName?.trim() || null,
-          phone: input.secondDriver.phone?.trim() || null,
-          email: input.secondDriver.email?.trim() || null,
-          licenseNumber: input.secondDriver.licenseNumber?.trim() || null,
-          licenseExpiry: input.secondDriver.licenseExpiry?.trim() || null,
+          ...normalizedExtraDrivers[0],
+          _extraDrivers: normalizedExtraDrivers,
         }
-      : undefined;
+      : hasSecond && input.secondDriver
+        ? {
+            fullName: input.secondDriver.fullName?.trim() || null,
+            phone: input.secondDriver.phone?.trim() || null,
+            email: input.secondDriver.email?.trim() || null,
+            licenceNumber: input.secondDriver.licenseNumber?.trim() || null,
+            licenseNumber: input.secondDriver.licenseNumber?.trim() || null,
+            licenceExpiry: input.secondDriver.licenseExpiry?.trim() || null,
+            licenseExpiry: input.secondDriver.licenseExpiry?.trim() || null,
+          }
+        : undefined;
 
   const extraNote = input.payment?.referenceNote?.trim();
   const mergedNotes = [input.notesInternal?.trim(), extraNote ? `Payment ref: ${extraNote}` : ""]

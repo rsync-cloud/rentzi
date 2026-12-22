@@ -16,7 +16,7 @@ export default async function AdminShellLayout({
   }
 
   return (
-    <div className="flex min-h-dvh bg-bone">
+    <div className="flex min-h-dvh bg-white">
       <AdminIdleGuard />
       <Sidebar role={auth.role} />
       <div className="flex min-w-0 flex-1 flex-col">

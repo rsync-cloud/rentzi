@@ -127,12 +127,19 @@ export default async function NewBookingPage({
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <header className="rounded-3xl border border-white/70 bg-[#eef1f5] p-6 shadow-[8px_8px_20px_rgba(15,23,42,0.07),-8px_-8px_20px_rgba(255,255,255,0.9)]">
-        <p className="eyebrow text-[#0B3048]/70">BOOKINGS · NEW MANUAL BOOKING</p>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-[#0B3048] md:text-3xl">
+      <header className="rounded-2xl border border-white/10 bg-gradient-to-r from-[#0B3048] via-[#0C3C57] to-[#0E5468] p-6 text-white shadow-[0_14px_34px_-16px_rgba(11,48,72,0.5)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+            Admin Bookings
+          </p>
+          <span className="rounded-full bg-[#B9F12F] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B3048]">
+            Manual Booking
+          </span>
+        </div>
+        <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white md:text-3xl">
           New booking
         </h1>
-        <p className="mt-1 text-sm text-stone">
+        <p className="mt-1.5 text-sm text-white/75">
           Create a category booking in 3 steps with validated driver records, automatic pricing, and optional payment capture.
         </p>
       </header>
