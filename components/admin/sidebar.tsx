@@ -90,7 +90,7 @@ export function Sidebar({ role }: { role: Role }) {
                         }`}
                       >
                         {item.href === "/admin/bookings" ? (
-                          <BookingsBadge label={item.label} />
+                          <BookingsBadge label={item.label} active={active} />
                         ) : item.href === "/admin/pickups" ? (
                           <ScheduleBadge label={item.label} active={active} />
                         ) : (

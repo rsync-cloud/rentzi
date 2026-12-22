@@ -55,13 +55,13 @@ export function ScheduleBadge({
 
   return (
     <>
-      <span className={!active && counts.total > 0 ? "font-semibold text-ink" : ""}>
+      <span className={!active && counts.total > 0 ? "font-semibold text-white" : ""}>
         {label}
       </span>
       {counts.total > 0 && (
         <span
           title={title}
-          className={`ml-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold ${
+          className={`ml-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
             active
               ? "bg-white text-rust"
               : "bg-rust text-white"
