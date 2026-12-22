@@ -94,11 +94,12 @@ export function BookingsFilters({
   const hasActiveFilters = Boolean(
     q.trim() || status || location || fromDate || toDate,
   );
+  const isInvertedRange = Boolean(fromDate && toDate && fromDate > toDate);
 
   return (
-    <div className="space-y-4 rounded-3xl border border-fog bg-white p-4 shadow-xs sm:p-5">
+    <div className="space-y-4 overflow-visible rounded-3xl border border-fog bg-white p-4 shadow-xs sm:p-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2 lg:col-span-1">
+        <div className="min-w-0 sm:col-span-2 lg:col-span-1">
           <label
             htmlFor="bookings-search"
             className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
@@ -111,11 +112,11 @@ export function BookingsFilters({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Ref, customer, email, phone, rego"
-            className="min-h-[42px] w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
+            className="h-10 w-full rounded-xl border border-fog bg-bone/70 px-3.5 text-sm text-ink transition-colors focus:border-rust focus:bg-white focus:outline-none focus:ring-2 focus:ring-rust/25"
           />
         </div>
 
-        <div>
+        <div className="min-w-0 overflow-visible">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Status
           </label>
@@ -131,7 +132,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div>
+        <div className="min-w-0 overflow-visible">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Pickup location
           </label>
@@ -147,7 +148,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div>
+        <div className="min-w-0 overflow-visible">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Sort by
           </label>
@@ -165,16 +166,16 @@ export function BookingsFilters({
       </div>
 
       <div className="grid gap-3 border-t border-fog/70 pt-3.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <div>
+        <div className="min-w-0 overflow-visible">
           <label
             htmlFor="bookings-from"
             className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
           >
-            Pickup from (NZ)
+            Pickup from
           </label>
           <DatePicker
             id="bookings-from"
-            ariaLabel="Pickup from date (NZ)"
+            ariaLabel="Pickup from date"
             value={fromDate}
             onChange={(nextFrom) => {
               setFromDate(nextFrom);
@@ -189,16 +190,16 @@ export function BookingsFilters({
           />
         </div>
 
-        <div>
+        <div className="min-w-0 overflow-visible">
           <label
             htmlFor="bookings-to"
             className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
           >
-            Pickup to (NZ)
+            Pickup to
           </label>
           <DatePicker
             id="bookings-to"
-            ariaLabel="Pickup to date (NZ)"
+            ariaLabel="Pickup to date"
             value={toDate}
             onChange={(nextTo) => {
               setToDate(nextTo);
@@ -207,7 +208,7 @@ export function BookingsFilters({
             min={fromDate || undefined}
             rangeStartIso={fromDate || undefined}
             mode="dob"
-            align="left"
+            align="right"
           />
         </div>
 
@@ -216,14 +217,14 @@ export function BookingsFilters({
             <button
               type="button"
               onClick={() => applyParams({ q })}
-              className="min-h-[42px] rounded-full bg-bush px-4 py-2 text-xs font-semibold text-bone transition-colors hover:bg-bush/90"
+              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full bg-bush px-4 text-xs font-semibold text-bone transition-colors hover:bg-bush/90"
             >
               Search
             </button>
           )}
           <Link
             href="/admin/bookings"
-            className={`inline-flex min-h-[42px] items-center justify-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition-colors ${
               hasActiveFilters
                 ? "border-rust bg-rust/10 text-rust hover:bg-rust hover:text-white"
                 : "border-fog bg-bone text-stone hover:border-stone hover:text-ink"
@@ -233,6 +234,15 @@ export function BookingsFilters({
           </Link>
         </div>
       </div>
+
+      {isInvertedRange && (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-950"
+        >
+          Pickup from is after Pickup to — results may be empty until you swap or clear dates.
+        </p>
+      )}
     </div>
   );
 }

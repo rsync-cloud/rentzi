@@ -217,29 +217,69 @@ export default async function BookingsListPage({
   const pagePendingPayCount = bookings.filter(
     (b) => b.status === "Reserved" && b.paymentStatus === "unpaid",
   ).length;
+  const pageRefundPendingCount = bookings.filter((b) => {
+    const refunded = b.refunds.reduce((acc, r) => acc + r.amount, 0);
+    return b.status === "Cancelled" && b.paidAmount - refunded > 0;
+  }).length;
+  const isUnfiltered = !sp.q && !sp.status && !sp.location && !fromIso && !toIso;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
-        <div>
-          <p className="eyebrow text-rust">OPERATIONS</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
-            Bookings
-          </h1>
-          <p className="mt-1 text-sm text-stone">
-            {total.toLocaleString()} matching booking{total === 1 ? "" : "s"}
-            {pageOverdueCount > 0 ? ` · ${pageOverdueCount} overdue on page` : ""}
-            {pagePendingPayCount > 0 ? ` · ${pagePendingPayCount} awaiting payment on page` : ""}
-          </p>
+    <div className="space-y-5">
+      <header className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="eyebrow text-rust">OPERATIONS</p>
+            <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+              Bookings
+            </h1>
+            <p className="mt-1.5 text-sm text-stone">
+              Manage reservations, vehicle allocations, payment balances, and pickup schedules.
+            </p>
+          </div>
+          {auth.role !== "read_only" && (
+            <Link
+              href="/admin/bookings/new"
+              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full bg-rust px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-rust-dark"
+            >
+              + New booking
+            </Link>
+          )}
         </div>
-        {auth.role !== "read_only" && (
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-fog/80 pt-4 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-fog bg-bone px-3 py-1 font-semibold text-ink tabular-nums">
+            {total.toLocaleString()} matching booking{total === 1 ? "" : "s"}
+          </span>
           <Link
-            href="/admin/bookings/new"
-            className="rounded-full bg-rust px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-rust-dark"
+            href="/admin/bookings/unallocated"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 font-semibold text-amber-950 tabular-nums transition-colors hover:bg-amber-100"
           >
-            + New booking
+            {unallocatedCount} unallocated
           </Link>
-        )}
+          {pagePendingPayCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-3 py-1 font-semibold text-sky-950 tabular-nums">
+              {pagePendingPayCount} awaiting payment on page
+            </span>
+          )}
+          {pageOverdueCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1 font-semibold text-rose-950 tabular-nums">
+              {pageOverdueCount} overdue on page
+            </span>
+          )}
+          {pageRefundPendingCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 font-semibold text-emerald-950 tabular-nums">
+              {pageRefundPendingCount} refund pending on page
+            </span>
+          )}
+          {!isUnfiltered && (
+            <Link
+              href="/admin/bookings"
+              className="ml-auto font-semibold text-rust hover:underline"
+            >
+              Clear filters
+            </Link>
+          )}
+        </div>
       </header>
 
       <details className="rounded-2xl border border-fog bg-white p-4 text-xs shadow-xs">
