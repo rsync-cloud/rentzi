@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireWrite } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 import { QuickBookingForm, type BookingPrefill } from "@/components/admin/quick-booking-form";
+import { formatNzShortDateTime } from "@/lib/admin-booking-helpers";
 
 export const metadata = { title: "New booking" };
 
@@ -27,7 +28,7 @@ export default async function NewBookingPage({
   const sp = await searchParams;
   const quoteId = sp.fromQuote?.trim() || "";
 
-  const [categories, vehicles, locations, extras, insuranceTiers, sourceQuote] = await Promise.all([
+  const [categories, vehicles, locations, extras, insuranceTiers, sourceQuote, additionalDriverExtra] = await Promise.all([
     prisma.vehicleCategory.findMany({
       orderBy: { name: "asc" },
     }),
@@ -48,7 +49,52 @@ export default async function NewBookingPage({
     quoteId
       ? prisma.quote.findUnique({ where: { id: quoteId } })
       : Promise.resolve(null),
+    prisma.extra.findFirst({
+      where: { name: "Additional driver", active: true },
+      select: { pricePerDay: true },
+    }),
   ]);
+
+  const vehicleIds = vehicles.map((v) => v.id);
+  const nowBounds = new Date();
+  const [completedBookings, upcomingBookings] =
+    vehicleIds.length > 0
+      ? await Promise.all([
+          prisma.booking.findMany({
+            where: {
+              vehicleId: { in: vehicleIds },
+              status: { in: ["Completed", "CheckedOut"] },
+            },
+            select: { vehicleId: true, returnDate: true },
+            orderBy: { returnDate: "desc" },
+          }),
+          prisma.booking.findMany({
+            where: {
+              vehicleId: { in: vehicleIds },
+              status: { notIn: ["Cancelled", "Draft"] },
+              returnDate: { gte: nowBounds },
+            },
+            select: { vehicleId: true, pickupDate: true },
+            orderBy: { pickupDate: "asc" },
+          }),
+        ])
+      : [[], []];
+
+  const lastDropOffByVehicle = new Map<string, Date>();
+  for (const row of completedBookings) {
+    if (row.vehicleId && !lastDropOffByVehicle.has(row.vehicleId)) {
+      lastDropOffByVehicle.set(row.vehicleId, row.returnDate);
+    }
+  }
+
+  const nextPickupByVehicle = new Map<string, Date>();
+  for (const row of upcomingBookings) {
+    if (row.vehicleId && !nextPickupByVehicle.has(row.vehicleId)) {
+      nextPickupByVehicle.set(row.vehicleId, row.pickupDate);
+    }
+  }
+
+  const currentRole = String((auth as { role?: string; user?: { role?: string } }).role ?? (auth as { user?: { role?: string } }).user?.role ?? "manager");
 
   let initialPrefill: BookingPrefill | undefined;
   if (sourceQuote) {
@@ -81,13 +127,13 @@ export default async function NewBookingPage({
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <header className="rounded-3xl border border-fog bg-white p-5 shadow-xs sm:p-6">
-        <p className="eyebrow text-rust">OPERATIONS</p>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
-          New manual booking
+      <header className="rounded-3xl border border-white/70 bg-[#eef1f5] p-6 shadow-[8px_8px_20px_rgba(15,23,42,0.07),-8px_-8px_20px_rgba(255,255,255,0.9)]">
+        <p className="eyebrow text-[#0B3048]/70">BOOKINGS · NEW MANUAL BOOKING</p>
+        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-[#0B3048] md:text-3xl">
+          New booking
         </h1>
         <p className="mt-1 text-sm text-stone">
-          Book by vehicle category with live category rates, optional vehicle allocation now or later, cover options, driver records, and payment capture.
+          Create a category booking in 3 steps with validated driver records, automatic pricing, and optional payment capture.
         </p>
       </header>
 
@@ -113,8 +159,11 @@ export default async function NewBookingPage({
             categoryName: v.category.name,
             categorySlug: v.category.slug,
             locationId: v.locationId,
+            lastDropOffLabel: formatNzShortDateTime(lastDropOffByVehicle.get(v.id) ?? null),
+            nextPickupLabel: formatNzShortDateTime(nextPickupByVehicle.get(v.id) ?? null),
           }))}
           locations={locations.map((l) => ({ id: l.id, name: l.name }))}
+          additionalDriverDailyRateCents={additionalDriverExtra?.pricePerDay ?? 0}
           extras={extras.map((e) => ({
             id: e.id,
             name: e.name,

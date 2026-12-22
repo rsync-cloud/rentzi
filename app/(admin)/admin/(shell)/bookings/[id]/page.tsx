@@ -305,35 +305,65 @@ export default async function BookingDetailPage({
             </dl>
           </Section>
 
-          <Section title="DRIVER">
-            {driver.firstName ? (
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <Row label="Name" value={`${driver.firstName} ${driver.lastName}`} />
-                <Row label="Email" value={driver.email ?? "-"} />
-                <Row label="Phone" value={driver.phone ?? "-"} />
-                <Row label="DOB" value={driver.dob ?? "-"} />
-                <Row label="Licence" value={driver.licenceNumber ?? "-"} />
-                <Row label="Expiry" value={driver.licenceExpiry ?? "-"} />
-                <Row
-                  label="Address"
-                  value={`${driver.address1 ?? ""} ${driver.address2 ?? ""}`.trim() || "-"}
-                />
-                <Row label="City" value={driver.city ?? "-"} />
-              </dl>
-            ) : (
-              <p className="text-sm text-stone">No driver details captured.</p>
-            )}
-            {driver2 && driver2.firstName && (
-              <div className="mt-4 rounded-2xl border border-fog bg-bone/50 p-3.5">
-                <p className="eyebrow mb-2 text-stone">SECOND DRIVER</p>
-                <dl className="grid gap-2.5 text-sm sm:grid-cols-2">
-                  <Row label="Name" value={`${driver2.firstName} ${driver2.lastName}`} />
-                  <Row label="Phone" value={driver2.phone ?? "-"} />
-                  <Row label="Licence" value={driver2.licenceNumber ?? "-"} />
-                  <Row label="Expiry" value={driver2.licenceExpiry ?? "-"} />
+          <Section title="DRIVERS">
+            {driver?.firstName || driver?.fullName ? (
+              <div className="rounded-2xl border border-slate-300/90 bg-[#eef1f5] p-4 shadow-[4px_4px_12px_rgba(15,23,42,0.06),-4px_-4px_12px_rgba(255,255,255,0.9)]">
+                <p className="eyebrow mb-3 text-[#0B3048]">PRIMARY DRIVER</p>
+                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                  <Row
+                    label="Name"
+                    value={`${driver.firstName ?? ""} ${driver.lastName ?? ""}`.trim() || driver.fullName || "-"}
+                  />
+                  <Row label="Email" value={driver.email ?? "-"} />
+                  <Row label="Phone" value={driver.phone ?? "-"} />
+                  <Row label="DOB" value={driver.dob ?? "-"} />
+                  <Row label="Licence" value={driver.licenceNumber ?? driver.licenseNumber ?? "-"} />
+                  <Row label="Expiry" value={driver.licenceExpiry ?? driver.licenseExpiry ?? "-"} />
+                  <Row label="Issuing country" value={driver.licenceCountry ?? "-"} />
+                  <Row label="Licence class" value={driver.licenceClass ?? "-"} />
+                  <Row
+                    label="Address"
+                    value={`${driver.address1 ?? ""} ${driver.address2 ?? ""}`.trim() || "-"}
+                  />
+                  <Row label="City" value={[driver.city, driver.postcode].filter(Boolean).join(" ") || "-"} />
                 </dl>
               </div>
+            ) : (
+              <p className="text-sm text-stone">No primary driver details captured.</p>
             )}
+
+            {(() => {
+              const rawExtra = Array.isArray((driver2 as any)?._extraDrivers)
+                ? ((driver2 as any)._extraDrivers as any[])
+                : driver2 && (driver2.firstName || (driver2 as any).fullName)
+                  ? [driver2]
+                  : [];
+              if (rawExtra.length === 0) return null;
+              return (
+                <div className="mt-4 space-y-3">
+                  {rawExtra.map((ex, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl border border-slate-300/90 bg-white p-4 shadow-[4px_4px_12px_rgba(15,23,42,0.06)]"
+                    >
+                      <p className="eyebrow mb-2.5 text-[#0B3048]">ADDITIONAL DRIVER {idx + 1}</p>
+                      <dl className="grid gap-2.5 text-sm sm:grid-cols-2">
+                        <Row
+                          label="Name"
+                          value={`${ex.firstName ?? ""} ${ex.lastName ?? ""}`.trim() || ex.fullName || "-"}
+                        />
+                        <Row label="Email" value={ex.email ?? "-"} />
+                        <Row label="Phone" value={ex.phone ?? "-"} />
+                        <Row label="Licence" value={ex.licenceNumber ?? ex.licenseNumber ?? "-"} />
+                        <Row label="Expiry" value={ex.licenceExpiry ?? ex.licenseExpiry ?? "-"} />
+                        <Row label="Country" value={ex.licenceCountry ?? "-"} />
+                        <Row label="City" value={ex.city ?? "-"} />
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </Section>
 
           <Section title="VEHICLE">

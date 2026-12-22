@@ -6,6 +6,7 @@ import { requireWrite } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
 import { computePricing, type PricingExtras } from "@/lib/pricing";
+import { isBackdatedPickup, normalizeDriverRecord } from "@/lib/admin-booking-helpers";
 import { findBookingConflict } from "@/lib/booking-conflicts";
 import { getBookingBufferMinutes } from "@/lib/settings";
 import { randomBytes } from "node:crypto";
@@ -52,6 +53,7 @@ export async function previewManualBookingPricing(input: {
   returnTime: string;
   insuranceTierId?: string | null;
   hasSecondDriver?: boolean;
+  additionalDriverCount?: number;
   extras?: PricingExtras;
 }): Promise<
   | {
@@ -108,7 +110,8 @@ export async function previewManualBookingPricing(input: {
     extras: (input.extras ?? []).filter((e) => e.quantity > 0),
     promoCode: null,
     customerId: null,
-    hasSecondDriver: Boolean(input.hasSecondDriver),
+    hasSecondDriver: Boolean(input.hasSecondDriver) || (input.additionalDriverCount ?? 0) > 0,
+    additionalDriverCount: input.additionalDriverCount ?? (input.hasSecondDriver ? 1 : 0),
     now: new Date(),
   });
 
@@ -150,6 +153,30 @@ export async function createManualBooking(input: {
   insuranceTierId?: string | null;
   driver?: DriverDetailsInput;
   hasSecondDriver?: boolean;
+  additionalDriverCount?: number;
+  primaryDriverExtra?: {
+    dob?: string | null;
+    licenceCountry?: string | null;
+    licenceClass?: string | null;
+    address1?: string | null;
+    city?: string | null;
+    postcode?: string | null;
+  };
+  additionalDrivers?: Array<{
+    firstName?: string;
+    lastName?: string;
+    fullName?: string;
+    phone?: string;
+    email?: string;
+    licenceNumber?: string;
+    licenceExpiry?: string;
+    licenceCountry?: string;
+    address1?: string;
+    city?: string;
+  }>;
+  paymentMode?: "later" | "offline_pos" | "cash" | "bank_transfer" | "manual_adjustment";
+  paymentReference?: string | null;
+  paymentNotes?: string | null;
   secondDriver?: DriverDetailsInput;
   payment?: ManualPaymentInput;
   extras?: PricingExtras;
@@ -235,6 +262,11 @@ export async function createManualBooking(input: {
     promoCode: null,
     customerId: null,
     hasSecondDriver: hasSecond,
+    additionalDriverCount: (() => {
+      const rawExtra = (input as { additionalDrivers?: unknown[] }).additionalDrivers;
+      if (Array.isArray(rawExtra) && rawExtra.length > 0) return rawExtra.length;
+      return hasSecond ? 1 : 0;
+    })(),
     now: new Date(),
   });
 
@@ -263,7 +295,14 @@ export async function createManualBooking(input: {
         ? "paid_full"
         : "deposit_paid";
 
+  const nameParts = (input.driver?.fullName || "").trim().split(/\s+/);
+  const first = nameParts[0] || "";
+  const last = nameParts.slice(1).join(" ") || "";
   const driverJson = {
+    firstName: first || null,
+    lastName: last || null,
+    licenceNumber: input.driver?.licenseNumber?.trim() || null,
+    licenceExpiry: input.driver?.licenseExpiry?.trim() || null,
     fullName: primaryName,
     phone: primaryPhone,
     email: primaryEmail || null,
@@ -289,6 +328,10 @@ export async function createManualBooking(input: {
 
   const accessToken = randomBytes(24).toString("base64url");
   const reference = makeReference();
+
+  if (isBackdatedPickup(pickupAt)) {
+    return { ok: false, error: "Pickup date and time cannot be in the past." };
+  }
 
   const booking = await prisma.booking.create({
     data: {
@@ -396,3 +439,5 @@ export async function createManualBooking(input: {
   revalidatePath("/admin");
   return { ok: true, id: booking.id, reference };
 }
+
+void normalizeDriverRecord;
