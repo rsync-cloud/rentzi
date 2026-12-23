@@ -139,7 +139,7 @@ model Location {
   updatedAt   DateTime @updatedAt
 
   vehicles Vehicle[]
-  bookings Booking[] @relation("PickupLocation")
+  pickups Booking[] @relation("PickupLocation")
   returns  Booking[] @relation("ReturnLocation")
 }
 
@@ -175,6 +175,37 @@ model VehicleCategory {
 
   @@index([active, sortOrder])
   @@index([vehicleType, seats, transmission, fuelType])
+  categoryTags VehicleCategoryTag[]
+}
+
+model CategoryTag {
+  id         String               @id @default(cuid())
+  key        String               @unique
+  label      String
+  bgColor    String               @default("#0B3048")
+  textColor  String               @default("#FFFFFF")
+  badgeClass String?
+  sortOrder  Int                  @default(0)
+  active     Boolean              @default(true)
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  categories VehicleCategoryTag[]
+
+  @@index([active, sortOrder])
+}
+
+model VehicleCategoryTag {
+  categoryId String
+  tagId      String
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  category VehicleCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  tag      CategoryTag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, tagId])
+  @@index([tagId])
 }
 
 model Vehicle {

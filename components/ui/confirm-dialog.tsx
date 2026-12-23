@@ -4,19 +4,23 @@ import { useEffect, useRef } from "react";
 
 export function ConfirmDialog({
   open,
+  eyebrow = "CONFIRM ACTION",
   title,
   message,
   confirmLabel,
   cancelLabel = "Cancel",
+  destructive = false,
   onConfirm,
   onCancel,
   pending = false,
 }: {
   open: boolean;
+  eyebrow?: string;
   title: string;
   message: string;
   confirmLabel: string;
   cancelLabel?: string;
+  destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
@@ -50,7 +54,7 @@ export function ConfirmDialog({
       className="m-auto w-full max-w-md rounded-3xl border border-fog bg-white p-6 text-left shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-2xs"
       aria-labelledby="confirm-dialog-title"
     >
-      <p className="eyebrow text-bush">CONFIRM RESERVATION</p>
+      <p className={`eyebrow ${destructive ? "text-red-700" : "text-bush"}`}>{eyebrow}</p>
       <h2 id="confirm-dialog-title" className="mt-1 font-display text-xl font-semibold text-ink">
         {title}
       </h2>
@@ -60,7 +64,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onCancel}
           disabled={pending}
-          className="rounded-full border border-fog bg-bone px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-fog/70 disabled:opacity-40"
+          className="h-10 rounded-full border border-fog bg-bone px-4 text-xs font-semibold text-ink transition-colors hover:bg-fog/70 disabled:opacity-40"
         >
           {cancelLabel}
         </button>
@@ -68,7 +72,11 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           disabled={pending}
-          className="rounded-full bg-bush px-5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-bush-dark disabled:opacity-60"
+          className={`h-10 rounded-full px-5 text-xs font-semibold text-white shadow-2xs transition-colors disabled:opacity-60 ${
+            destructive
+              ? "bg-red-600 hover:bg-red-700"
+              : "bg-bush hover:bg-bush-dark"
+          }`}
         >
           {pending ? "Working..." : confirmLabel}
         </button>
