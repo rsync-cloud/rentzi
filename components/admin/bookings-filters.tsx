@@ -116,7 +116,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+        <div className="min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Status
           </label>
@@ -132,7 +132,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+        <div className="min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Pickup location
           </label>
@@ -148,7 +148,7 @@ export function BookingsFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+        <div className="min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Sort by
           </label>

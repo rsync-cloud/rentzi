@@ -115,7 +115,7 @@ export function UnallocatedFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+        <div className="min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Status
           </label>
@@ -131,7 +131,7 @@ export function UnallocatedFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+        <div className="min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Category
           </label>
@@ -147,7 +147,7 @@ export function UnallocatedFilters({
           />
         </div>
 
-        <div className="min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+        <div className="min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
             Pickup location
           </label>
@@ -166,7 +166,7 @@ export function UnallocatedFilters({
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-t border-fog/70 pt-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-52 min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="w-52 min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
             <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
               Suggested vehicle
             </label>
@@ -182,7 +182,7 @@ export function UnallocatedFilters({
             />
           </div>
 
-          <div className="w-56 min-w-0 overflow-visible [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="w-56 min-w-0 overflow-visible [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
             <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
               Sort by
             </label>

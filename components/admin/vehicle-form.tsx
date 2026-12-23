@@ -340,7 +340,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Category</Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Vehicle category"
               value={categoryId}
@@ -429,7 +429,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Transmission</Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Transmission"
               value={transmission}
@@ -440,7 +440,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Fuel type</Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Fuel type"
               value={fuelType}
@@ -499,7 +499,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       >
         <div>
           <Label required>Location</Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Location"
               value={locationId}
@@ -514,7 +514,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Status</Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Status"
               value={status}
@@ -556,7 +556,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Fuel level</Label>
-          <div className="mt-1 min-w-0 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!py-0 [&_button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Fuel level"
               value={fuelLevel}
