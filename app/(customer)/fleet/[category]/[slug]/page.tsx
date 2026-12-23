@@ -221,7 +221,8 @@ export default async function VehiclePage({
             {reviewStats.count > 0 && (
               <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
                 <span className="text-rust" aria-hidden="true">
-                  ★★★★★
+                  {"\u2605".repeat(Math.min(5, Math.max(0, Math.round(reviewStats.avg))))}
+                  {"\u2606".repeat(5 - Math.min(5, Math.max(0, Math.round(reviewStats.avg))))}
                 </span>
                 <span className="text-stone">
                   <strong className="font-semibold text-ink">

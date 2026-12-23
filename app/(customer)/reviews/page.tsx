@@ -27,9 +27,9 @@ export default async function ReviewsPage() {
     <div className="mx-auto max-w-[1520px] px-4 py-12 sm:px-6 lg:px-12 md:py-16">
       <header className="mb-10">
         <p className="eyebrow">REVIEWS</p>
-        <h1 className="mt-2 text-ink">What our customers say.</h1>
+        <h1 className="mt-2 text-ink">Real Trips, Real People, Real Stories</h1>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-stone md:text-base">
-          Verified reviews from people who rented from us in Auckland and Hamilton.
+          Verified reviews from people who rented from us.
         </p>
       </header>
 

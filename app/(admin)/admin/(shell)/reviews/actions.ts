@@ -5,7 +5,18 @@ import { prisma } from "@/lib/prisma";
 import { requireWrite } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 
-const VALID_STATUSES = ["Pending", "Approved", "Rejected"] as const;
+const ALLOWED_TARGET_STATUSES = ["Approved", "Rejected"] as const;
+
+function revalidateReviewSurfaces(
+  vehicle?: { slug: string; category?: { slug: string } | null } | null,
+) {
+  revalidatePath("/admin/reviews");
+  revalidatePath("/");
+  revalidatePath("/reviews");
+  if (vehicle?.category?.slug && vehicle.slug) {
+    revalidatePath(`/fleet/${vehicle.category.slug}/${vehicle.slug}`);
+  }
+}
 
 export async function setReviewStatus(
   reviewId: string,
@@ -15,11 +26,14 @@ export async function setReviewStatus(
   const auth = await requireWrite();
   if (!auth.ok) return { ok: false, error: "Unauthorized." };
 
-  if (!VALID_STATUSES.includes(newStatus)) {
+  if (!ALLOWED_TARGET_STATUSES.includes(newStatus)) {
     return { ok: false, error: "Invalid status." };
   }
 
-  const review = await prisma.review.findUnique({ where: { id: reviewId } });
+  const review = await prisma.review.findUnique({
+    where: { id: reviewId },
+    include: { vehicle: { select: { slug: true, category: { select: { slug: true } } } } },
+  });
   if (!review) return { ok: false, error: "Review not found." };
 
   await prisma.review.update({
@@ -39,9 +53,7 @@ export async function setReviewStatus(
     after: { status: newStatus, reason: reason ?? null },
   });
 
-  revalidatePath("/admin/reviews");
-  revalidatePath("/");
-  revalidatePath("/reviews");
+  revalidateReviewSurfaces(review.vehicle);
   return { ok: true };
 }
 
@@ -52,7 +64,10 @@ export async function setReviewResponse(
   const auth = await requireWrite();
   if (!auth.ok) return { ok: false, error: "Unauthorized." };
 
-  const review = await prisma.review.findUnique({ where: { id: reviewId } });
+  const review = await prisma.review.findUnique({
+    where: { id: reviewId },
+    include: { vehicle: { select: { slug: true, category: { select: { slug: true } } } } },
+  });
   if (!review) return { ok: false, error: "Review not found." };
 
   const trimmed = response.trim().slice(0, 2000);
@@ -71,6 +86,6 @@ export async function setReviewResponse(
     after: { adminResponse: trimmed || null },
   });
 
-  revalidatePath("/admin/reviews");
+  revalidateReviewSurfaces(review.vehicle);
   return { ok: true };
 }
