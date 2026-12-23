@@ -25,7 +25,6 @@ export async function GET(request: Request) {
       returnDate: { lte: cutoff },
       reviewRequestSentAt: null,
       guestEmail: { not: null },
-      customerId: { not: null },
     },
     include: { vehicle: true },
     take: 50,

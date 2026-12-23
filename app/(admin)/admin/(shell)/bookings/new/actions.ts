@@ -370,9 +370,33 @@ export async function createManualBooking(input: {
     return { ok: false, error: "Pickup date and time cannot be in the past." };
   }
 
+  // Link or create a Customer record by phone (matching web checkout)
+  let customerId: string | null = null;
+  if (primaryPhone) {
+    const existingCustomer = await prisma.customer.findFirst({
+      where: { phone: primaryPhone },
+    });
+    if (existingCustomer) {
+      customerId = existingCustomer.id;
+    } else {
+      const nameParts = (primaryName ?? "").trim().split(/\s+/).filter(Boolean);
+      const firstName = nameParts[0] || "Guest";
+      const lastName = nameParts.slice(1).join(" ") || "-";
+      const createdCustomer = await prisma.customer.create({
+        data: {
+          firstName,
+          lastName,
+          phone: primaryPhone,
+        },
+      });
+      customerId = createdCustomer.id;
+    }
+  }
+
   const booking = await prisma.booking.create({
     data: {
       reference,
+      customerId,
       vehicleId: assignedVehicleId,
       categoryId: category.id,
       pickupLocationId: pickupLoc.id,
