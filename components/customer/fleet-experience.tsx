@@ -130,7 +130,7 @@ export function FleetExperience({
   const filtered = useMemo(() => {
     return categories.filter((c) => {
       if (filters.vehicleType && c.vehicleType !== filters.vehicleType) return false;
-      // Active categories can be booked across active branches even when 0 local cars are assigned yet
+      if (filters.location && !(c.branchNames ?? []).includes(filters.location)) return false;
       if (filters.transmission && c.transmission !== filters.transmission) return false;
       if (filters.fuelType && c.fuelType !== filters.fuelType) return false;
       if (filters.seats && c.seats < parseInt(filters.seats, 10)) return false;
@@ -413,12 +413,6 @@ export function FleetExperience({
                         fiveStarSafety={cat.fiveStarSafety}
                         pillClassName="inline-flex items-center gap-1.5 rounded-md bg-bone px-2.5 py-1 font-medium text-ink"
                       />
-
-                      {cat.branchNames.length > 0 && (
-                        <p className="mt-2.5 text-[11px] text-stone">
-                          📍 {cat.branchNames.join(" · ")}
-                        </p>
-                      )}
 
                       <div className="mt-auto pt-4">
                         <div className="flex items-baseline justify-between">

@@ -36,12 +36,6 @@ export function VehicleCard({ vehicle }: { vehicle: V }) {
             {vehicle.category.name}
           </span>
         </div>
-        {vehicle.location?.name && (
-          <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2.5 py-0.5 text-[11px] font-medium text-bone backdrop-blur-xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-sage" aria-hidden="true" />
-            {vehicle.location.name}
-          </span>
-        )}
       </div>
 
       <div className="flex flex-1 flex-col p-5">
