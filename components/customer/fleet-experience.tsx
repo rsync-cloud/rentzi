@@ -48,6 +48,31 @@ function buildUrl(filters: Filters, sort: Sort): string {
   return qs ? `/fleet?${qs}` : "/fleet";
 }
 
+
+function renderCategoryTagPills(
+  badges: Array<{ id?: string; key?: string; label: string; bgColor?: string | null; textColor?: string | null; badgeClass?: string | null }>,
+  className = ""
+) {
+  if (!badges.length) return null;
+  return (
+    <div className={`flex flex-col items-start gap-1.5 ${className}`}>
+      {badges.map((badge, idx) => {
+        const hasCustomColors = Boolean(badge.bgColor && badge.textColor);
+        return (
+          <span
+            key={(badge as { id?: string; key?: string }).id ?? (badge as { key?: string }).key ?? `${badge.label}-${idx}`}
+            style={hasCustomColors ? { backgroundColor: badge.bgColor!, color: badge.textColor! } : undefined}
+            className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-2xs ${hasCustomColors ? "" : (badge.badgeClass ?? "")}`}
+          >
+            {badge.label}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+
 export function FleetExperience({
   categories,
   locations,
@@ -334,14 +359,27 @@ export function FleetExperience({
                       )}
                       <span className="absolute left-3 top-3 rounded-full neu-pill px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">{cat.vehicleType}</span>
                       {(() => {
-                        const badge = getCategoryTagBadge((cat as typeof cat & { tag?: string | null }).tag);
-                        if (!badge) return null;
-                        return (
-                          <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-2xs ${badge.badgeClass}`}>
-                            {badge.label}
-                          </span>
-                        );
-                      })()}
+  const rawTags = (cat as { tag?: string | null; tags?: Array<{ id?: string; key?: string; label: string; bgColor?: string | null; textColor?: string | null; badgeClass?: string | null }> }).tags;
+  const fallback = getCategoryTagBadge((cat as { tag?: string | null }).tag);
+  const badges = rawTags && rawTags.length > 0 ? rawTags : (fallback ? [fallback] : []);
+  if (!badges.length) return null;
+  return (
+    <div className="pointer-events-none absolute right-3 top-3 flex max-w-[85%] flex-col items-end gap-1.5">
+      {badges.map((badge, idx) => {
+        const hasCustom = Boolean(badge.bgColor && badge.textColor);
+        return (
+          <span
+            key={(badge as { id?: string; key?: string }).id ?? (badge as { key?: string }).key ?? `${badge.label}-${idx}`}
+            style={hasCustom ? { backgroundColor: String(badge.bgColor), color: String(badge.textColor) } : undefined}
+            className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-2xs ${hasCustom ? "" : (badge.badgeClass ?? "")}`}
+          >
+            {badge.label}
+          </span>
+        );
+      })}
+    </div>
+  );
+})()}
                     </Link>
 
                     <div className="flex flex-1 flex-col px-5 pt-2.5 pb-5">

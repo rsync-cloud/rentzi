@@ -94,6 +94,20 @@ export default async function CategoryPage({
                 <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink md:text-4xl">
                   {cat.name}
                 </h1>
+          <div data-testid="detail-category-tags" className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {((cat as { tags?: Array<{ id?: string; key?: string; label: string; bgColor?: string | null; textColor?: string | null; badgeClass?: string | null }> }).tags ?? []).map((t, idx) => {
+                    const hasCustom = Boolean(t.bgColor && t.textColor);
+                    return (
+                      <span
+                        key={t.id ?? t.key ?? `${t.label}-${idx}`}
+                        style={hasCustom ? { backgroundColor: t.bgColor!, color: t.textColor! } : undefined}
+                        className={`inline-flex w-fit rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider shadow-2xs ${hasCustom ? "" : (t.badgeClass ?? "")}`}
+                      >
+                        {t.label}
+                      </span>
+                    );
+                  })}
+                </div>
 
                 {cat.description && (
                   <p className="mt-3 text-sm leading-relaxed text-stone">

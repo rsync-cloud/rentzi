@@ -7,8 +7,12 @@ import {
   createCategoryAction,
   updateCategorySpecsAction,
   reorderCategoriesAction,
+  deleteCategoryAction,
 } from "@/app/(admin)/admin/(shell)/categories/actions";
 import { formatNZD } from "@/lib/format";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CategoryTagsCollapsible } from "@/components/admin/category-tags-collapsible";
+import type { CategoryTagDTO } from "@/lib/category-tags";
 import { CATEGORY_TAG_OPTIONS, normalizeCategoryTag, formatCategoryNameAllCaps, getCategoryTagBadge } from "@/lib/category-tags";
 
 const MAX_IMAGES = 5;
@@ -24,6 +28,8 @@ const ONE_WAY_TOOLTIP =
   "Allow customers to pick up at one branch and drop off at a different Rentzi branch (subject to one-way fee).";
 
 export type CategoryRow = {
+  tagIds?: string[];
+  tags?: CategoryTagDTO[];
   id: string;
   name: string;
   slug: string;
@@ -247,17 +253,7 @@ function CategoryMediaEditor({
   );
 }
 
-function EditCategoryRowForm({
-  cat,
-  onCancel,
-  onSaved,
-  onError,
-}: {
-  cat: CategoryRow;
-  onCancel: () => void;
-  onSaved: () => void;
-  onError: (msg: string | null) => void;
-}) {
+function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { cat: CategoryRow; tags?: CategoryTagDTO[]; onCancel: () => void; onSaved: () => void; onError: (msg: string | null) => void; }) {
   const [name, setName] = useState(cat.name);
   const [slug, setSlug] = useState(cat.slug);
   const [dailyRate, setDailyRate] = useState((cat.defaultDailyRate / 100).toFixed(2));
@@ -266,6 +262,7 @@ function EditCategoryRowForm({
   const [transmission, setTransmission] = useState(cat.transmission);
   const [fuelType, setFuelType] = useState(cat.fuelType);
   const [tag, setTag] = useState(normalizeCategoryTag(cat.tag));
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(cat.tagIds ?? []);
   const [oneWayEligible, setOneWayEligible] = useState(cat.oneWayEligible);
   const [active, setActive] = useState(cat.active);
   const [images, setImages] = useState<string[]>(cat.images ?? []);
@@ -273,6 +270,11 @@ function EditCategoryRowForm({
     cat.coverImage ?? cat.images?.[0] ?? null,
   );
   const [pending, startTransition] = useTransition();
+  const initialTagIds = [...(cat.tagIds ?? [])].sort();
+  const currentTagIds = [...selectedTagIds].sort();
+  const tagsDirty =
+    initialTagIds.length !== currentTagIds.length ||
+    initialTagIds.some((id, i) => id !== currentTagIds[i]);
 
   const isDirty = useMemo(() => {
     const rateCents = Math.round(Number(dailyRate) * 100);
@@ -293,7 +295,8 @@ function EditCategoryRowForm({
       oneWayEligible !== cat.oneWayEligible ||
       active !== cat.active ||
       !sameImages ||
-      !sameCover
+      !sameCover ||
+      tagsDirty
     );
   }, [
     name,
@@ -303,12 +306,14 @@ function EditCategoryRowForm({
     seats,
     transmission,
     fuelType,
+    tag,
     oneWayEligible,
     active,
     images,
     coverImage,
+    tagsDirty,
     cat,
-  , tag]);
+  ]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -324,6 +329,7 @@ function EditCategoryRowForm({
         transmission,
         fuelType,
         tag,
+        tagIds: selectedTagIds,
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible,
         active,
@@ -352,22 +358,27 @@ function EditCategoryRowForm({
           className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
         />
       </div>
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Category tag
-        </label>
-        <select
-          value={tag}
-          onChange={(e) => setTag(normalizeCategoryTag(e.target.value))}
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
-        >
-          {CATEGORY_TAG_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <input type="hidden" name="tag" value={tag} />
+      {tags.length > 0 && (
+        <div className="sm:col-span-2 lg:col-span-3" data-testid="EditMultiTagPicker">
+          <span className="mb-1 block text-[10px] font-semibold uppercase text-stone">Category tags (multi-select)</span>
+          <div className="flex flex-wrap gap-2">
+            {tags.filter((t) => t.active).map((t) => {
+              const checked = selectedTagIds.includes(t.id);
+              return (
+                <label key={t.id} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fog bg-white px-3 py-1 text-xs font-medium text-ink">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => setSelectedTagIds((prev) => checked ? prev.filter((id) => id !== t.id) : [...prev, t.id])}
+                  />
+                  <span>{t.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div>
         <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
           Slug
@@ -495,13 +506,7 @@ function EditCategoryRowForm({
   );
 }
 
-export function CategoryCatalogManager({
-  categories,
-  initialOpenCreate = false,
-}: {
-  categories: CategoryRow[];
-  initialOpenCreate?: boolean;
-}) {
+export function CategoryCatalogManager({ categories, tags = [], initialOpenCreate = false }: { categories: CategoryRow[]; tags?: CategoryTagDTO[]; initialOpenCreate?: boolean }) {
   const router = useRouter();
   const [orderedList, setOrderedList] = useState<CategoryRow[]>(categories);
   useEffect(() => {
@@ -522,6 +527,7 @@ export function CategoryCatalogManager({
   const [createImages, setCreateImages] = useState<string[]>([]);
   const [createCover, setCreateCover] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CategoryRow | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [reorderNotice, setReorderNotice] = useState<string | null>(null);
@@ -611,6 +617,7 @@ export function CategoryCatalogManager({
         transmission: String(fd.get("transmission") || "Automatic"),
         fuelType: String(fd.get("fuelType") || "Petrol"),
         tag: normalizeCategoryTag(String(fd.get("tag") || "NONE")),
+        tagIds: fd.getAll("tagIds").map(String),
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible: fd.get("oneWayEligible") === "on",
         active: fd.get("active") === "on",
@@ -631,6 +638,7 @@ export function CategoryCatalogManager({
 
   return (
     <div className="space-y-4">
+      <CategoryTagsCollapsible tags={tags} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="inline-flex rounded-full border border-fog bg-white p-1 shadow-2xs"
@@ -807,22 +815,20 @@ export function CategoryCatalogManager({
               className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm uppercase text-ink"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Category tag
-            </label>
-            <select
-              name="tag"
-              defaultValue="NONE"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
-            >
-              {CATEGORY_TAG_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <input type="hidden" name="tag" value="NONE" />
+          {tags.length > 0 && (
+            <div className="sm:col-span-2 lg:col-span-3" data-testid="CreateMultiTagPicker">
+              <span className="mb-1 block text-[10px] font-semibold uppercase text-stone">Category tags (multi-select)</span>
+              <div className="flex flex-wrap gap-2">
+                {tags.filter((t) => t.active).map((t) => (
+                  <label key={t.id} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fog bg-white px-3 py-1 text-xs font-medium text-ink">
+                    <input type="checkbox" name="tagIds" value={t.id} />
+                    <span>{t.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
               Slug
@@ -964,8 +970,7 @@ export function CategoryCatalogManager({
                 return isEditing ? (
                   <tr key={cat.id} className="bg-bone/50">
                     <td colSpan={7} className="p-4">
-                      <EditCategoryRowForm
-                        cat={cat}
+                      <EditCategoryRowForm tags={tags} cat={cat}
                         onCancel={() => setEditingId(null)}
                         onSaved={() => {
                           setEditingId(null);
@@ -1070,6 +1075,16 @@ export function CategoryCatalogManager({
                         >
                           Edit
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError(null);
+                            setDeleteTarget(cat);
+                          }}
+                          className="rounded-full border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 transition-colors hover:border-red-400 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
                         <a
                           href={`${(process.env.NEXT_PUBLIC_APP_URL || "https://rentzi.co.nz").replace(/\/$/, "")}/fleet/${cat.slug}`}
                           target="_blank"
@@ -1087,6 +1102,34 @@ export function CategoryCatalogManager({
           </tbody>
         </table>
       </div>
-    </div>
+          <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete category?"
+        message={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.name}"? Categories with vehicles or bookings attached cannot be deleted.`
+            : ""
+        }
+        confirmLabel="Delete"
+        destructive
+
+        pending={pending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          const targetId = deleteTarget.id;
+          setDeleteTarget(null);
+          setError(null);
+          startTransition(async () => {
+            const res = await deleteCategoryAction(targetId);
+            if (!res.ok) {
+              setError(res.error);
+              return;
+            }
+            router.refresh();
+          });
+        }}
+      />
+</div>
   );
 }

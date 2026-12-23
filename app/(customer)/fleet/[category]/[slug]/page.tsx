@@ -13,6 +13,7 @@ import {
   getVehicleApprovedReviews,
 } from "@/lib/data";
 import { formatNZD } from "@/lib/format";
+import { getCategoryTagBadge } from "@/lib/category-tags";
 import { JsonLd } from "@/components/seo/json-ld";
 import { buildVehicleJsonLd } from "@/lib/seo";
 import {
@@ -180,6 +181,42 @@ export default async function VehiclePage({
               {v.make} {v.model}{" "}
               <span className="font-normal text-stone">{v.year}</span>
             </h1>
+          <div data-testid="detail-vehicle-category-tags" className="mt-3 flex flex-col items-start gap-1.5">
+            {(() => {
+              const catObj = v.category as {
+                tag?: string | null;
+                categoryTags?: Array<{
+                  tag?: {
+                    id?: string;
+                    key?: string;
+                    label: string;
+                    bgColor?: string | null;
+                    textColor?: string | null;
+                    badgeClass?: string | null;
+                    active?: boolean;
+                  } | null;
+                }>;
+              };
+              const activeTags = (catObj.categoryTags ?? [])
+                .map((ct) => ct.tag)
+                .filter((t): t is NonNullable<typeof t> => Boolean(t && t.active !== false));
+              const fallback = getCategoryTagBadge(catObj.tag);
+              const badges = activeTags.length > 0 ? activeTags : fallback ? [fallback] : [];
+
+              return badges.map((t, idx) => {
+                const hasCustom = Boolean(t.bgColor && t.textColor);
+                return (
+                  <span
+                    key={(t as { id?: string }).id ?? (t as { key?: string }).key ?? `${t.label}-${idx}`}
+                    style={hasCustom ? { backgroundColor: t.bgColor!, color: t.textColor! } : undefined}
+                    className={`inline-flex w-fit rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider shadow-2xs ${hasCustom ? "" : (t.badgeClass ?? "")}`}
+                  >
+                    {t.label}
+                  </span>
+                );
+              });
+            })()}
+          </div>
 
             {reviewStats.count > 0 && (
               <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">

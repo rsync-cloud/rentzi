@@ -6,9 +6,17 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { z } from "zod";
-import { normalizeCategoryTag, formatCategoryNameAllCaps } from "@/lib/category-tags";
+import {
+  normalizeCategoryTag,
+  normalizeHexColor,
+  normalizeTagKey,
+  pickContrastingTextColor,
+  formatCategoryNameAllCaps,
+} from "@/lib/category-tags";
 
 const MAX_CATEGORY_IMAGES = 5;
+const MAX_CATEGORY_TAGS = 6;
+const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
 const categorySchema = z.object({
   name: z.string().min(2).max(80),
@@ -27,7 +35,22 @@ const categorySchema = z.object({
   images: z.array(z.string().min(1)).max(MAX_CATEGORY_IMAGES),
   coverImage: z.string().nullable().optional(),
   tag: z.string().optional().default("NONE"),
+  tagIds: z.array(z.string().min(1)).max(MAX_CATEGORY_TAGS).optional().default([]),
   description: z.string().max(500).optional().nullable(),
+});
+
+const createTagSchema = z.object({
+  label: z.string().trim().min(1, "Tag label is required.").max(32, "Tag label must be 32 chars or fewer."),
+  bgColor: z.string().regex(HEX_RE, "Background color must be a valid #RRGGBB hex code."),
+  textColor: z.string().regex(HEX_RE, "Text color must be a valid #RRGGBB hex code.").optional(),
+});
+
+const updateTagSchema = z.object({
+  label: z.string().trim().min(1).max(32).optional(),
+  bgColor: z.string().regex(HEX_RE).optional(),
+  textColor: z.string().regex(HEX_RE).optional(),
+  active: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
 function sanitizeMedia(images: string[], coverImage?: string | null) {
@@ -40,6 +63,214 @@ function sanitizeMedia(images: string[], coverImage?: string | null) {
       ? coverImage
       : (uniqueImages[0] ?? null);
   return { images: uniqueImages, coverImage: resolvedCover };
+}
+
+function revalidateCategorySurfaces() {
+  revalidatePath("/admin/categories");
+  revalidatePath("/");
+  revalidatePath("/fleet");
+  revalidatePath("/search");
+  revalidatePath("/quote");
+}
+
+async function syncCategoryTags(categoryId: string, tagIds: string[]) {
+  const uniqueTagIds = Array.from(new Set(tagIds.filter(Boolean))).slice(0, MAX_CATEGORY_TAGS);
+  const validTags = uniqueTagIds.length
+    ? await prisma.categoryTag.findMany({
+        where: { id: { in: uniqueTagIds } },
+        orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
+        select: { id: true, key: true },
+      })
+    : [];
+
+  await prisma.vehicleCategoryTag.deleteMany({ where: { categoryId } });
+
+  if (validTags.length > 0) {
+    await prisma.vehicleCategoryTag.createMany({
+      data: validTags.map((t, index) => ({
+        categoryId,
+        tagId: t.id,
+        sortOrder: index,
+      })),
+    });
+  }
+
+  await prisma.vehicleCategory.update({
+    where: { id: categoryId },
+    data: { tag: validTags[0]?.key ?? "NONE" },
+  });
+
+  return validTags;
+}
+export async function createCategoryTagAction(
+  raw: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireRole(["super_admin", "manager"]);
+  if (!auth.ok) return { ok: false, error: "Manager or Super Admin access required." };
+
+  const parsed = createTagSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
+  }
+
+  const label = parsed.data.label.toUpperCase();
+  const key = normalizeTagKey(label);
+  if (!key) return { ok: false, error: "Tag label must contain letters or numbers." };
+
+  const existing = await prisma.categoryTag.findUnique({ where: { key }, select: { id: true } });
+  if (existing) return { ok: false, error: `A tag named "${label}" already exists.` };
+
+  const bgColor = normalizeHexColor(parsed.data.bgColor, "#0B3048");
+  const textColor = parsed.data.textColor
+    ? normalizeHexColor(parsed.data.textColor, pickContrastingTextColor(bgColor))
+    : pickContrastingTextColor(bgColor);
+
+  const maxSort = await prisma.categoryTag.aggregate({ _max: { sortOrder: true } });
+  const created = await prisma.categoryTag.create({
+    data: {
+      key,
+      label,
+      bgColor,
+      textColor,
+      badgeClass: null,
+      sortOrder: (maxSort._max.sortOrder ?? 0) + 1,
+      active: true,
+    },
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "category_tag.create",
+    entity: "CategoryTag",
+    entityId: created.id,
+    after: { key, label, bgColor, textColor },
+  });
+
+  revalidateCategorySurfaces();
+  return { ok: true };
+}
+
+export async function updateCategoryTagAction(
+  tagId: string,
+  raw: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireRole(["super_admin", "manager"]);
+  if (!auth.ok) return { ok: false, error: "Manager or Super Admin access required." };
+
+  const parsed = updateTagSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues.map((i) => i.message).join(". ") };
+  }
+
+  const existing = await prisma.categoryTag.findUnique({ where: { id: tagId } });
+  if (!existing) return { ok: false, error: "Tag not found." };
+
+  const nextLabel = parsed.data.label ? parsed.data.label.trim().toUpperCase() : existing.label;
+  const nextKey = parsed.data.label ? normalizeTagKey(nextLabel) : existing.key;
+  if (!nextKey) return { ok: false, error: "Tag label must contain letters or numbers." };
+
+  if (nextKey !== existing.key) {
+    const dup = await prisma.categoryTag.findUnique({ where: { key: nextKey }, select: { id: true } });
+    if (dup) return { ok: false, error: `A tag named "${nextLabel}" already exists.` };
+  }
+
+  const nextBg = parsed.data.bgColor ? normalizeHexColor(parsed.data.bgColor, existing.bgColor) : existing.bgColor;
+  const nextText = parsed.data.textColor
+    ? normalizeHexColor(parsed.data.textColor, existing.textColor)
+    : parsed.data.bgColor
+      ? pickContrastingTextColor(nextBg)
+      : existing.textColor;
+
+  const nextActive = parsed.data.active ?? existing.active;
+  let detachedCategoriesCount = 0;
+
+  if (existing.active && nextActive === false) {
+    const affectedLinks = await prisma.vehicleCategoryTag.findMany({
+      where: { tagId },
+      select: { categoryId: true },
+    });
+    const uniqueCategoryIds = Array.from(new Set(affectedLinks.map((l) => l.categoryId)));
+    detachedCategoriesCount = uniqueCategoryIds.length;
+
+    await prisma.vehicleCategoryTag.deleteMany({ where: { tagId } });
+
+    for (const categoryId of uniqueCategoryIds) {
+      const remainingActive = await prisma.vehicleCategoryTag.findFirst({
+        where: { categoryId, tag: { active: true } },
+        orderBy: { sortOrder: "asc" },
+        include: { tag: { select: { key: true } } },
+      });
+      await prisma.vehicleCategory.update({
+        where: { id: categoryId },
+        data: { tag: remainingActive?.tag.key ?? "NONE" },
+      });
+    }
+  }
+
+  await prisma.categoryTag.update({
+    where: { id: tagId },
+    data: {
+      key: nextKey,
+      label: nextLabel,
+      bgColor: nextBg,
+      textColor: nextText,
+      active: parsed.data.active ?? existing.active,
+      sortOrder: parsed.data.sortOrder ?? existing.sortOrder,
+    },
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "category_tag.update",
+    entity: "CategoryTag",
+    entityId: tagId,
+    before: { key: existing.key, label: existing.label, bgColor: existing.bgColor, textColor: existing.textColor, active: existing.active },
+    after: { key: nextKey, label: nextLabel, bgColor: nextBg, textColor: nextText, active: nextActive, detachedCategoriesCount },
+  });
+
+  revalidateCategorySurfaces();
+  return { ok: true };
+}
+
+export async function deleteCategoryTagAction(
+  tagId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireRole(["super_admin", "manager"]);
+  if (!auth.ok) return { ok: false, error: "Manager or Super Admin access required." };
+
+  const existing = await prisma.categoryTag.findUnique({
+    where: { id: tagId },
+    include: { _count: { select: { categories: true } } },
+  });
+  if (!existing) return { ok: false, error: "Tag not found." };
+
+  const affectedLinks = await prisma.vehicleCategoryTag.findMany({
+    where: { tagId },
+    select: { categoryId: true },
+  });
+  await prisma.categoryTag.delete({ where: { id: tagId } });
+   for (const link of affectedLinks) {
+    const remaining = await prisma.vehicleCategoryTag.findFirst({
+      where: { categoryId: link.categoryId },
+      orderBy: { sortOrder: "asc" },
+      include: { tag: { select: { key: true } } },
+    });
+    await prisma.vehicleCategory.update({
+      where: { id: link.categoryId },
+      data: { tag: remaining?.tag.key ?? "NONE" },
+    });
+  }
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "category_tag.delete",
+    entity: "CategoryTag",
+    entityId: tagId,
+    before: { key: existing.key, label: existing.label, affectedCategories: existing._count.categories },
+  });
+
+  revalidateCategorySurfaces();
+  return { ok: true };
 }
 
 export async function createCategoryAction(
@@ -89,19 +320,23 @@ export async function createCategoryAction(
     },
   });
 
+  const assignedTags = await syncCategoryTags(created.id, d.tagIds);
+
   await writeAuditLog({
     userId: auth.user.id,
     action: "category.create",
     entity: "VehicleCategory",
     entityId: created.id,
-    after: { ...d, images: serializeStringArray(media.images), coverImage: media.coverImage, sortOrder: nextSort },
+    after: {
+      ...d,
+      tagIds: assignedTags.map((t) => t.id),
+      images: serializeStringArray(media.images),
+      coverImage: media.coverImage,
+      sortOrder: nextSort,
+    },
   });
 
-  revalidatePath("/admin/categories");
-  revalidatePath("/");
-  revalidatePath("/fleet");
-  revalidatePath("/search");
-  revalidatePath("/quote");
+  revalidateCategorySurfaces();
   return { ok: true };
 }
 
@@ -156,6 +391,8 @@ export async function updateCategorySpecsAction(
     },
   });
 
+  const assignedTags = await syncCategoryTags(categoryId, d.tagIds);
+
   await writeAuditLog({
     userId: auth.user.id,
     action: "category.update",
@@ -174,14 +411,15 @@ export async function updateCategorySpecsAction(
       images: existing.images,
       coverImage: existing.coverImage,
     },
-    after: { ...d, images: serializeStringArray(media.images), coverImage: media.coverImage },
+    after: {
+      ...d,
+      tagIds: assignedTags.map((t) => t.id),
+      images: serializeStringArray(media.images),
+      coverImage: media.coverImage,
+    },
   });
 
-  revalidatePath("/admin/categories");
-  revalidatePath("/");
-  revalidatePath("/fleet");
-  revalidatePath("/search");
-  revalidatePath("/quote");
+  revalidateCategorySurfaces();
   return { ok: true };
 }
 
@@ -212,10 +450,7 @@ export async function reorderCategoriesAction(
     after: { orderedIds },
   });
 
-  revalidatePath("/admin/categories");
-  revalidatePath("/");
-  revalidatePath("/fleet");
-  revalidatePath("/search");
+  revalidateCategorySurfaces();
   return { ok: true };
 }
 
@@ -248,9 +483,6 @@ export async function deleteCategoryAction(
     before: { name: existing.name, slug: existing.slug },
   });
 
-  revalidatePath("/admin/categories");
-  revalidatePath("/fleet");
-  revalidatePath("/search");
-  revalidatePath("/");
+  revalidateCategorySurfaces();
   return { ok: true };
 }

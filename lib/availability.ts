@@ -1,3 +1,4 @@
+import type { CategoryTagDTO } from "@/lib/category-tags";
 import { parseStringArray } from "@/lib/json-array";
 import { prisma } from "@/lib/prisma";
 import { getBookingBufferMinutes, getReservationSettings } from "@/lib/settings";
@@ -38,6 +39,7 @@ export type AvailableCategorySlot = {
   oneWayEligible: boolean;
   samplePhoto: string | null;
   tag?: string | null;
+  tags?: CategoryTagDTO[];
 };
 
 export type CategoryAvailabilityResult = {
@@ -83,7 +85,18 @@ export async function findAvailableVehicles(sp: SearchParams): Promise<Availabil
       archived: false,
       status: "Available",
     },
-    include: { category: true, location: true },
+    include: {
+      category: {
+        include: {
+          categoryTags: {
+            where: { tag: { active: true } },
+            orderBy: { sortOrder: "asc" },
+            include: { tag: true },
+          },
+        },
+      },
+      location: true,
+    },
     orderBy: { category: { defaultDailyRate: "asc" } },
   });
   if (candidates.length === 0) return empty;
@@ -270,6 +283,9 @@ export async function findAvailableCategories(
       oneWayEligible,
       samplePhoto,
       tag: category.tag ?? "NONE",
+      tags: ((category as { categoryTags?: Array<{ tag?: { id: string; key: string; label: string; bgColor: string; textColor: string; badgeClass: string | null; sortOrder: number; active: boolean } | null }> }).categoryTags ?? [])
+        .map((ct) => ct.tag)
+        .filter((t): t is NonNullable<typeof t> => Boolean(t && t.active)),
     });
   }
 

@@ -1,9 +1,15 @@
+import type { CategoryTagDTO } from "@/lib/category-tags";
 import { parseStringArray } from "@/lib/json-array";
 import { prisma } from "@/lib/prisma";
 
 export async function getCategories() {
   return prisma.vehicleCategory.findMany({
     where: { active: true },
+    include: { vehicles: { where: { archived: false }, include: { location: true } }, categoryTags: {
+        where: { tag: { active: true } },
+        orderBy: { sortOrder: "asc" },
+        include: { tag: true },
+      } },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
 }
@@ -20,6 +26,11 @@ export async function getCatalogCategories() {
           location: { select: { name: true } },
         },
         orderBy: { createdAt: "asc" },
+      },
+      categoryTags: {
+        where: { tag: { active: true } },
+        orderBy: { sortOrder: "asc" },
+        include: { tag: true },
       },
     },
   });
@@ -60,6 +71,16 @@ export async function getCatalogCategories() {
       sortOrder: cat.sortOrder,
       samplePhoto,
       tag: cat.tag ?? "NONE",
+      tags: (cat.categoryTags ?? []).map((ct: { tag: CategoryTagDTO }) => ({
+        id: ct.tag.id,
+        key: ct.tag.key,
+        label: ct.tag.label,
+        bgColor: ct.tag.bgColor,
+        textColor: ct.tag.textColor,
+        badgeClass: ct.tag.badgeClass,
+        sortOrder: ct.tag.sortOrder,
+        active: ct.tag.active,
+      })) as CategoryTagDTO[],
         images: mergedImages,
         branchNames,
       fleetCount: cat.vehicles.length,
