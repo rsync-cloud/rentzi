@@ -409,6 +409,8 @@ export function FleetExperience({
                         seats={cat.seats}
                         transmission={cat.transmission}
                         fuelType={cat.fuelType}
+                        fuelAverage={cat.fuelAverage}
+                        fiveStarSafety={cat.fiveStarSafety}
                         pillClassName="inline-flex items-center gap-1.5 rounded-md bg-bone px-2.5 py-1 font-medium text-ink"
                       />
 

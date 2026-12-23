@@ -165,6 +165,7 @@ export function SpecBadges({
           aria-label={`Fuel average: ${fuelAverage.trim()}`}
         >
           <FuelAverageIcon className={iconClassName} />
+          <span>{fuelAverage.trim()}</span>
         </span>
       ) : null}
       {fiveStarSafety ? (

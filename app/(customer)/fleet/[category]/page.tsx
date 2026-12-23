@@ -145,6 +145,7 @@ export default async function CategoryPage({
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
                           Fuel Avg
                         </p>
+                        <p className="text-sm font-semibold text-ink">{cat.fuelAverage.trim()}</p>
                       </div>
                     </div>
                   ) : null}
