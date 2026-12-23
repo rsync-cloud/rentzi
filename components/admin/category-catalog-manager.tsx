@@ -37,6 +37,8 @@ export type CategoryRow = {
   seats: number;
   transmission: string;
   fuelType: string;
+  fuelAverage?: string | null;
+  fiveStarSafety?: boolean;
   defaultDailyRate: number;
   oneWayEligible: boolean;
   active: boolean;
@@ -261,6 +263,8 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
   const [seats, setSeats] = useState(String(cat.seats));
   const [transmission, setTransmission] = useState(cat.transmission);
   const [fuelType, setFuelType] = useState(cat.fuelType);
+  const [fuelAverage, setFuelAverage] = useState(cat.fuelAverage ?? "");
+  const [fiveStarSafety, setFiveStarSafety] = useState(Boolean(cat.fiveStarSafety));
   const [tag, setTag] = useState(normalizeCategoryTag(cat.tag));
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(cat.tagIds ?? []);
   const [oneWayEligible, setOneWayEligible] = useState(cat.oneWayEligible);
@@ -291,6 +295,8 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
       Number(seats) !== cat.seats ||
       transmission !== cat.transmission ||
       fuelType !== cat.fuelType ||
+      fuelAverage.trim() !== (cat.fuelAverage ?? "") ||
+      fiveStarSafety !== Boolean(cat.fiveStarSafety) ||
       tag !== normalizeCategoryTag(cat.tag) ||
       oneWayEligible !== cat.oneWayEligible ||
       active !== cat.active ||
@@ -306,6 +312,8 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
     seats,
     transmission,
     fuelType,
+    fuelAverage,
+    fiveStarSafety,
     tag,
     oneWayEligible,
     active,
@@ -328,6 +336,8 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
         seats: Number(seats),
         transmission,
         fuelType,
+        fuelAverage: fuelAverage.trim() || null,
+        fiveStarSafety,
         tag,
         tagIds: selectedTagIds,
         dailyRateCents: Math.round(rateDollars * 100),
@@ -462,6 +472,30 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
           <option value="Electric">Electric</option>
         </select>
       </div>
+        <div className="min-w-0">
+          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
+            Fuel average (optional)
+          </label>
+          <input
+            type="text"
+            value={fuelAverage}
+            onChange={(e) => setFuelAverage(e.target.value)}
+            maxLength={40}
+            placeholder="e.g. 5.4 L/100km"
+            className="h-10 w-full min-w-0 rounded-xl border border-fog bg-white px-3 text-xs text-ink outline-none transition-colors focus:border-[#0B3048]"
+          />
+        </div>
+        <div className="flex min-w-0 items-end pb-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={fiveStarSafety}
+              onChange={(e) => setFiveStarSafety(e.target.checked)}
+              className="h-4 w-4 rounded border-fog text-[#0B3048] focus:ring-[#0B3048]"
+            />
+            <span>5-Star Safety Rating</span>
+          </label>
+        </div>
       <div className="flex flex-wrap items-center gap-4 pt-4">
         <OneWayCheckbox checked={oneWayEligible} onChange={setOneWayEligible} />
         <label className="inline-flex items-center gap-1.5 text-xs text-ink">
@@ -616,6 +650,8 @@ export function CategoryCatalogManager({ categories, tags = [], initialOpenCreat
         seats: Number(fd.get("seats") || 5),
         transmission: String(fd.get("transmission") || "Automatic"),
         fuelType: String(fd.get("fuelType") || "Petrol"),
+        fuelAverage: String(fd.get("fuelAverage") || "").trim() || null,
+        fiveStarSafety: fd.get("fiveStarSafety") === "on",
         tag: normalizeCategoryTag(String(fd.get("tag") || "NONE")),
         tagIds: fd.getAll("tagIds").map(String),
         dailyRateCents: Math.round(rateDollars * 100),
@@ -910,6 +946,28 @@ export function CategoryCatalogManager({ categories, tags = [], initialOpenCreat
               <option value="Diesel">Diesel</option>
               <option value="Electric">Electric</option>
             </select>
+          </div>
+          <div className="min-w-0">
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
+              Fuel average (optional)
+            </label>
+            <input
+              type="text"
+              name="fuelAverage"
+              maxLength={40}
+              placeholder="e.g. 5.4 L/100km"
+              className="h-10 w-full min-w-0 rounded-xl border border-fog bg-white px-3 text-xs text-ink outline-none transition-colors focus:border-[#0B3048]"
+            />
+          </div>
+          <div className="flex min-w-0 items-end pb-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
+              <input
+                type="checkbox"
+                name="fiveStarSafety"
+                className="h-4 w-4 rounded border-fog text-[#0B3048] focus:ring-[#0B3048]"
+              />
+              <span>5-Star Safety Rating</span>
+            </label>
           </div>
 
           <CategoryMediaEditor

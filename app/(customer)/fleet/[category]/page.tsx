@@ -129,6 +129,46 @@ export default async function CategoryPage({
                       <p className="text-sm font-semibold text-ink">{cat.seats} seats</p>
                     </div>
                   </div>
+                  {cat.fuelAverage && cat.fuelAverage.trim() ? (
+                    <div
+                      data-testid="detail-fuel-average"
+                      title={`Fuel average: ${cat.fuelAverage.trim()}`}
+                      aria-label={`Fuel average: ${cat.fuelAverage.trim()}`}
+                      className="flex items-center gap-3 rounded-2xl border border-fog/80 bg-white/80 p-3.5 shadow-2xs backdrop-blur-md"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                        </svg>
+                      </span>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+                          Fuel Avg
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {cat.fiveStarSafety ? (
+                    <div
+                      data-testid="detail-safety-rating"
+                      className="flex items-center gap-3 rounded-2xl border border-fog/80 bg-white/80 p-3.5 shadow-2xs backdrop-blur-md"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2 2 4-4" />
+                        </svg>
+                      </span>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-stone">
+                          Safety Rating
+                        </p>
+                        <p className="text-sm font-semibold text-ink">5-Star</p>
+                      </div>
+                    </div>
+                  ) : null}
+
 
                   <div className="flex items-center gap-3 rounded-2xl border border-fog/80 bg-white/80 p-3.5 shadow-2xs backdrop-blur-md">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bush/10 text-bush">

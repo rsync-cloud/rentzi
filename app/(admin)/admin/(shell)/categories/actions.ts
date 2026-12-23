@@ -37,6 +37,8 @@ const categorySchema = z.object({
   tag: z.string().optional().default("NONE"),
   tagIds: z.array(z.string().min(1)).max(MAX_CATEGORY_TAGS).optional().default([]),
   description: z.string().max(500).optional().nullable(),
+  fuelAverage: z.string().trim().max(40).nullable().optional(),
+  fiveStarSafety: z.boolean().optional().default(false),
 });
 
 const createTagSchema = z.object({
@@ -309,6 +311,8 @@ export async function createCategoryAction(
       seats: d.seats,
       transmission: d.transmission,
       fuelType: d.fuelType,
+      fuelAverage: d.fuelAverage && d.fuelAverage.trim() ? d.fuelAverage.trim() : null,
+      fiveStarSafety: Boolean(d.fiveStarSafety),
       defaultDailyRate: d.dailyRateCents,
       oneWayEligible: d.oneWayEligible,
       active: d.active,
@@ -381,6 +385,8 @@ export async function updateCategorySpecsAction(
       seats: d.seats,
       transmission: d.transmission,
       fuelType: d.fuelType,
+      fuelAverage: d.fuelAverage && d.fuelAverage.trim() ? d.fuelAverage.trim() : null,
+      fiveStarSafety: Boolean(d.fiveStarSafety),
       defaultDailyRate: d.dailyRateCents,
       oneWayEligible: d.oneWayEligible,
       active: d.active,

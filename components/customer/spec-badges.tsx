@@ -4,6 +4,8 @@ type SpecBadgesProps = {
   seats: number;
   transmission: string;
   fuelType: string;
+  fuelAverage?: string | null;
+  fiveStarSafety?: boolean;
   className?: string;
   pillClassName?: string;
   iconClassName?: string;
@@ -96,10 +98,48 @@ export function FuelIcon({
   );
 }
 
+
+export function FuelAverageIcon({ className = "h-3.5 w-3.5 shrink-0 text-bush" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+    </svg>
+  );
+}
+
+export function SafetyStarIcon({ className = "h-3.5 w-3.5 shrink-0 text-bush" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
 export function SpecBadges({
   seats,
   transmission,
   fuelType,
+  fuelAverage,
+  fiveStarSafety,
   className = "mt-3 flex flex-wrap gap-1.5 text-xs",
   pillClassName = "inline-flex items-center gap-1.5 rounded-full bg-bone px-2.5 py-1 font-medium text-ink",
   iconClassName = "h-3.5 w-3.5 shrink-0 text-bush",
@@ -118,6 +158,25 @@ export function SpecBadges({
         <FuelIcon fuelType={fuelType} className={iconClassName} />
         <span>{fuelType}</span>
       </span>
+      {fuelAverage && fuelAverage.trim() ? (
+        <span
+          className={pillClassName}
+          title={`Fuel average: ${fuelAverage.trim()}`}
+          aria-label={`Fuel average: ${fuelAverage.trim()}`}
+        >
+          <FuelAverageIcon className={iconClassName} />
+        </span>
+      ) : null}
+      {fiveStarSafety ? (
+        <span
+          className={pillClassName}
+          title="5-Star Safety Rating"
+          aria-label="5-Star Safety Rating"
+        >
+          <SafetyStarIcon className={iconClassName} />
+          <span>5-Star</span>
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -66,6 +66,8 @@ export async function getCatalogCategories() {
       seats: cat.seats,
       transmission: cat.transmission,
       fuelType: cat.fuelType,
+      fuelAverage: cat.fuelAverage ?? null,
+      fiveStarSafety: Boolean(cat.fiveStarSafety),
       defaultDailyRate: cat.defaultDailyRate,
       oneWayEligible: cat.oneWayEligible,
       sortOrder: cat.sortOrder,

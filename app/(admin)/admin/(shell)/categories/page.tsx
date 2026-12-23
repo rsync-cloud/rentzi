@@ -52,6 +52,8 @@ export default async function CategoriesPage({
     seats: c.seats,
     transmission: c.transmission,
     fuelType: c.fuelType,
+    fuelAverage: c.fuelAverage ?? null,
+    fiveStarSafety: Boolean(c.fiveStarSafety),
     defaultDailyRate: c.defaultDailyRate,
     oneWayEligible: c.oneWayEligible,
     active: c.active,

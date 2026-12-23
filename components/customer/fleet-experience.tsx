@@ -18,6 +18,8 @@ export type CatalogCategory = {
   seats: number;
   transmission: string;
   fuelType: string;
+  fuelAverage?: string | null;
+  fiveStarSafety?: boolean;
   defaultDailyRate: number;
   oneWayEligible: boolean;
   sortOrder: number;

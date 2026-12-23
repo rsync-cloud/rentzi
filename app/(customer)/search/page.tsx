@@ -364,6 +364,8 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                     seats={slot.category.seats}
                     transmission={slot.category.transmission}
                     fuelType={slot.category.fuelType}
+                    fuelAverage={slot.category.fuelAverage}
+                    fiveStarSafety={slot.category.fiveStarSafety}
                     className="mt-3.5 flex flex-wrap gap-1.5 text-xs"
                     pillClassName="inline-flex items-center gap-1.5 rounded-full bg-bone px-2.5 py-1 font-medium text-[#0F1217] dark:bg-[#1E2533] dark:text-slate-200"
                     iconClassName="h-3.5 w-3.5 shrink-0 text-bush dark:text-emerald-400"

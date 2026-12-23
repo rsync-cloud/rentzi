@@ -310,6 +310,8 @@ export default async function HomePage() {
                       seats={cat.seats}
                       transmission={cat.transmission}
                       fuelType={cat.fuelType}
+                      fuelAverage={cat.fuelAverage}
+                      fiveStarSafety={cat.fiveStarSafety}
                       pillClassName="inline-flex items-center gap-1.5 rounded-full border border-white/80 dark:border-white/15 bg-white/80 dark:bg-[#0E3954]/85 px-2.5 py-1 font-medium text-[#0B3048] dark:text-[#F2F0EA]"
                       iconClassName="h-3.5 w-3.5 shrink-0 text-bush dark:text-emerald-300"
                     />
