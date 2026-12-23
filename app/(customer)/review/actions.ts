@@ -33,17 +33,22 @@ export async function submitPublicReview(input: unknown): Promise<{ ok: true } |
   const existing = await prisma.review.findFirst({ where: { bookingId: booking.id } });
   if (existing) return { ok: false, error: "You've already submitted a review for this rental." };
 
-  await prisma.review.create({
-    data: {
-      customerId: booking.customerId,
-      bookingId: booking.id,
-      vehicleId: booking.vehicleId,
-      rating: d.rating,
-      title: d.title || null,
-      body: d.body,
-      status: "Pending",
-    },
-  });
+  try {
+    await prisma.review.create({
+      data: {
+        customerId: booking.customerId,
+        bookingId: booking.id,
+        vehicleId: booking.vehicleId,
+        rating: d.rating,
+        title: d.title || null,
+        body: d.body,
+        status: "Pending",
+      },
+    });
+  } catch (err) {
+    console.error("[review] submitPublicReview failed:", err);
+    return { ok: false, error: "Could not save your review right now. Please try again." };
+  }
 
   revalidatePath(`/review/${d.token}`);
   revalidatePath("/admin/reviews");

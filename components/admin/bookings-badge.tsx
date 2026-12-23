@@ -37,10 +37,12 @@ export function BookingsBadge({
 
   return (
     <>
-      <span className={!active && count > 0 ? "font-semibold text-white" : ""}>{label}</span>
+      <span>{label}</span>
       {count > 0 && (
-        <span className={`ml-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
-            active ? "bg-white text-rust" : "bg-rust text-white"
+        <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+            active
+              ? "bg-[#0B3048] text-[#B9F12F]"
+              : "bg-white/15 text-white"
           }`}>
           {count > 99 ? "99+" : count}
         </span>

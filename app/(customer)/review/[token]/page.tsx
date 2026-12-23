@@ -45,15 +45,45 @@ export default async function PublicReviewPage({
 
   if (existing) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16">
+      <div className="mx-auto max-w-lg px-4 py-16">
         <p className="eyebrow text-success">REVIEW RECEIVED</p>
-        <h1 className="mt-2 text-2xl text-ink">Thanks for the feedback.</h1>
-        <p className="mt-3 text-sm text-stone">
-          Your review for booking <span className="price-mono">{booking.reference}</span> has been
-          submitted and is pending moderation.
+        <h1 className="mt-2 text-2xl font-semibold text-ink md:text-3xl">
+          Thank you for sharing your story!
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-stone">
+          We genuinely appreciate you taking the time to review booking{" "}
+          <span className="price-mono font-medium text-ink">{booking.reference}</span>.
+          Your feedback helps us keep our fleet spotless and helps fellow travellers
+          book with confidence.
         </p>
-        <Link href="/" className="mt-6 inline-block rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark">
-          Back to home
+        <div className="mt-6 rounded-xl border border-fog bg-white p-5">
+          <p className="text-sm font-semibold text-ink">
+            Unlock member perks on your next trip
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-stone">
+            Create a free Rentzi account to manage your bookings in one place,
+            rebook faster, and receive exclusive member discounts.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link
+              href="/signup"
+              className="inline-block rounded-sm bg-rust px-5 py-2.5 text-sm font-medium text-white hover:bg-rust-dark"
+            >
+              Sign up free
+            </Link>
+            <Link
+              href="/fleet"
+              className="inline-block rounded-sm border border-fog bg-bone px-5 py-2.5 text-sm font-medium text-ink hover:bg-fog/40"
+            >
+              Explore fleet
+            </Link>
+          </div>
+        </div>
+        <Link
+          href="/"
+          className="mt-6 inline-block text-sm font-medium text-stone hover:text-ink"
+        >
+          ← Back to home
         </Link>
       </div>
     );

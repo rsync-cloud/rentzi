@@ -1,0 +1,33 @@
+name: Cron - Send Review Requests
+
+on:
+  schedule:
+    # Runs daily at 09:00 NZDT (~20:00 UTC previous day).
+    # Adjust if you prefer a different hour.
+    - cron: "0 20 * * *"
+  workflow_dispatch: # Allows manual one-click test runs in GitHub Actions
+
+jobs:
+  trigger-review-requests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/cron/review-requests
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET is not set in GitHub Actions secrets."
+            exit 1
+          fi
+          response=$(curl -sS -w "\n%{http_code}" -X POST \
+            "https://rentzi.co.nz/api/cron/review-requests" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json")
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+          echo "HTTP Status: $http_code"
+          echo "Response: $body"
+          if [ "$http_code" -ne 200 ]; then
+            echo "Cron request failed!"
+            exit 1
+          fi

@@ -147,22 +147,22 @@ export default async function ReviewsPage() {
             ))}
           </section>
 
-          <section className="mt-14 rounded-2xl border border-fog bg-bush p-8 text-bone shadow-sm dark:bg-white dark:text-ink md:p-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em]">
+          <section className="mt-14 overflow-hidden rounded-[28px] bg-gradient-to-r from-[#0B3048] via-[#0C3C57] to-[#0E5468] p-8 text-white shadow-xl md:p-10">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#B9F12F]">
               RENTED WITH US?
             </p>
-            <h2 className="mt-2 max-w-2xl text-2xl font-semibold md:text-3xl">
+            <h2 className="mt-2 max-w-2xl text-2xl font-extrabold leading-tight text-white md:text-3xl">
               Share your experience with future customers.
             </h2>
-            <p className="mt-2.5 max-w-xl text-sm text-bone/90 dark:text-ink/80">
+            <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-200 md:text-base">
               Check your email for the review link after your rental is returned,
               or find it in your booking.
             </p>
             <Link
-              href="/fleet"
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-bone px-6 py-3 text-sm font-semibold text-bush transition-opacity duration-200 hover:opacity-90 dark:bg-ink dark:text-bone"
+              href="/about-us"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#B9F12F] px-6 py-3 text-sm font-bold text-[#0B3048] shadow-md transition-opacity duration-200 hover:opacity-90"
             >
-              Browse the fleet
+              Learn More About Rentzi
               <span aria-hidden="true">&rarr;</span>
             </Link>
           </section>

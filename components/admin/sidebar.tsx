@@ -42,7 +42,7 @@ const items: Item[] = [
   { href: "/admin/settings", label: "Settings", group: "System", roles: ["super_admin"] },
 ];
 
-export function Sidebar({ role }: { role: Role }) {
+export function Sidebar({ role, pendingReviewsCount = 0 }: { role: Role; pendingReviewsCount?: number }) {
   const pathname = usePathname();
   const visibleItems = items.filter((item) => !item.roles || item.roles.includes(role));
   const groups = Array.from(new Set(visibleItems.map((i) => i.group)));
@@ -96,6 +96,21 @@ export function Sidebar({ role }: { role: Role }) {
                           <UnallocatedBadge label={item.label} active={active} />
                         ) : item.href === "/admin/pickups" ? (
                           <ScheduleBadge label={item.label} active={active} />
+                        ) : item.href === "/admin/reviews" ? (
+                          <>
+                            <span>{item.label}</span>
+                            {pendingReviewsCount > 0 && (
+                              <span
+                                className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                                  active
+                                    ? "bg-[#0B3048] text-[#B9F12F]"
+                                    : "bg-white/15 text-white"
+                                }`}
+                              >
+                                {pendingReviewsCount}
+                              </span>
+                            )}
+                          </>
                         ) : (
                           <span>{item.label}</span>
                         )}
