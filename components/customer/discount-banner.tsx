@@ -29,7 +29,15 @@ export async function DiscountBanner({ context = "search" }: { context?: "search
               ? `book ${offer.threshold} in advance`
               : offer.kind === "LastMinute"
                 ? `book ${offer.threshold}`
-                : `rent ${offer.threshold} or longer`;
+                : offer.kind === "Length"
+                  ? `rent ${offer.threshold} or longer`
+                  : offer.scope === "pickup"
+                    ? `pick-up ${offer.dateLabel ?? offer.threshold}`
+                    : offer.scope === "return"
+                      ? `return ${offer.dateLabel ?? offer.threshold}`
+                      : offer.scope
+                        ? `pick-up & return ${offer.dateLabel ?? offer.threshold}`
+                        : offer.dateLabel ?? offer.threshold;
           return (
             <div
               key={offer.kind}
