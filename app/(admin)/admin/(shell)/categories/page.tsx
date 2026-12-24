@@ -27,7 +27,7 @@ export default async function CategoriesPage({
     );
   }
 
-  const [categories, tags] = await Promise.all([
+  const [categories, tags, locations] = await Promise.all([
     prisma.vehicleCategory.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       include: {
@@ -36,11 +36,20 @@ export default async function CategoriesPage({
           orderBy: { sortOrder: "asc" },
           include: { tag: true },
         },
+        categoryLocations: {
+          where: { location: { active: true } },
+          include: { location: { select: { id: true, name: true } } },
+        },
       },
     }),
     prisma.categoryTag.findMany({
       orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
       include: { _count: { select: { categories: true } } },
+    }),
+    prisma.location.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
     }),
   ]);
 
@@ -60,6 +69,8 @@ export default async function CategoriesPage({
     sortOrder: c.sortOrder,
     tag: c.tag ?? "NONE",
     tagIds: c.categoryTags.map((ct) => ct.tagId),
+    locationIds: c.categoryLocations.map((cl) => cl.locationId),
+    branchNames: c.categoryLocations.map((cl) => cl.location.name).sort(),
     tags: c.categoryTags.map((ct) => ({
       id: ct.tag.id,
       key: ct.tag.key,
@@ -120,6 +131,7 @@ export default async function CategoriesPage({
       <CategoryCatalogManager
         categories={rows}
         tags={tagDtos}
+        locations={locations}
         initialOpenCreate={openCreateInitially}
       />
 

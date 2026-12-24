@@ -139,6 +139,7 @@ model Location {
   updatedAt   DateTime @updatedAt
 
   vehicles Vehicle[]
+  categoryLocations VehicleCategoryLocation[]
   pickups Booking[] @relation("PickupLocation")
   returns  Booking[] @relation("ReturnLocation")
 }
@@ -173,6 +174,7 @@ model VehicleCategory {
   updatedAt        DateTime @updatedAt
 
   vehicles Vehicle[]
+  categoryLocations VehicleCategoryLocation[]
   bookings Booking[]
 
   @@index([active, sortOrder])
@@ -713,4 +715,17 @@ model VehicleExpense {
   createdAt   DateTime @default(now())
 
   @@index([vehicleId])
+}
+
+model VehicleCategoryLocation {
+  id         String   @id @default(cuid())
+  categoryId String
+  locationId String
+  createdAt  DateTime @default(now())
+
+  category VehicleCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  location Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, locationId])
+  @@index([locationId])
 }

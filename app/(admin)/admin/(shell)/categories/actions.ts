@@ -36,6 +36,7 @@ const categorySchema = z.object({
   coverImage: z.string().nullable().optional(),
   tag: z.string().optional().default("NONE"),
   tagIds: z.array(z.string().min(1)).max(MAX_CATEGORY_TAGS).optional().default([]),
+  locationIds: z.array(z.string().min(1)).min(1, "Select at least one branch location."),
   description: z.string().max(500).optional().nullable(),
   fuelAverage: z.string().trim().max(40).nullable().optional(),
   fiveStarSafety: z.boolean().optional().default(false),
@@ -104,6 +105,32 @@ async function syncCategoryTags(categoryId: string, tagIds: string[]) {
 
   return validTags;
 }
+
+async function syncCategoryLocations(categoryId: string, locationIds: string[]) {
+  const uniqueIds = Array.from(new Set(locationIds.filter(Boolean)));
+  const validLocations = uniqueIds.length
+    ? await prisma.location.findMany({
+        where: { id: { in: uniqueIds }, active: true },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      })
+    : [];
+
+  if (validLocations.length === 0) {
+    throw new Error("At least one active branch location is required.");
+  }
+
+  await prisma.vehicleCategoryLocation.deleteMany({ where: { categoryId } });
+  await prisma.vehicleCategoryLocation.createMany({
+    data: validLocations.map((loc) => ({
+      categoryId,
+      locationId: loc.id,
+    })),
+  });
+
+  return validLocations;
+}
+
 export async function createCategoryTagAction(
   raw: unknown,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -325,6 +352,7 @@ export async function createCategoryAction(
   });
 
   const assignedTags = await syncCategoryTags(created.id, d.tagIds);
+  const assignedLocations = await syncCategoryLocations(created.id, d.locationIds);
 
   await writeAuditLog({
     userId: auth.user.id,
@@ -334,6 +362,7 @@ export async function createCategoryAction(
     after: {
       ...d,
       tagIds: assignedTags.map((t) => t.id),
+      locationIds: assignedLocations.map((l) => l.id),
       images: serializeStringArray(media.images),
       coverImage: media.coverImage,
       sortOrder: nextSort,
@@ -398,6 +427,7 @@ export async function updateCategorySpecsAction(
   });
 
   const assignedTags = await syncCategoryTags(categoryId, d.tagIds);
+  const assignedLocations = await syncCategoryLocations(categoryId, d.locationIds);
 
   await writeAuditLog({
     userId: auth.user.id,
@@ -420,6 +450,7 @@ export async function updateCategorySpecsAction(
     after: {
       ...d,
       tagIds: assignedTags.map((t) => t.id),
+      locationIds: assignedLocations.map((l) => l.id),
       images: serializeStringArray(media.images),
       coverImage: media.coverImage,
     },

@@ -32,6 +32,10 @@ export async function getCatalogCategories() {
         orderBy: { sortOrder: "asc" },
         include: { tag: true },
       },
+      categoryLocations: {
+        where: { location: { active: true } },
+        include: { location: { select: { id: true, name: true } } },
+      },
     },
   });
 
@@ -54,7 +58,7 @@ export async function getCatalogCategories() {
       categoryImages.length > 0 ? categoryImages : vehicleFallbackImages;
     const samplePhoto = mergedImages[0] ?? null;
     const branchNames = Array.from(
-      new Set(cat.vehicles.map((v) => v.location.name)),
+      new Set(cat.categoryLocations.map((cl) => cl.location.name)),
     ).sort();
 
     return {

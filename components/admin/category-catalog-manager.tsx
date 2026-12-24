@@ -27,8 +27,12 @@ const ACCEPTED_IMAGE_TYPES = [
 const ONE_WAY_TOOLTIP =
   "Allow customers to pick up at one branch and drop off at a different Rentzi branch (subject to one-way fee).";
 
+export type LocationOption = { id: string; name: string };
+
 export type CategoryRow = {
   tagIds?: string[];
+  locationIds?: string[];
+  branchNames?: string[];
   tags?: CategoryTagDTO[];
   id: string;
   name: string;
@@ -255,7 +259,7 @@ function CategoryMediaEditor({
   );
 }
 
-function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { cat: CategoryRow; tags?: CategoryTagDTO[]; onCancel: () => void; onSaved: () => void; onError: (msg: string | null) => void; }) {
+function EditCategoryRowForm({ cat, tags = [], locations = [], onCancel, onSaved, onError }: { cat: CategoryRow; tags?: CategoryTagDTO[]; locations?: LocationOption[]; onCancel: () => void; onSaved: () => void; onError: (msg: string | null) => void; }) {
   const [name, setName] = useState(cat.name);
   const [slug, setSlug] = useState(cat.slug);
   const [dailyRate, setDailyRate] = useState((cat.defaultDailyRate / 100).toFixed(2));
@@ -267,6 +271,7 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
   const [fiveStarSafety, setFiveStarSafety] = useState(Boolean(cat.fiveStarSafety));
   const [tag, setTag] = useState(normalizeCategoryTag(cat.tag));
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(cat.tagIds ?? []);
+  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>(cat.locationIds ?? []);
   const [oneWayEligible, setOneWayEligible] = useState(cat.oneWayEligible);
   const [active, setActive] = useState(cat.active);
   const [images, setImages] = useState<string[]>(cat.images ?? []);
@@ -279,6 +284,11 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
   const tagsDirty =
     initialTagIds.length !== currentTagIds.length ||
     initialTagIds.some((id, i) => id !== currentTagIds[i]);
+  const initialLocationIds = [...(cat.locationIds ?? [])].sort();
+  const currentLocationIds = [...selectedLocationIds].sort();
+  const locationsDirty =
+    initialLocationIds.length !== currentLocationIds.length ||
+    initialLocationIds.some((id, i) => id !== currentLocationIds[i]);
 
   const isDirty = useMemo(() => {
     const rateCents = Math.round(Number(dailyRate) * 100);
@@ -302,7 +312,8 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
       active !== cat.active ||
       !sameImages ||
       !sameCover ||
-      tagsDirty
+      tagsDirty ||
+      locationsDirty
     );
   }, [
     name,
@@ -320,6 +331,8 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
     images,
     coverImage,
     tagsDirty,
+    locationsDirty,
+    selectedLocationIds,
     cat,
   ]);
 
@@ -327,6 +340,10 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
     e.preventDefault();
     if (!isDirty) return;
     onError(null);
+    if (selectedLocationIds.length === 0) {
+      onError("Select at least one branch location.");
+      return;
+    }
     const rateDollars = Number(dailyRate);
     startTransition(async () => {
       const res = await updateCategorySpecsAction(cat.id, {
@@ -340,6 +357,7 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
         fiveStarSafety,
         tag,
         tagIds: selectedTagIds,
+        locationIds: selectedLocationIds,
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible,
         active,
@@ -535,12 +553,37 @@ function EditCategoryRowForm({ cat, tags = [], onCancel, onSaved, onError }: { c
         >
           {pending ? "Saving…" : "Save changes"}
         </button>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone">
+            Assigned Branches (required)
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {locations.map((loc) => {
+              const checked = selectedLocationIds.includes(loc.id);
+              return (
+                <label key={loc.id} className="inline-flex items-center gap-1.5 text-xs text-ink">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      setSelectedLocationIds((prev) =>
+                        e.target.checked ? [...prev, loc.id] : prev.filter((id) => id !== loc.id)
+                      );
+                    }}
+                    className="accent-rust"
+                  />
+                  <span>{loc.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </form>
   );
 }
 
-export function CategoryCatalogManager({ categories, tags = [], initialOpenCreate = false }: { categories: CategoryRow[]; tags?: CategoryTagDTO[]; initialOpenCreate?: boolean }) {
+export function CategoryCatalogManager({ categories, tags = [], locations = [], initialOpenCreate = false }: { categories: CategoryRow[]; tags?: CategoryTagDTO[]; locations?: LocationOption[]; initialOpenCreate?: boolean }) {
   const router = useRouter();
   const [orderedList, setOrderedList] = useState<CategoryRow[]>(categories);
   useEffect(() => {
@@ -654,6 +697,7 @@ export function CategoryCatalogManager({ categories, tags = [], initialOpenCreat
         fiveStarSafety: fd.get("fiveStarSafety") === "on",
         tag: normalizeCategoryTag(String(fd.get("tag") || "NONE")),
         tagIds: fd.getAll("tagIds").map(String),
+        locationIds: fd.getAll("locationIds").map(String),
         dailyRateCents: Math.round(rateDollars * 100),
         oneWayEligible: fd.get("oneWayEligible") === "on",
         active: fd.get("active") === "on",
@@ -986,6 +1030,19 @@ export function CategoryCatalogManager({ categories, tags = [], initialOpenCreat
               <input type="checkbox" name="active" defaultChecked className="accent-rust" />
               Active in catalog
             </label>
+          </div>
+          <div className="sm:col-span-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-stone">
+                Assigned Branches (required):
+              </span>
+              {locations.map((loc) => (
+                <label key={loc.id} className="inline-flex items-center gap-1.5 text-xs text-ink">
+                  <input type="checkbox" name="locationIds" value={loc.id} defaultChecked className="accent-rust" />
+                  <span>{loc.name}</span>
+                </label>
+              ))}
+            </div>
           </div>
           <div className="flex items-end justify-end sm:col-span-2">
             <button
