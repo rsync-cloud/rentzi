@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
-import { DatePicker } from "@/components/customer/date-picker";
 
 const STATUS_OPTIONS: readonly DropdownOption[] = [
   { value: "", label: "Any status" },
@@ -31,9 +30,13 @@ const SORT_OPTIONS: readonly DropdownOption[] = [
 export function VehiclesFilters({
   categories,
   archived,
+  activeCount,
+  archivedCount,
 }: {
   categories: { id: string; name: string; slug: string }[];
   archived: boolean;
+  activeCount: number;
+  archivedCount: number;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -41,8 +44,6 @@ export function VehiclesFilters({
   const [q, setQ] = useState(params.get("q") ?? "");
   const [category, setCategory] = useState(params.get("category") ?? "");
   const [status, setStatus] = useState(params.get("status") ?? "");
-  const [updatedFrom, setUpdatedFrom] = useState(params.get("updatedFrom") ?? "");
-  const [updatedTo, setUpdatedTo] = useState(params.get("updatedTo") ?? "");
 
   const currentCol = params.get("sort") ?? "updatedAt";
   const currentDir = params.get("dir") === "asc" ? "asc" : "desc";
@@ -55,8 +56,6 @@ export function VehiclesFilters({
     setQ(params.get("q") ?? "");
     setCategory(params.get("category") ?? "");
     setStatus(params.get("status") ?? "");
-    setUpdatedFrom(params.get("updatedFrom") ?? "");
-    setUpdatedTo(params.get("updatedTo") ?? "");
   }, [params]);
 
   function applyParams(updates: Record<string, string>) {
@@ -72,9 +71,7 @@ export function VehiclesFilters({
   useEffect(() => {
     const currentUrlQ = params.get("q") ?? "";
     if (q.trim() === currentUrlQ) return;
-    const id = setTimeout(() => {
-      applyParams({ q });
-    }, 300);
+    const id = setTimeout(() => applyParams({ q }), 300);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
@@ -84,147 +81,114 @@ export function VehiclesFilters({
     ...categories.map((c) => ({ value: c.slug, label: c.name })),
   ];
 
-  const hasActiveFilters = Boolean(
-    q.trim() || category || status || updatedFrom || updatedTo,
-  );
+  const hasActiveFilters = Boolean(q.trim() || category || status);
 
   return (
-    <div className="space-y-4 rounded-3xl border border-fog bg-white p-4 shadow-xs sm:p-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <label
-            htmlFor="vehicles-search"
-            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
-          >
-            Search
-          </label>
-          <input
-            id="vehicles-search"
-            type="text"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Rego, make, model"
-            className="min-h-[42px] w-full rounded-xl border border-fog bg-bone/70 px-3.5 py-2 text-sm text-ink transition-colors focus:bg-white focus:border-rust focus:outline-none focus:ring-2 focus:ring-rust/25"
-          />
-        </div>
+    <div className="space-y-4">
+      <div className="rounded-3xl border border-[#0B3048]/12 bg-white p-4 shadow-[0_10px_30px_-24px_rgba(11,48,72,0.35)] sm:p-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto] lg:items-end [&>div>div>button]:h-9 [&>div>div>button]:rounded-xl [&>div>div>button]:border-[#0B3048]/15 [&>div>div>button]:bg-[#FAFBFD]">
+          <div>
+            <label
+              htmlFor="vehicles-search"
+              className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#0B3048]/65"
+            >
+              Search
+            </label>
+            <input
+              id="vehicles-search"
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Rego, make, model"
+              className="h-9 w-full rounded-xl border border-[#0B3048]/15 bg-[#FAFBFD] px-3.5 text-xs text-[#0B3048] transition-colors focus:border-[#0E5468] focus:bg-white focus:outline-none"
+            />
+          </div>
 
-        <div>
-          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
-            Category
-          </label>
-          <CustomDropdown
-            ariaLabel="Filter by category"
-            value={category}
-            options={categoryOptions}
-            placeholder="All categories"
-            onChange={(val) => {
-              setCategory(val);
-              applyParams({ category: val });
-            }}
-          />
-        </div>
+          <div>
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#0B3048]/65">
+              Category
+            </label>
+            <CustomDropdown
+              ariaLabel="Filter by category"
+              value={category}
+              options={categoryOptions}
+              placeholder="All categories"
+              size="sm"
+              onChange={(val) => {
+                setCategory(val);
+                applyParams({ category: val });
+              }}
+            />
+          </div>
 
-        <div>
-          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
-            Status
-          </label>
-          <CustomDropdown
-            ariaLabel="Filter by vehicle status"
-            value={status}
-            options={STATUS_OPTIONS}
-            placeholder="Any status"
-            onChange={(val) => {
-              setStatus(val);
-              applyParams({ status: val });
-            }}
-          />
-        </div>
+          <div>
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#0B3048]/65">
+              Status
+            </label>
+            <CustomDropdown
+              ariaLabel="Filter by vehicle status"
+              value={status}
+              options={STATUS_OPTIONS}
+              placeholder="Any status"
+              size="sm"
+              onChange={(val) => {
+                setStatus(val);
+                applyParams({ status: val });
+              }}
+            />
+          </div>
 
-        <div>
-          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone">
-            Sort by
-          </label>
-          <CustomDropdown
-            ariaLabel="Sort vehicles"
-            value={sortValue}
-            options={SORT_OPTIONS}
-            placeholder="Sort by"
-            onChange={(val) => {
-              const [col, dir] = val.split(":");
-              applyParams({ sort: col ?? "updatedAt", dir: dir ?? "desc" });
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-3 border-t border-fog/70 pt-3.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <div>
-          <label
-            htmlFor="vehicles-updated-from"
-            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
-          >
-            Updated from (NZ)
-          </label>
-          <DatePicker
-            id="vehicles-updated-from"
-            ariaLabel="Updated from date (NZ)"
-            value={updatedFrom}
-            onChange={(nextFrom) => {
-              setUpdatedFrom(nextFrom);
-              const nextTo =
-                updatedTo && nextFrom && updatedTo < nextFrom ? nextFrom : updatedTo;
-              setUpdatedTo(nextTo);
-              applyParams({ updatedFrom: nextFrom, updatedTo: nextTo });
-            }}
-            max={updatedTo || undefined}
-            mode="dob"
-            align="left"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="vehicles-updated-to"
-            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-stone"
-          >
-            Updated to (NZ)
-          </label>
-          <DatePicker
-            id="vehicles-updated-to"
-            ariaLabel="Updated to date (NZ)"
-            value={updatedTo}
-            onChange={(nextTo) => {
-              setUpdatedTo(nextTo);
-              applyParams({ updatedTo: nextTo });
-            }}
-            min={updatedFrom || undefined}
-            rangeStartIso={updatedFrom || undefined}
-            mode="dob"
-            align="left"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={archived ? "/admin/vehicles" : "/admin/vehicles?archived=1"}
-            className={`inline-flex min-h-[42px] items-center justify-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
-              archived
-                ? "border-rust bg-rust/10 text-rust hover:bg-rust hover:text-white"
-                : "border-fog bg-bone text-ink hover:border-stone hover:bg-white"
-            }`}
-          >
-            {archived ? "View active fleet" : "View archived"}
-          </Link>
+          <div>
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#0B3048]/65">
+              Sort by
+            </label>
+            <CustomDropdown
+              ariaLabel="Sort vehicles"
+              value={sortValue}
+              options={SORT_OPTIONS}
+              placeholder="Sort by"
+              size="sm"
+              onChange={(val) => {
+                const [col, dir] = val.split(":");
+                applyParams({ sort: col ?? "updatedAt", dir: dir ?? "desc" });
+              }}
+            />
+          </div>
 
           <Link
             href={archived ? "/admin/vehicles?archived=1" : "/admin/vehicles"}
-            className={`inline-flex min-h-[42px] items-center justify-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex h-9 items-center justify-center rounded-full border px-4 text-xs font-semibold transition-colors ${
               hasActiveFilters
-                ? "border-rust bg-rust/10 text-rust hover:bg-rust hover:text-white"
-                : "border-fog bg-bone text-stone hover:border-stone hover:text-ink"
+                ? "border-[#0E5468] bg-[#0E5468]/10 text-[#0B3048] hover:bg-[#0E5468] hover:text-white"
+                : "border-[#0B3048]/12 bg-[#FAFBFD] text-[#0B3048]/60 hover:border-[#0B3048]/30 hover:text-[#0B3048]"
             }`}
           >
-            Reset filters
+            Reset
+          </Link>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0B3048]/12 bg-white px-4 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <Link
+            href="/admin/vehicles"
+            className={`inline-flex h-8 items-center rounded-full px-3.5 transition-colors ${
+              !archived
+                ? "bg-[#0B3048] text-[#B9F12F]"
+                : "bg-[#F4F7FA] text-[#0B3048]/75 hover:text-[#0B3048]"
+            }`}
+          >
+            Active ({activeCount})
+          </Link>
+          <Link
+            href="/admin/vehicles?archived=1"
+            className={`inline-flex h-8 items-center rounded-full px-3.5 transition-colors ${
+              archived
+                ? "bg-[#0B3048] text-[#B9F12F]"
+                : "bg-[#F4F7FA] text-[#0B3048]/75 hover:text-[#0B3048]"
+            }`}
+          >
+            Archived ({archivedCount})
           </Link>
         </div>
       </div>

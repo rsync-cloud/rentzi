@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition , useRef} from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   archiveVehicle,
@@ -20,6 +21,28 @@ export function VehicleArchiveButton({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [tooltipCoords, setTooltipCoords] = useState<{ top: number; left: number; placement: "above" | "below" } | null>(null);
+
+  function showTooltip() {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const tipWidth = 320;
+    const margin = 12;
+    const left = Math.min(
+      Math.max(margin, rect.right - tipWidth),
+      window.innerWidth - tipWidth - margin,
+    );
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const placement: "above" | "below" = spaceBelow < 160 ? "above" : "below";
+    const top = placement === "above" ? Math.max(12, rect.top - 8) : Math.min(window.innerHeight - 12, rect.bottom + 8);
+    setTooltipCoords({ top, left, placement });
+  }
+
+  function hideTooltip() {
+    setTooltipCoords(null);
+  }
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +57,17 @@ export function VehicleArchiveButton({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, pending]);
+
+  useEffect(() => {
+    if (!tooltipCoords || open) return;
+    const onViewportChange = () => setTooltipCoords(null);
+    window.addEventListener("scroll", onViewportChange, true);
+    window.addEventListener("resize", onViewportChange);
+    return () => {
+      window.removeEventListener("scroll", onViewportChange, true);
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }, [tooltipCoords, open]);
 
   const actionLabel = archived ? "Unarchive" : "Archive";
   const tooltipTitle = archived
@@ -82,10 +116,15 @@ export function VehicleArchiveButton({
             setError(null);
             setOpen(true);
           }}
+          ref={triggerRef}
+          onMouseEnter={showTooltip}
+          onMouseLeave={hideTooltip}
+          onFocus={showTooltip}
+          onBlur={hideTooltip}
           aria-describedby={`archive-tip-${vehicleId}`}
           className={
             compact
-              ? `inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium transition-colors ${
+              ? `inline-flex items-center gap-1 h-7 rounded-full border px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   archived
                     ? "border-bush/40 bg-bush/10 text-bush hover:bg-bush hover:text-bone"
                     : "border-warning/40 bg-warning/10 text-warning hover:bg-warning hover:text-white"
@@ -106,22 +145,30 @@ export function VehicleArchiveButton({
           </span>
         </button>
 
-        {/* Accessible Hover + Focus Tooltip */}
-        <div
-          id={`archive-tip-${vehicleId}`}
-          role="tooltip"
-          className="pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border border-fog bg-ink p-3 text-left text-xs leading-relaxed text-bone opacity-0 shadow-lg transition-all duration-150 group-hover/tip:visible group-hover/tip:opacity-100 group-focus-within/tip:visible group-focus-within/tip:opacity-100"
-        >
-          <p className="font-semibold text-white">
-            {tooltipTitle} ({rego})
-          </p>
-          <p className="mt-1 text-[11px] text-bone/85">{tooltipBody}</p>
-        </div>
+        {/* Accessible Hover + Focus Tooltip (portaled below button, viewport-clamped) */}
+        {tooltipCoords && !open && typeof document !== "undefined" && createPortal(
+          <div
+            id={`archive-tip-${vehicleId}`}
+            role="tooltip"
+            style={{
+              top: tooltipCoords.top,
+              left: tooltipCoords.left,
+              transform: tooltipCoords.placement === "above" ? "translateY(-100%)" : undefined,
+            }}
+            className="pointer-events-none fixed z-[105] w-80 max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-1.5rem)] overflow-y-auto whitespace-normal break-words rounded-2xl border border-[#B9F12F]/30 bg-[#0B3048] p-3.5 text-left text-xs leading-relaxed text-white shadow-2xl"
+          >
+            <p className="font-semibold text-white">
+              {tooltipTitle} ({rego})
+            </p>
+            <p className="mt-1 text-[11px] text-white/85">{tooltipBody}</p>
+          </div>,
+          document.body
+        )}
       </div>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      {open && typeof document !== "undefined" && createPortal(
+<div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
           onClick={() => {
             if (!pending) {
               setOpen(false);
@@ -233,8 +280,9 @@ export function VehicleArchiveButton({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+      document.body
+    )}
     </>
   );
 }

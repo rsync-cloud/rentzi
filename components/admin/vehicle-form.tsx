@@ -1,7 +1,8 @@
 "use client";
 
 import { parseStringArray } from "@/lib/json-array";
-import { useState } from "react";
+import { useState , useRef} from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Vehicle, VehicleCategory, Location, InsuranceTier, Extra } from "@prisma/client";
 import { Input } from "@/components/ui/input";
@@ -91,6 +92,10 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
   const [photos, setPhotos] = useState<string[]>(parseStringArray(vehicle?.photos));
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const bypassDiffOnceRef = useRef(false);
+  const [pendingSubmitData, setPendingSubmitData] = useState<Record<string, unknown> | null>(null);
+  const [pendingDiffs, setPendingDiffs] = useState<{ field: string; before: string; after: string }[]>([]);
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [rego, setRego] = useState(vehicle?.rego ?? "");
@@ -285,7 +290,7 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="space-y-4">
       <Section
         title="IDENTITY"
         active={activeSection === "IDENTITY"}
@@ -340,13 +345,15 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Category</Label>
-          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-9 [&>div>button]:!min-h-9 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Vehicle category"
               value={categoryId}
               options={categoryOptions}
               onChange={setCategoryId}
-            />
+            
+                size="sm"
+              />
             </div>
           {categories.length === 0 && (
             <p className="mt-1 text-xs text-amber-800">No active categories found. Create one under Categories first.</p>
@@ -429,24 +436,28 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Transmission</Label>
-          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-9 [&>div>button]:!min-h-9 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Transmission"
               value={transmission}
               options={TRANSMISSION_OPTIONS}
               onChange={setTransmission}
-            />
+            
+                size="sm"
+              />
             </div>
         </div>
         <div>
           <Label required>Fuel type</Label>
-          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-9 [&>div>button]:!min-h-9 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Fuel type"
               value={fuelType}
               options={FUEL_TYPE_OPTIONS}
               onChange={setFuelType}
-            />
+            
+                size="sm"
+              />
             </div>
         </div>
         <div className="sm:col-span-2">
@@ -499,13 +510,15 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
       >
         <div>
           <Label required>Location</Label>
-          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-9 [&>div>button]:!min-h-9 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Location"
               value={locationId}
               options={locationOptions}
               onChange={setLocationId}
-            />
+            
+                size="sm"
+              />
             </div>
           {locations.length === 0 && (
             <p className="mt-1 text-xs text-amber-800">No active locations found. Add a branch location (e.g. Auckland, Hamilton) in D1 or Settings first.</p>
@@ -514,13 +527,15 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Status</Label>
-          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-9 [&>div>button]:!min-h-9 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Status"
               value={status}
               options={STATUS_OPTIONS}
               onChange={setStatus}
-            />
+            
+                size="sm"
+              />
             </div>
         </div>
         <label className="flex items-center gap-2.5 rounded-2xl border border-fog bg-bone/50 p-3 opacity-85 sm:col-span-2">
@@ -556,13 +571,15 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
         </div>
         <div>
           <Label required>Fuel level</Label>
-          <div className="mt-1 min-w-0 [&>div>button]:!h-10 [&>div>button]:!min-h-10 [&>div>button]:!py-0 [&>div>button]:!leading-none">
+          <div className="mt-1 min-w-0 [&>div>button]:!h-9 [&>div>button]:!min-h-9 [&>div>button]:!py-0 [&>div>button]:!leading-none">
               <CustomDropdown
               ariaLabel="Fuel level"
               value={fuelLevel}
               options={FUEL_LEVEL_OPTIONS}
               onChange={(val) => setFuelLevel(normalizeFuelLevel(val) ?? ("Full" as FuelLevel))}
-            />
+            
+                size="sm"
+              />
             </div>
         </div>
         <div>
@@ -840,6 +857,78 @@ export function VehicleForm({ categories, locations, tiers, extras, vehicle, mod
           Cancel
         </button>
       </div>
-    </form>
+    
+      {pendingSubmitData && typeof document !== "undefined" && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B3048]/60 p-4 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-xl overflow-hidden rounded-3xl border border-[#0B3048]/15 bg-white shadow-2xl">
+            <div className="bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-6 py-4 text-white">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+                REVIEW CHANGES
+              </p>
+              <h3 className="mt-0.5 font-display text-lg font-bold">
+                Confirm vehicle edits
+              </h3>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto p-6">
+              {pendingDiffs.length === 0 ? (
+                <p className="text-xs text-stone">No field differences detected.</p>
+              ) : (
+                <div className="divide-y divide-fog rounded-2xl border border-fog">
+                  {pendingDiffs.map((d) => (
+                    <div
+                      key={d.field}
+                      className="grid gap-2 px-4 py-3 text-xs sm:grid-cols-12 sm:items-center"
+                    >
+                      <span className="font-bold text-[#0B3048] sm:col-span-3">{d.field}</span>
+                      <span className="rounded-lg bg-rose-50 px-2.5 py-1 font-mono text-[11px] text-rose-700 line-through sm:col-span-4">
+                        {d.before || "—"}
+                      </span>
+                      <span className="text-center text-stone sm:col-span-1">→</span>
+                      <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-800 sm:col-span-4">
+                        {d.after || "—"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2.5 border-t border-fog bg-[#FAFBFD] px-6 py-4">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setPendingSubmitData(null);
+                  setPendingDiffs([]);
+                }}
+                className="rounded-full border border-fog bg-white px-4 py-2 text-xs font-semibold text-stone hover:text-ink"
+              >
+                Back to editing
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  const data = pendingSubmitData;
+                  setPendingSubmitData(null);
+                  setPendingDiffs([]);
+                  if (data) {
+                    bypassDiffOnceRef.current = true;
+                    formRef.current?.requestSubmit();
+                  }
+                }}
+                className="rounded-full bg-[#0B3048] px-5 py-2 text-xs font-bold text-[#B9F12F] shadow-sm hover:opacity-95 disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Apply changes"}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+</form>
   );
 }
