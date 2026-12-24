@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -336,9 +337,10 @@ function SaveDiffModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onCancel, pending]);
 
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0B3048]/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B3048]/60 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Confirm category changes"
@@ -401,7 +403,8 @@ function SaveDiffModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -454,17 +457,10 @@ function CategoryDrawer({
     payload: PendingPayload;
     diffs: DiffItem[];
   } | null>(null);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const enabledTags = useMemo(() => tags.filter((t) => t.active), [tags]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !pending && !pendingDiff) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, pending, pendingDiff]);
 
   function computeDiffs(payload: PendingPayload): DiffItem[] {
     if (!initial) return [];
@@ -530,8 +526,36 @@ function CategoryDrawer({
     return diffs;
   }
 
+  const defaultLocationIdsKey = useMemo(
+    () => locations.map((l) => l.id).sort().join(","),
+    [locations],
+  );
+
   const isDirty = useMemo(() => {
-    if (!initial) return true;
+    const normalizeIds = (ids: string[]) => [...ids].sort().join(",");
+    const normalizeImgs = (imgs: string[]) => imgs.join("|");
+
+    if (!initial) {
+      return (
+        name.trim() !== "" ||
+        slug.trim() !== "" ||
+        dailyRate !== "99.00" ||
+        vehicleType.trim() !== "Sedan" ||
+        seats !== "5" ||
+        transmission !== "Automatic" ||
+        fuelType !== "Petrol" ||
+        fuelAverage.trim() !== "" ||
+        fiveStarSafety !== false ||
+        description.trim() !== "" ||
+        selectedTagIds.length > 0 ||
+        normalizeIds(selectedLocationIds) !== defaultLocationIdsKey ||
+        oneWayEligible !== true ||
+        active !== true ||
+        images.length > 0 ||
+        coverImage !== null
+      );
+    }
+
     const rateCents = Math.round(Number(dailyRate) * 100);
     const payload: PendingPayload = {
       name: formatCategoryNameAllCaps(name),
@@ -553,8 +577,52 @@ function CategoryDrawer({
       coverImage: coverImage ?? images[0] ?? null,
       description: description.trim() || null,
     };
-    return computeDiffs(payload).length > 0;
-  }, [initial, name, slug, dailyRate, vehicleType, seats, transmission, fuelType, fuelAverage, fiveStarSafety, description, selectedTagIds, selectedLocationIds, oneWayEligible, active, images, coverImage, locations, tags]);
+    return (
+      computeDiffs(payload).length > 0 ||
+      normalizeImgs(images) !== normalizeImgs(initial.images ?? [])
+    );
+  }, [
+    initial,
+    name,
+    slug,
+    dailyRate,
+    vehicleType,
+    seats,
+    transmission,
+    fuelType,
+    fuelAverage,
+    fiveStarSafety,
+    description,
+    selectedTagIds,
+    selectedLocationIds,
+    defaultLocationIdsKey,
+    oneWayEligible,
+    active,
+    images,
+    coverImage,
+    locations,
+    tags,
+  ]);
+
+  function handleRequestClose() {
+    if (pending) return;
+    if (isDirty) {
+      setDiscardConfirmOpen(true);
+      return;
+    }
+    onClose();
+  }
+
+  // Note: Escape key intentionally does not bypass the unsaved-changes guard.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !pending && !pendingDiff && !discardConfirmOpen) {
+        if (!isDirty) onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose, pending, pendingDiff, discardConfirmOpen, isDirty]);
 
   function commitPayload(payload: PendingPayload) {
     startTransition(async () => {
@@ -615,16 +683,16 @@ function CategoryDrawer({
     commitPayload(payload);
   }
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <>
       <div
-        className="fixed inset-0 z-50 flex justify-end bg-[#0B3048]/45 backdrop-blur-[2px]"
+        className="fixed inset-0 z-[90] flex justify-end bg-[#0B3048]/45 backdrop-blur-[2px]"
         role="dialog"
         aria-modal="true"
         aria-label={isEdit ? `Edit ${initial?.name}` : "Create new category"}
-        onClick={(e) => {
-          if (e.target === e.currentTarget && !pending) onClose();
-        }}
+        // Intentional: require Close, Cancel, or Save to dismiss the drawer
       >
         <div className="flex h-full w-full max-w-2xl flex-col bg-[#FAFBFD] shadow-2xl">
           <div className="flex items-center justify-between border-b border-fog bg-white px-6 py-4">
@@ -638,7 +706,7 @@ function CategoryDrawer({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleRequestClose}
               className="rounded-full border border-fog px-3 py-1.5 text-xs font-semibold text-stone hover:border-ink hover:text-ink"
             >
               Close
@@ -883,7 +951,7 @@ function CategoryDrawer({
             <button
               type="button"
               disabled={pending}
-              onClick={onClose}
+              onClick={handleRequestClose}
               className="rounded-full border border-fog bg-white px-4 py-2 text-xs font-semibold text-stone hover:text-ink"
             >
               Cancel
@@ -915,7 +983,23 @@ function CategoryDrawer({
           onConfirm={() => commitPayload(pendingDiff.payload)}
         />
       )}
-    </>
+
+      <ConfirmDialog
+        open={discardConfirmOpen}
+        eyebrow="UNSAVED CHANGES"
+        destructive
+        title="Discard unsaved changes?"
+        message="You have edits in this drawer that have not been saved. Closing will discard them."
+        confirmLabel="Discard & close"
+        pending={pending}
+        onCancel={() => setDiscardConfirmOpen(false)}
+        onConfirm={() => {
+          setDiscardConfirmOpen(false);
+          onClose();
+        }}
+      />
+    </>,
+    document.body
   );
 }
 
