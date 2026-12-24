@@ -43,8 +43,6 @@ export const CATEGORY_TAG_OPTIONS = [
   },
 ] as const;
 
-export type CategoryTagValue = (typeof CATEGORY_TAG_OPTIONS)[number]["value"];
-
 export type CategoryTagDTO = {
   id: string;
   key: string;
@@ -99,18 +97,6 @@ export function normalizeTagKey(labelOrKey: string): string {
     .replace(/[^A-Z0-9+ ]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-export function normalizeCategoryTag(tag?: string | null): CategoryTagValue {
-  const upper = (tag ?? "NONE").trim().toUpperCase();
-  const match = CATEGORY_TAG_OPTIONS.find((opt) => opt.value === upper);
-  return match ? match.value : "NONE";
-}
-
-export function getCategoryTagBadge(tag?: string | null) {
-  const normalized = normalizeCategoryTag(tag);
-  if (normalized === "NONE") return null;
-  return CATEGORY_TAG_OPTIONS.find((opt) => opt.value === normalized) ?? null;
 }
 
 export function formatCategoryNameAllCaps(name?: string | null): string {
