@@ -282,7 +282,6 @@ export async function findAvailableCategories(
       effectiveDailyRate,
       oneWayEligible,
       samplePhoto,
-      tag: category.tag ?? "NONE",
       tags: ((category as { categoryTags?: Array<{ tag?: { id: string; key: string; label: string; bgColor: string; textColor: string; badgeClass: string | null; sortOrder: number; active: boolean } | null }> }).categoryTags ?? [])
         .map((ct) => ct.tag)
         .filter((t): t is NonNullable<typeof t> => Boolean(t && t.active)),

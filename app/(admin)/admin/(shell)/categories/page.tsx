@@ -67,7 +67,6 @@ export default async function CategoriesPage({
     oneWayEligible: c.oneWayEligible,
     active: c.active,
     sortOrder: c.sortOrder,
-    tag: c.tag ?? "NONE",
     tagIds: c.categoryTags.map((ct) => ct.tagId),
     locationIds: c.categoryLocations.map((cl) => cl.locationId),
     branchNames: c.categoryLocations.map((cl) => cl.location.name).sort(),

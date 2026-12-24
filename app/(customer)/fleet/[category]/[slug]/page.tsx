@@ -13,7 +13,6 @@ import {
   getVehicleApprovedReviews,
 } from "@/lib/data";
 import { formatNZD } from "@/lib/format";
-import { getCategoryTagBadge } from "@/lib/category-tags";
 import { JsonLd } from "@/components/seo/json-ld";
 import { buildVehicleJsonLd } from "@/lib/seo";
 import {
@@ -200,8 +199,7 @@ export default async function VehiclePage({
               const activeTags = (catObj.categoryTags ?? [])
                 .map((ct) => ct.tag)
                 .filter((t): t is NonNullable<typeof t> => Boolean(t && t.active !== false));
-              const fallback = getCategoryTagBadge(catObj.tag);
-              const badges = activeTags.length > 0 ? activeTags : fallback ? [fallback] : [];
+              const badges = activeTags;
 
               return badges.map((t, idx) => {
                 const hasCustom = Boolean(t.bgColor && t.textColor);

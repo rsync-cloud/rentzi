@@ -1,4 +1,4 @@
-import { getCategoryTagBadge, formatCategoryNameAllCaps } from "@/lib/category-tags";
+import { formatCategoryNameAllCaps } from "@/lib/category-tags";
 export const dynamic = "force-dynamic";
 import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
@@ -317,8 +317,7 @@ async function SearchResults({ sp }: { sp: Required<SP> }) {
                   <div className="absolute right-3 top-3 flex items-center gap-1.5">
                     {(() => {
   const rawTags = (slot.category as { tag?: string | null; tags?: Array<{ id?: string; key?: string; label: string; bgColor?: string | null; textColor?: string | null; badgeClass?: string | null }> }).tags;
-  const fallback = getCategoryTagBadge((slot.category as { tag?: string | null }).tag);
-  const badges = rawTags && rawTags.length > 0 ? rawTags : (fallback ? [fallback] : []);
+  const badges = rawTags ?? [];
   if (!badges.length) return null;
   return (
     <div className="flex flex-col items-end gap-1.5">

@@ -1,4 +1,4 @@
-import { getCategoryTagBadge, formatCategoryNameAllCaps } from "@/lib/category-tags";
+import { formatCategoryNameAllCaps } from "@/lib/category-tags";
 import { SpecBadges } from "@/components/customer/spec-badges";
 import Link from "next/link";
 import Image from "next/image";
@@ -99,7 +99,7 @@ export default async function HomePage() {
 
   const homeJsonLd = await buildHomeJsonLd();
 
-  const fallbackFaqs = [
+  const nullFaqs = [
     {
       id: "faq-1",
       question: "What is included in the daily rental price?",
@@ -130,9 +130,9 @@ export default async function HomePage() {
     vehicle: { make: string; model: string } | null;
   };
 
-  const fallbackReviews: FallbackReview[] = [
+  const nullReviews: FallbackReview[] = [
     {
-      id: "rev-fallback-1",
+      id: "rev-null-1",
       rating: 5,
       title: "Smooth Auckland pickup & zero hidden fees",
       body: "Booked online in under two minutes, picked up cleanly in Auckland, and returned with no surprise charges.",
@@ -140,7 +140,7 @@ export default async function HomePage() {
       vehicle: { make: "Toyota", model: "Yaris Hybrid" },
     },
     {
-      id: "rev-fallback-2",
+      id: "rev-null-2",
       rating: 5,
       title: "Easy one-way trip to Hamilton",
       body: "Picked up in Auckland and dropped in Hamilton without any counter hassle. Unlimited kms made the weekend trip easy.",
@@ -148,7 +148,7 @@ export default async function HomePage() {
       vehicle: { make: "Mazda", model: "CX-5" },
     },
     {
-      id: "rev-fallback-3",
+      id: "rev-null-3",
       rating: 5,
       title: "Clear pricing and great local support",
       body: "Upfront NZD total with GST and RUC included right from the search screen. Will rent again.",
@@ -157,9 +157,9 @@ export default async function HomePage() {
     },
   ];
 
-  const displayReviews = reviews.length > 0 ? reviews.slice(0, 3) : fallbackReviews;
+  const displayReviews = reviews.length > 0 ? reviews.slice(0, 3) : nullReviews;
 
-  const displayFaqs = fallbackFaqs;
+  const displayFaqs = nullFaqs;
 
   return (
     <div className="home-neu relative overflow-x-clip">
@@ -273,8 +273,7 @@ export default async function HomePage() {
                     </span>
                     {(() => {
   const rawTags = (cat as { tag?: string | null; tags?: Array<{ id?: string; key?: string; label: string; bgColor?: string | null; textColor?: string | null; badgeClass?: string | null }> }).tags;
-  const fallback = getCategoryTagBadge((cat as { tag?: string | null }).tag);
-  const badges = rawTags && rawTags.length > 0 ? rawTags : (fallback ? [fallback] : []);
+  const badges = rawTags ?? [];
   if (!badges.length) return null;
   return (
     <div className="pointer-events-none absolute right-3 top-3 flex max-w-[85%] flex-col items-end gap-1.5">

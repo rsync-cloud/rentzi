@@ -1,5 +1,5 @@
 "use client";
-import { getCategoryTagBadge, formatCategoryNameAllCaps } from "@/lib/category-tags";
+import { formatCategoryNameAllCaps } from "@/lib/category-tags";
 import { SpecBadges } from "@/components/customer/spec-badges";
 
 import { useEffect, useMemo, useState } from "react";
@@ -362,8 +362,7 @@ export function FleetExperience({
                       <span className="absolute left-3 top-3 rounded-full neu-pill px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">{cat.vehicleType}</span>
                       {(() => {
   const rawTags = (cat as { tag?: string | null; tags?: Array<{ id?: string; key?: string; label: string; bgColor?: string | null; textColor?: string | null; badgeClass?: string | null }> }).tags;
-  const fallback = getCategoryTagBadge((cat as { tag?: string | null }).tag);
-  const badges = rawTags && rawTags.length > 0 ? rawTags : (fallback ? [fallback] : []);
+  const badges = rawTags ?? [];
   if (!badges.length) return null;
   return (
     <div className="pointer-events-none absolute right-3 top-3 flex max-w-[85%] flex-col items-end gap-1.5">

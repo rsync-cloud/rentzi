@@ -12,8 +12,9 @@ import {
 import { formatNZD } from "@/lib/format";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CategoryTagsCollapsible } from "@/components/admin/category-tags-collapsible";
+import { CustomDropdown, type DropdownOption } from "@/components/customer/custom-dropdown";
 import type { CategoryTagDTO } from "@/lib/category-tags";
-import { CATEGORY_TAG_OPTIONS, normalizeCategoryTag, formatCategoryNameAllCaps, getCategoryTagBadge } from "@/lib/category-tags";
+import { formatCategoryNameAllCaps } from "@/lib/category-tags";
 
 const MAX_IMAGES = 5;
 const ACCEPTED_IMAGE_TYPES = [
@@ -26,6 +27,26 @@ const ACCEPTED_IMAGE_TYPES = [
 
 const ONE_WAY_TOOLTIP =
   "Allow customers to pick up at one branch and drop off at a different Rentzi branch (subject to one-way fee).";
+
+const TRANSMISSION_OPTIONS: DropdownOption[] = [
+  { value: "Automatic", label: "Automatic" },
+  { value: "Manual", label: "Manual" },
+];
+
+const FUEL_OPTIONS: DropdownOption[] = [
+  { value: "Petrol", label: "Petrol" },
+  { value: "Hybrid", label: "Hybrid" },
+  { value: "Diesel", label: "Diesel" },
+  { value: "Electric", label: "Electric" },
+];
+
+const SEATS_FILTER_OPTIONS: DropdownOption[] = [
+  { value: "", label: "All seats" },
+  { value: "2", label: "2+ seats" },
+  { value: "5", label: "5+ seats" },
+  { value: "7", label: "7+ seats" },
+  { value: "8", label: "8+ seats" },
+];
 
 export type LocationOption = { id: string; name: string };
 
@@ -47,11 +68,35 @@ export type CategoryRow = {
   oneWayEligible: boolean;
   active: boolean;
   sortOrder: number;
-  tag: string;
   images: string[];
   coverImage: string | null;
   description: string | null;
   vehicleCount: number;
+};
+
+type DiffItem = {
+  field: string;
+  oldValue: string;
+  newValue: string;
+};
+
+type PendingPayload = {
+  name: string;
+  slug: string;
+  vehicleType: string;
+  seats: number;
+  transmission: "Automatic" | "Manual";
+  fuelType: "Petrol" | "Hybrid" | "Diesel" | "Electric";
+  fuelAverage: string | null;
+  fiveStarSafety: boolean;
+  tagIds: string[];
+  locationIds: string[];
+  dailyRateCents: number;
+  oneWayEligible: boolean;
+  active: boolean;
+  images: string[];
+  coverImage: string | null;
+  description: string | null;
 };
 
 function slugify(val: string) {
@@ -62,41 +107,47 @@ function slugify(val: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-function OneWayCheckbox({
-  name,
-  checked,
-  defaultChecked,
+function BranchPills({
+  locations,
+  selectedIds,
   onChange,
 }: {
-  name?: string;
-  checked?: boolean;
-  defaultChecked?: boolean;
-  onChange?: (checked: boolean) => void;
+  locations: LocationOption[];
+  selectedIds: string[];
+  onChange: (nextIds: string[]) => void;
 }) {
   return (
-    <span
-      title={ONE_WAY_TOOLTIP}
-      className="group relative inline-flex items-center gap-1.5 text-xs text-ink"
-    >
-      <input
-        type="checkbox"
-        name={name}
-        checked={checked}
-        defaultChecked={defaultChecked}
-        onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
-        className="accent-rust"
-      />
-      <span>One-way eligible</span>
-      <span
-        aria-label={ONE_WAY_TOOLTIP}
-        className="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-fog bg-bone text-[10px] font-bold text-stone"
-      >
-        ?
-      </span>
-      <span className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 hidden w-60 rounded-xl border border-fog bg-ink px-3 py-2 text-[11px] leading-snug text-white shadow-lg group-hover:block">
-        {ONE_WAY_TOOLTIP}
-      </span>
-    </span>
+    <div className="flex flex-wrap gap-2">
+      {locations.map((loc) => {
+        const active = selectedIds.includes(loc.id);
+        return (
+          <button
+            key={loc.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() =>
+              onChange(
+                active
+                  ? selectedIds.filter((id) => id !== loc.id)
+                  : [...selectedIds, loc.id],
+              )
+            }
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all ${
+              active
+                ? "border-[#0B3048] bg-[#0B3048] text-white shadow-xs"
+                : "border-fog bg-white text-ink hover:border-[#0B3048]/40 hover:bg-bone/60"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                active ? "bg-[#B9F12F]" : "bg-stone/35"
+              }`}
+            />
+            {loc.name}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -134,7 +185,7 @@ function CategoryMediaEditor({
     for (const file of files) {
       if (!ACCEPTED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
         onError(
-          `Rejected "${file.name}": only image files (JPG, PNG, WebP, AVIF, GIF) are allowed. PDFs and other files are not permitted.`,
+          `Rejected "${file.name}": only image files (JPG, PNG, WebP, AVIF, GIF) are allowed.`,
         );
         return;
       }
@@ -153,7 +204,12 @@ function CategoryMediaEditor({
           body: fd,
         });
         const data = (await res.json()) as { url?: unknown; error?: string };
-        const uploadedUrl = typeof data.url === "string" ? data.url : typeof (data.url as { url?: unknown } | undefined)?.url === "string" ? (data.url as { url: string }).url : "";
+        const uploadedUrl =
+          typeof data.url === "string"
+            ? data.url
+            : typeof (data.url as { url?: unknown } | undefined)?.url === "string"
+              ? (data.url as { url: string }).url
+              : "";
         if (!res.ok || !uploadedUrl) {
           throw new Error(data.error || "Image upload failed.");
         }
@@ -180,13 +236,13 @@ function CategoryMediaEditor({
   }
 
   return (
-    <div className="space-y-2.5 sm:col-span-2 lg:col-span-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-stone">
-          Category images ({images.length}/{MAX_IMAGES} max · images only, no PDFs)
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B3048]">
+          Gallery ({images.length}/{MAX_IMAGES} max)
         </span>
         {images.length < MAX_IMAGES && (
-          <label className="cursor-pointer rounded-full border border-fog bg-white px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust">
+          <label className="cursor-pointer rounded-full border border-[#0B3048]/20 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B3048] transition-colors hover:bg-[#0B3048] hover:text-white">
             {uploading ? "Uploading…" : "+ Upload image"}
             <input
               type="file"
@@ -201,14 +257,14 @@ function CategoryMediaEditor({
       </div>
 
       {images.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {images.map((url, idx) => {
             const isCover = (coverImage ?? images[0]) === url;
             return (
               <div
                 key={`${url}-${idx}`}
                 className={`overflow-hidden rounded-2xl border bg-white ${
-                  isCover ? "border-rust ring-2 ring-rust/30" : "border-fog"
+                  isCover ? "border-[#0B3048] ring-2 ring-[#B9F12F]/75" : "border-fog"
                 }`}
               >
                 <div className="relative aspect-[16/10] w-full bg-bone">
@@ -219,22 +275,22 @@ function CategoryMediaEditor({
                     className="h-full w-full object-cover"
                   />
                   {isCover && (
-                    <span className="absolute left-1.5 top-1.5 rounded-full bg-rust px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
+                    <span className="absolute left-2 top-2 rounded-full bg-[#0B3048] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#B9F12F]">
                       Cover
                     </span>
                   )}
                 </div>
-                <div className="flex items-center justify-between gap-1 p-1.5">
+                <div className="flex items-center justify-between gap-1 p-2">
                   {!isCover ? (
                     <button
                       type="button"
                       onClick={() => onChange(images, url)}
-                      className="rounded-lg bg-bone px-2 py-1 text-[10px] font-semibold text-ink hover:bg-bush hover:text-white"
+                      className="rounded-lg bg-bone px-2.5 py-1 text-[10px] font-semibold text-ink hover:bg-[#0B3048] hover:text-white"
                     >
                       Set cover
                     </button>
                   ) : (
-                    <span className="px-1.5 text-[10px] font-semibold text-rust">
+                    <span className="px-1.5 text-[10px] font-semibold text-[#0E5468]">
                       Main cover
                     </span>
                   )}
@@ -251,341 +307,629 @@ function CategoryMediaEditor({
           })}
         </div>
       ) : (
-        <p className="rounded-2xl border border-dashed border-fog bg-bone/50 px-4 py-3 text-xs text-stone">
-          No images uploaded yet. Upload up to {MAX_IMAGES} image files (JPG, PNG, WebP, AVIF, GIF) and select one as cover.
-        </p>
+        <div className="rounded-2xl border border-dashed border-fog bg-bone/50 px-4 py-5 text-center text-xs text-stone">
+          No photos yet. Upload up to {MAX_IMAGES} images and pick one as the cover.
+        </div>
       )}
     </div>
   );
 }
 
-function EditCategoryRowForm({ cat, tags = [], locations = [], onCancel, onSaved, onError }: { cat: CategoryRow; tags?: CategoryTagDTO[]; locations?: LocationOption[]; onCancel: () => void; onSaved: () => void; onError: (msg: string | null) => void; }) {
-  const [name, setName] = useState(cat.name);
-  const [slug, setSlug] = useState(cat.slug);
-  const [dailyRate, setDailyRate] = useState((cat.defaultDailyRate / 100).toFixed(2));
-  const [vehicleType, setVehicleType] = useState(cat.vehicleType);
-  const [seats, setSeats] = useState(String(cat.seats));
-  const [transmission, setTransmission] = useState(cat.transmission);
-  const [fuelType, setFuelType] = useState(cat.fuelType);
-  const [fuelAverage, setFuelAverage] = useState(cat.fuelAverage ?? "");
-  const [fiveStarSafety, setFiveStarSafety] = useState(Boolean(cat.fiveStarSafety));
-  const [tag, setTag] = useState(normalizeCategoryTag(cat.tag));
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(cat.tagIds ?? []);
-  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>(cat.locationIds ?? []);
-  const [oneWayEligible, setOneWayEligible] = useState(cat.oneWayEligible);
-  const [active, setActive] = useState(cat.active);
-  const [images, setImages] = useState<string[]>(cat.images ?? []);
-  const [coverImage, setCoverImage] = useState<string | null>(
-    cat.coverImage ?? cat.images?.[0] ?? null,
-  );
-  const [pending, startTransition] = useTransition();
-  const initialTagIds = [...(cat.tagIds ?? [])].sort();
-  const currentTagIds = [...selectedTagIds].sort();
-  const tagsDirty =
-    initialTagIds.length !== currentTagIds.length ||
-    initialTagIds.some((id, i) => id !== currentTagIds[i]);
-  const initialLocationIds = [...(cat.locationIds ?? [])].sort();
-  const currentLocationIds = [...selectedLocationIds].sort();
-  const locationsDirty =
-    initialLocationIds.length !== currentLocationIds.length ||
-    initialLocationIds.some((id, i) => id !== currentLocationIds[i]);
-
-  const isDirty = useMemo(() => {
-    const rateCents = Math.round(Number(dailyRate) * 100);
-    const sameImages =
-      images.length === (cat.images?.length ?? 0) &&
-      images.every((u, i) => u === cat.images?.[i]);
-    const sameCover = (coverImage ?? null) === (cat.coverImage ?? null);
-
-    return (
-      name.trim() !== cat.name ||
-      slug.trim() !== cat.slug ||
-      rateCents !== cat.defaultDailyRate ||
-      vehicleType !== cat.vehicleType ||
-      Number(seats) !== cat.seats ||
-      transmission !== cat.transmission ||
-      fuelType !== cat.fuelType ||
-      fuelAverage.trim() !== (cat.fuelAverage ?? "") ||
-      fiveStarSafety !== Boolean(cat.fiveStarSafety) ||
-      tag !== normalizeCategoryTag(cat.tag) ||
-      oneWayEligible !== cat.oneWayEligible ||
-      active !== cat.active ||
-      !sameImages ||
-      !sameCover ||
-      tagsDirty ||
-      locationsDirty
-    );
-  }, [
-    name,
-    slug,
-    dailyRate,
-    vehicleType,
-    seats,
-    transmission,
-    fuelType,
-    fuelAverage,
-    fiveStarSafety,
-    tag,
-    oneWayEligible,
-    active,
-    images,
-    coverImage,
-    tagsDirty,
-    locationsDirty,
-    selectedLocationIds,
-    cat,
-  ]);
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!isDirty) return;
-    onError(null);
-    if (selectedLocationIds.length === 0) {
-      onError("Select at least one branch location.");
-      return;
-    }
-    const rateDollars = Number(dailyRate);
-    startTransition(async () => {
-      const res = await updateCategorySpecsAction(cat.id, {
-        name: formatCategoryNameAllCaps(name),
-        slug: slug.trim() || slugify(name),
-        vehicleType,
-        seats: Number(seats),
-        transmission,
-        fuelType,
-        fuelAverage: fuelAverage.trim() || null,
-        fiveStarSafety,
-        tag,
-        tagIds: selectedTagIds,
-        locationIds: selectedLocationIds,
-        dailyRateCents: Math.round(rateDollars * 100),
-        oneWayEligible,
-        active,
-        images: images.filter((u): u is string => typeof u === "string" && u.trim().length > 0),
-        coverImage,
-        description: cat.description,
-      });
-      if (!res.ok) {
-        onError(res.error);
-        return;
-      }
-      onSaved();
-    });
-  }
+function SaveDiffModal({
+  categoryName,
+  diffs,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  categoryName: string;
+  diffs: DiffItem[];
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !pending) onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onCancel, pending]);
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Name
-        </label>
-        <input
-          value={name}
-          onChange={(e) => setName(formatCategoryNameAllCaps(e.target.value))}
-          required
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
-        />
-      </div>
-      <input type="hidden" name="tag" value={tag} />
-      {tags.length > 0 && (
-        <div className="sm:col-span-2 lg:col-span-3" data-testid="EditMultiTagPicker">
-          <span className="mb-1 block text-[10px] font-semibold uppercase text-stone">Category tags (multi-select)</span>
-          <div className="flex flex-wrap gap-2">
-            {tags.filter((t) => t.active).map((t) => {
-              const checked = selectedTagIds.includes(t.id);
-              return (
-                <label key={t.id} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fog bg-white px-3 py-1 text-xs font-medium text-ink">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => setSelectedTagIds((prev) => checked ? prev.filter((id) => id !== t.id) : [...prev, t.id])}
-                  />
-                  <span>{t.label}</span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Slug
-        </label>
-        <input
-          value={slug}
-          onChange={(e) => setSlug(e.target.value)}
-          required
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 font-mono text-xs text-ink"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Daily rate ($)
-        </label>
-        <input
-          type="number"
-          step="0.01"
-          min="1"
-          required
-          value={dailyRate}
-          onChange={(e) => setDailyRate(e.target.value)}
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Vehicle type
-        </label>
-        <select
-          value={vehicleType}
-          onChange={(e) => setVehicleType(e.target.value)}
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
-        >
-          <option value="Hatchback">Hatchback</option>
-          <option value="Sedan">Sedan</option>
-          <option value="SUV">SUV</option>
-          <option value="MPV">MPV</option>
-          <option value="Minibus">Minibus</option>
-          <option value="Cargo Van">Cargo Van</option>
-        </select>
-      </div>
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Seats
-        </label>
-        <input
-          type="number"
-          min="1"
-          max="30"
-          value={seats}
-          onChange={(e) => setSeats(e.target.value)}
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Transmission
-        </label>
-        <select
-          value={transmission}
-          onChange={(e) => setTransmission(e.target.value)}
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
-        >
-          <option value="Automatic">Automatic</option>
-          <option value="Manual">Manual</option>
-        </select>
-      </div>
-      <div>
-        <label className="mb-1 block text-[10px] font-semibold uppercase text-stone">
-          Fuel type
-        </label>
-        <select
-          value={fuelType}
-          onChange={(e) => setFuelType(e.target.value)}
-          className="w-full rounded-xl border border-fog bg-white px-3 py-1.5 text-xs text-ink"
-        >
-          <option value="Hybrid">Hybrid</option>
-          <option value="Petrol">Petrol</option>
-          <option value="Diesel">Diesel</option>
-          <option value="Electric">Electric</option>
-        </select>
-      </div>
-        <div className="min-w-0">
-          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-            Fuel average (optional)
-          </label>
-          <input
-            type="text"
-            value={fuelAverage}
-            onChange={(e) => setFuelAverage(e.target.value)}
-            maxLength={40}
-            placeholder="e.g. 5.4 L/100km"
-            className="h-10 w-full min-w-0 rounded-xl border border-fog bg-white px-3 text-xs text-ink outline-none transition-colors focus:border-[#0B3048]"
-          />
-        </div>
-        <div className="flex min-w-0 items-end pb-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
-            <input
-              type="checkbox"
-              checked={fiveStarSafety}
-              onChange={(e) => setFiveStarSafety(e.target.checked)}
-              className="h-4 w-4 rounded border-fog text-[#0B3048] focus:ring-[#0B3048]"
-            />
-            <span>5-Star Safety Rating</span>
-          </label>
-        </div>
-      <div className="flex flex-wrap items-center gap-4 pt-4">
-        <OneWayCheckbox checked={oneWayEligible} onChange={setOneWayEligible} />
-        <label className="inline-flex items-center gap-1.5 text-xs text-ink">
-          <input
-            type="checkbox"
-            checked={active}
-            onChange={(e) => setActive(e.target.checked)}
-            className="accent-rust"
-          />
-          Active in catalog
-        </label>
-      </div>
-
-      <CategoryMediaEditor
-        images={images}
-        coverImage={coverImage}
-        onChange={(nextImgs, nextCov) => {
-          setImages(nextImgs);
-          setCoverImage(nextCov);
-        }}
-        onError={onError}
-      />
-
-
-      <div className="border-t border-fog/60 pt-3">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone">
-            Assigned Branches (required)
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0B3048]/60 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Confirm category changes"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !pending) onCancel();
+      }}
+    >
+      <div className="w-full max-w-xl overflow-hidden rounded-3xl border border-[#0B3048]/15 bg-white shadow-2xl">
+        <div className="bg-gradient-to-r from-[#0B3048] to-[#0E5468] px-6 py-4 text-white">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#B9F12F]">
+            REVIEW CHANGES
           </p>
-          <div className="flex flex-wrap gap-3">
-            {locations.map((loc) => {
-              const checked = selectedLocationIds.includes(loc.id);
-              return (
-                <label key={loc.id} className="inline-flex items-center gap-1.5 text-xs text-ink">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => {
-                      setSelectedLocationIds((prev) =>
-                        e.target.checked ? [...prev, loc.id] : prev.filter((id) => id !== loc.id)
-                      );
-                    }}
-                    className="accent-rust"
-                  />
-                  <span>{loc.name}</span>
-                </label>
-              );
-            })}
-          </div>
+          <h3 className="mt-0.5 font-display text-lg font-bold">
+            Confirm edits for {categoryName}
+          </h3>
         </div>
 
-      <div className="flex items-center justify-end gap-2 sm:col-span-2 lg:col-span-4">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={pending}
-          className="rounded-full border border-fog bg-white px-3.5 py-1.5 text-xs font-semibold text-stone hover:text-ink"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={pending || !isDirty}
-          className="rounded-full bg-rust px-4 py-1.5 text-xs font-semibold text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Saving…" : "Save changes"}
-        </button>
+        <div className="max-h-[60vh] overflow-y-auto p-6">
+          {diffs.length === 0 ? (
+            <p className="text-xs text-stone">No field differences detected.</p>
+          ) : (
+            <div className="divide-y divide-fog rounded-2xl border border-fog">
+              {diffs.map((d) => (
+                <div
+                  key={d.field}
+                  className="grid gap-2 px-4 py-3 text-xs sm:grid-cols-12 sm:items-center"
+                >
+                  <span className="font-bold text-[#0B3048] sm:col-span-3">
+                    {d.field}
+                  </span>
+                  <span className="rounded-lg bg-rose-50 px-2.5 py-1 font-mono text-[11px] text-rose-700 line-through sm:col-span-4">
+                    {d.oldValue || "—"}
+                  </span>
+                  <span className="text-center text-stone sm:col-span-1">→</span>
+                  <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-800 sm:col-span-4">
+                    {d.newValue || "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-fog bg-[#FAFBFD] px-6 py-4">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onCancel}
+            className="rounded-full border border-fog bg-white px-4 py-2 text-xs font-semibold text-stone hover:text-ink"
+          >
+            Back to editing
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onConfirm}
+            className="rounded-full bg-[#0B3048] px-5 py-2 text-xs font-bold text-[#B9F12F] shadow-sm hover:opacity-95 disabled:opacity-50"
+          >
+            {pending ? "Saving…" : "Apply changes"}
+          </button>
+        </div>
       </div>
-    </form>
+    </div>
   );
 }
 
-export function CategoryCatalogManager({ categories, tags = [], locations = [], initialOpenCreate = false }: { categories: CategoryRow[]; tags?: CategoryTagDTO[]; locations?: LocationOption[]; initialOpenCreate?: boolean }) {
+type DrawerMode =
+  | { kind: "closed" }
+  | { kind: "create" }
+  | { kind: "edit"; category: CategoryRow };
+
+function CategoryDrawer({
+  mode,
+  tags,
+  locations,
+  onClose,
+  onSaved,
+}: {
+  mode: Exclude<DrawerMode, { kind: "closed" }>;
+  tags: CategoryTagDTO[];
+  locations: LocationOption[];
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const isEdit = mode.kind === "edit";
+  const initial = isEdit ? mode.category : null;
+
+  const [name, setName] = useState(initial?.name ?? "");
+  const [slug, setSlug] = useState(initial?.slug ?? "");
+  const [slugTouched, setSlugTouched] = useState(Boolean(initial));
+  const [dailyRate, setDailyRate] = useState(
+    initial ? (initial.defaultDailyRate / 100).toFixed(2) : "99.00",
+  );
+  const [vehicleType, setVehicleType] = useState(initial?.vehicleType ?? "Sedan");
+  const [seats, setSeats] = useState(String(initial?.seats ?? 5));
+  const [transmission, setTransmission] = useState(initial?.transmission ?? "Automatic");
+  const [fuelType, setFuelType] = useState(initial?.fuelType ?? "Petrol");
+  const [fuelAverage, setFuelAverage] = useState(initial?.fuelAverage ?? "");
+  const [fiveStarSafety, setFiveStarSafety] = useState(Boolean(initial?.fiveStarSafety));
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(initial?.tagIds ?? []);
+  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>(
+    initial?.locationIds ?? locations.map((l) => l.id),
+  );
+  const [oneWayEligible, setOneWayEligible] = useState(initial?.oneWayEligible ?? true);
+  const [active, setActive] = useState(initial?.active ?? true);
+  const [images, setImages] = useState<string[]>(initial?.images ?? []);
+  const [coverImage, setCoverImage] = useState<string | null>(
+    initial?.coverImage ?? initial?.images?.[0] ?? null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [pendingDiff, setPendingDiff] = useState<{
+    payload: PendingPayload;
+    diffs: DiffItem[];
+  } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const enabledTags = useMemo(() => tags.filter((t) => t.active), [tags]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !pending && !pendingDiff) onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose, pending, pendingDiff]);
+
+  function computeDiffs(payload: PendingPayload): DiffItem[] {
+    if (!initial) return [];
+    const diffs: DiffItem[] = [];
+    const pushIf = (field: string, oldValue: string, newValue: string) => {
+      if (oldValue !== newValue) diffs.push({ field, oldValue, newValue });
+    };
+
+    pushIf("Name", initial.name, payload.name);
+    pushIf("Slug", initial.slug, payload.slug);
+    pushIf(
+      "Daily rate",
+      formatNZD(initial.defaultDailyRate),
+      formatNZD(payload.dailyRateCents),
+    );
+    pushIf("Vehicle type", initial.vehicleType, payload.vehicleType);
+    pushIf("Seats", String(initial.seats), String(payload.seats));
+    pushIf("Transmission", initial.transmission, payload.transmission);
+    pushIf("Fuel type", initial.fuelType, payload.fuelType);
+    pushIf("Fuel economy", initial.fuelAverage ?? "", payload.fuelAverage ?? "");
+    pushIf(
+      "5-star safety",
+      Boolean(initial.fiveStarSafety) ? "Yes" : "No",
+      payload.fiveStarSafety ? "Yes" : "No",
+    );
+    pushIf(
+      "One-way eligible",
+      initial.oneWayEligible ? "Yes" : "No",
+      payload.oneWayEligible ? "Yes" : "No",
+    );
+    pushIf("Status", initial.active ? "Active" : "Inactive", payload.active ? "Active" : "Inactive");
+    pushIf("Description", initial.description ?? "", payload.description ?? "");
+
+    const locMap = new Map(locations.map((l) => [l.id, l.name]));
+    const oldLocs = (initial.locationIds ?? [])
+      .map((id) => locMap.get(id) ?? id)
+      .sort()
+      .join(", ");
+    const newLocs = payload.locationIds
+      .map((id) => locMap.get(id) ?? id)
+      .sort()
+      .join(", ");
+    pushIf("Branches", oldLocs, newLocs);
+
+    const tagMap = new Map(tags.map((t) => [t.id, t.label]));
+    const oldTags = (initial.tagIds ?? [])
+      .map((id) => tagMap.get(id) ?? id)
+      .sort()
+      .join(", ");
+    const newTags = payload.tagIds
+      .map((id) => tagMap.get(id) ?? id)
+      .sort()
+      .join(", ");
+    pushIf("Badges", oldTags, newTags);
+
+    const oldImgs = (initial.images ?? []).join("|");
+    const newImgs = payload.images.join("|");
+    if (oldImgs !== newImgs) {
+      pushIf("Gallery photos", `${(initial.images ?? []).length} photo(s)`, `${payload.images.length} photo(s)`);
+    }
+    pushIf("Cover image", initial.coverImage ? "Custom/Set" : "None", payload.coverImage ? "Custom/Set" : "None");
+
+    return diffs;
+  }
+
+  const isDirty = useMemo(() => {
+    if (!initial) return true;
+    const rateCents = Math.round(Number(dailyRate) * 100);
+    const payload: PendingPayload = {
+      name: formatCategoryNameAllCaps(name),
+      slug: slug.trim() || slugify(formatCategoryNameAllCaps(name)),
+      vehicleType: vehicleType.trim() || "Sedan",
+      seats: Number(seats) || 5,
+      transmission: transmission === "Manual" ? "Manual" : "Automatic",
+      fuelType: (["Petrol", "Hybrid", "Diesel", "Electric"].includes(fuelType)
+        ? fuelType
+        : "Petrol") as PendingPayload["fuelType"],
+      fuelAverage: fuelAverage.trim() || null,
+      fiveStarSafety,
+      tagIds: selectedTagIds,
+      locationIds: selectedLocationIds,
+      dailyRateCents: rateCents,
+      oneWayEligible,
+      active,
+      images,
+      coverImage: coverImage ?? images[0] ?? null,
+      description: description.trim() || null,
+    };
+    return computeDiffs(payload).length > 0;
+  }, [initial, name, slug, dailyRate, vehicleType, seats, transmission, fuelType, fuelAverage, fiveStarSafety, description, selectedTagIds, selectedLocationIds, oneWayEligible, active, images, coverImage, locations, tags]);
+
+  function commitPayload(payload: PendingPayload) {
+    startTransition(async () => {
+      const res = isEdit
+        ? await updateCategorySpecsAction(initial!.id, payload)
+        : await createCategoryAction(payload);
+
+      if (!res.ok) {
+        setPendingDiff(null);
+        setError(res.error);
+        return;
+      }
+      setPendingDiff(null);
+      onSaved(
+        isEdit ? `Updated "${payload.name}".` : `Created "${payload.name}".`,
+      );
+    });
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (selectedLocationIds.length === 0) {
+      setError("Select at least one branch location (Auckland, Hamilton, or both).");
+      return;
+    }
+
+    const formattedName = formatCategoryNameAllCaps(name);
+    const payload: PendingPayload = {
+      name: formattedName,
+      slug: slug.trim() || slugify(formattedName),
+      vehicleType: vehicleType.trim() || "Sedan",
+      seats: Number(seats) || 5,
+      transmission: transmission === "Manual" ? "Manual" : "Automatic",
+      fuelType: (["Petrol", "Hybrid", "Diesel", "Electric"].includes(fuelType)
+        ? fuelType
+        : "Petrol") as PendingPayload["fuelType"],
+      fuelAverage: fuelAverage.trim() || null,
+      fiveStarSafety,
+      tagIds: selectedTagIds,
+      locationIds: selectedLocationIds,
+      dailyRateCents: Math.round(Number(dailyRate) * 100),
+      oneWayEligible,
+      active,
+      images: images.filter((u): u is string => typeof u === "string" && u.trim().length > 0),
+      coverImage: coverImage ?? images[0] ?? null,
+      description: description.trim() || null,
+    };
+
+    if (isEdit) {
+      const diffs = computeDiffs(payload);
+      if (diffs.length === 0) return;
+      setPendingDiff({ payload, diffs });
+      return;
+    }
+
+    commitPayload(payload);
+  }
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-50 flex justify-end bg-[#0B3048]/45 backdrop-blur-[2px]"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEdit ? `Edit ${initial?.name}` : "Create new category"}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !pending) onClose();
+        }}
+      >
+        <div className="flex h-full w-full max-w-2xl flex-col bg-[#FAFBFD] shadow-2xl">
+          <div className="flex items-center justify-between border-b border-fog bg-white px-6 py-4">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#0E5468]">
+                {isEdit ? "EDIT CATEGORY" : "NEW CATEGORY"}
+              </p>
+              <h2 className="font-display text-lg font-bold text-[#0B3048]">
+                {isEdit ? initial?.name : "Create Fleet Category"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-fog px-3 py-1.5 text-xs font-semibold text-stone hover:border-ink hover:text-ink"
+            >
+              Close
+            </button>
+          </div>
+
+          <form
+            id="category-drawer-form"
+            onSubmit={handleSubmit}
+            className="flex-1 space-y-5 overflow-y-auto p-6"
+          >
+            {error && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+              >
+                {error}
+              </div>
+            )}
+
+            <section className="space-y-3 rounded-2xl border border-fog bg-white p-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B3048]">
+                Assigned Branches (Required)
+              </h3>
+              <p className="text-xs text-stone">
+                Controls customer visibility on <code className="font-mono">/fleet</code>.
+              </p>
+              <BranchPills
+                locations={locations}
+                selectedIds={selectedLocationIds}
+                onChange={setSelectedLocationIds}
+              />
+            </section>
+
+            <section className="space-y-4 rounded-2xl border border-fog bg-white p-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B3048]">
+                Identity &amp; Pricing
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-ink">
+                  Category name
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setName(next);
+                      if (!slugTouched) setSlug(slugify(next));
+                    }}
+                    placeholder="e.g. TOYOTA AQUA HYBRID"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-fog bg-bone/30 px-3 text-sm text-ink focus:border-[#0E5468] focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-ink">
+                  URL slug
+                  <input
+                    type="text"
+                    required
+                    value={slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setSlug(slugify(e.target.value));
+                    }}
+                    className="mt-1.5 h-10 w-full rounded-xl border border-fog bg-bone/30 px-3 font-mono text-sm text-ink focus:border-[#0E5468] focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-ink">
+                  Daily rate (NZD)
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    required
+                    value={dailyRate}
+                    onChange={(e) => setDailyRate(e.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-xl border border-fog bg-bone/30 px-3 text-sm tabular-nums text-ink focus:border-[#0E5468] focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-ink">
+                  Vehicle type
+                  <input
+                    type="text"
+                    required
+                    value={vehicleType}
+                    onChange={(e) => setVehicleType(e.target.value)}
+                    placeholder="Sedan, SUV, Hybrid, Van"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-fog bg-bone/30 px-3 text-sm text-ink focus:border-[#0E5468] focus:bg-white focus:outline-none"
+                  />
+                </label>
+              </div>
+              <label className="block text-xs font-semibold text-ink">
+                Description
+                <textarea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Short customer-facing summary"
+                  className="mt-1.5 w-full rounded-xl border border-fog bg-bone/30 p-3 text-sm text-ink focus:border-[#0E5468] focus:bg-white focus:outline-none"
+                />
+              </label>
+            </section>
+
+            <section className="space-y-4 rounded-2xl border border-fog bg-white p-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B3048]">
+                Specs &amp; Policies
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-4 [&>div>button]:h-9 [&>div>button]:rounded-xl [&>div>button]:border-fog [&>div>button]:bg-bone/30">
+                <label className="block text-xs font-semibold text-ink">
+                  Seats
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={seats}
+                    onChange={(e) => setSeats(e.target.value)}
+                    className="mt-1.5 h-9 w-full rounded-xl border border-fog bg-bone/30 px-3 text-sm tabular-nums text-ink"
+                  />
+                </label>
+                <div>
+                  <span className="mb-1.5 block text-xs font-semibold text-ink">
+                    Transmission
+                  </span>
+                  <CustomDropdown
+                    ariaLabel="Transmission"
+                    value={transmission}
+                    onChange={setTransmission}
+                    options={TRANSMISSION_OPTIONS}
+                  
+                    size="sm"
+                  />
+                </div>
+                <div>
+                  <span className="mb-1.5 block text-xs font-semibold text-ink">
+                    Fuel type
+                  </span>
+                  <CustomDropdown
+                    ariaLabel="Fuel type"
+                    value={fuelType}
+                    onChange={setFuelType}
+                    options={FUEL_OPTIONS}
+                  
+                    size="sm"
+                  />
+                </div>
+                <label className="block text-xs font-semibold text-ink">
+                  Fuel economy
+                  <input
+                    type="text"
+                    value={fuelAverage}
+                    onChange={(e) => setFuelAverage(e.target.value)}
+                    placeholder="e.g. 4.2L/100km"
+                    className="mt-1.5 h-9 w-full rounded-xl border border-fog bg-bone/30 px-3 text-sm text-ink"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-5 pt-1 text-xs font-medium text-ink">
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={fiveStarSafety}
+                    onChange={(e) => setFiveStarSafety(e.target.checked)}
+                    className="accent-[#0B3048]"
+                  />
+                  5-star safety rating
+                </label>
+                <label title={ONE_WAY_TOOLTIP} className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={oneWayEligible}
+                    onChange={(e) => setOneWayEligible(e.target.checked)}
+                    className="accent-[#0B3048]"
+                  />
+                  One-way eligible
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={(e) => setActive(e.target.checked)}
+                    className="accent-[#0B3048]"
+                  />
+                  Active in catalog
+                </label>
+              </div>
+            </section>
+
+            <section className="space-y-3 rounded-2xl border border-fog bg-white p-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B3048]">
+                Badges
+              </h3>
+              {enabledTags.length === 0 ? (
+                <p className="text-xs text-stone">
+                  No active badges in the Badge Library yet.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {enabledTags.map((t) => {
+                    const selected = selectedTagIds.includes(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedTagIds((prev) =>
+                            selected ? prev.filter((id) => id !== t.id) : [...prev, t.id],
+                          )
+                        }
+                        style={
+                          selected
+                            ? { backgroundColor: t.bgColor, color: t.textColor }
+                            : undefined
+                        }
+                        className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition-all ${
+                          selected
+                            ? "border-transparent shadow-xs"
+                            : "border-fog bg-bone/50 text-stone hover:text-ink"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-fog bg-white p-5">
+              <CategoryMediaEditor
+                images={images}
+                coverImage={coverImage}
+                onChange={(nextImgs, nextCov) => {
+                  setImages(nextImgs);
+                  setCoverImage(nextCov);
+                }}
+                onError={setError}
+              />
+            </section>
+          </form>
+
+          <div className="flex items-center justify-between border-t border-fog bg-white px-6 py-4">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={onClose}
+              className="rounded-full border border-fog bg-white px-4 py-2 text-xs font-semibold text-stone hover:text-ink"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="category-drawer-form"
+              disabled={pending || (isEdit && !isDirty)}
+              className="rounded-full bg-[#0B3048] px-5 py-2 text-xs font-bold text-[#B9F12F] shadow-sm transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {pending
+                ? isEdit
+                  ? "Saving…"
+                  : "Creating…"
+                : isEdit
+                  ? "Review & save"
+                  : "Create category"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {pendingDiff && (
+        <SaveDiffModal
+          categoryName={pendingDiff.payload.name}
+          diffs={pendingDiff.diffs}
+          pending={pending}
+          onCancel={() => setPendingDiff(null)}
+          onConfirm={() => commitPayload(pendingDiff.payload)}
+        />
+      )}
+    </>
+  );
+}
+
+export function CategoryCatalogManager({
+  categories,
+  tags = [],
+  locations = [],
+  initialOpenCreate = false,
+}: {
+  categories: CategoryRow[];
+  tags?: CategoryTagDTO[];
+  locations?: LocationOption[];
+  initialOpenCreate?: boolean;
+}) {
   const router = useRouter();
   const [orderedList, setOrderedList] = useState<CategoryRow[]>(categories);
   useEffect(() => {
@@ -594,6 +938,7 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
 
   const [tab, setTab] = useState<"active" | "inactive">("active");
   const [search, setSearch] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [transmissionFilter, setTransmissionFilter] = useState("");
   const [fuelFilter, setFuelFilter] = useState("");
@@ -602,25 +947,58 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
-  const [showCreate, setShowCreate] = useState(initialOpenCreate);
-  const [createImages, setCreateImages] = useState<string[]>([]);
-  const [createCover, setCreateCover] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState<DrawerMode>(
+    initialOpenCreate ? { kind: "create" } : { kind: "closed" },
+  );
   const [deleteTarget, setDeleteTarget] = useState<CategoryRow | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [reorderNotice, setReorderNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const activeCount = orderedList.filter((c) => c.active).length;
   const inactiveCount = orderedList.filter((c) => !c.active).length;
 
   const hasFilters = Boolean(
-    search.trim() || typeFilter || transmissionFilter || fuelFilter || seatsFilter,
+    search.trim() ||
+      branchFilter ||
+      typeFilter ||
+      transmissionFilter ||
+      fuelFilter ||
+      seatsFilter,
   );
   const canDragRows = tab === "active" && !hasFilters;
 
+  const branchOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: "", label: "All branches" },
+      ...locations.map((loc) => ({ value: loc.name, label: loc.name })),
+    ],
+    [locations],
+  );
+
+  const typeOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: "", label: "All types" },
+      ...Array.from(new Set(orderedList.map((c) => c.vehicleType)))
+        .sort()
+        .map((vt) => ({ value: vt, label: vt })),
+    ],
+    [orderedList],
+  );
+
+  const fuelFilterOptions: DropdownOption[] = useMemo(
+    () => [{ value: "", label: "All fuels" }, ...FUEL_OPTIONS],
+    [],
+  );
+
+  const gearFilterOptions: DropdownOption[] = useMemo(
+    () => [{ value: "", label: "All gear" }, ...TRANSMISSION_OPTIONS],
+    [],
+  );
+
   function resetFilters() {
     setSearch("");
+    setBranchFilter("");
     setTypeFilter("");
     setTransmissionFilter("");
     setFuelFilter("");
@@ -632,6 +1010,7 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
     return orderedList.filter((c) => {
       if (tab === "active" && !c.active) return false;
       if (tab === "inactive" && c.active) return false;
+      if (branchFilter && !(c.branchNames ?? []).includes(branchFilter)) return false;
       if (typeFilter && c.vehicleType !== typeFilter) return false;
       if (transmissionFilter && c.transmission !== transmissionFilter) return false;
       if (fuelFilter && c.fuelType !== fuelFilter) return false;
@@ -647,7 +1026,16 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
       }
       return true;
     });
-  }, [orderedList, tab, search, typeFilter, transmissionFilter, fuelFilter, seatsFilter]);
+  }, [
+    orderedList,
+    tab,
+    search,
+    branchFilter,
+    typeFilter,
+    transmissionFilter,
+    fuelFilter,
+    seatsFilter,
+  ]);
 
   function handleDropOnRow(targetId: string) {
     const sourceId = draggedId;
@@ -662,565 +1050,414 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
 
     const [moved] = copy.splice(fromIdx, 1);
     copy.splice(toIdx, 0, moved);
-    const reindexed = copy.map((item, idx) => ({ ...item, sortOrder: idx + 1 }));
-    setOrderedList(reindexed);
+    setOrderedList(copy);
     setError(null);
-    setReorderNotice(null);
+    setNotice("Saving new display order…");
 
     startTransition(async () => {
-      const res = await reorderCategoriesAction(reindexed.map((r) => r.id));
+      const res = await reorderCategoriesAction(copy.map((r) => r.id));
       if (!res.ok) {
         setError(res.error);
+        setNotice(null);
         setOrderedList(categories);
         return;
       }
-      setReorderNotice(`Confirmed: moved "${moved.name}" from #${fromIdx + 1} to #${toIdx + 1}.`);
+      setNotice("Display order updated.");
       router.refresh();
     });
   }
 
-  function handleCreate(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    const fd = new FormData(e.currentTarget);
-    const name = formatCategoryNameAllCaps(String(fd.get("name") || ""));
-    const slug = String(fd.get("slug") || "").trim() || slugify(name);
-    const rateDollars = Number(fd.get("dailyRate") || 0);
-
-    startTransition(async () => {
-      const res = await createCategoryAction({
-        name,
-        slug,
-        vehicleType: String(fd.get("vehicleType") || "Sedan").trim(),
-        seats: Number(fd.get("seats") || 5),
-        transmission: String(fd.get("transmission") || "Automatic"),
-        fuelType: String(fd.get("fuelType") || "Petrol"),
-        fuelAverage: String(fd.get("fuelAverage") || "").trim() || null,
-        fiveStarSafety: fd.get("fiveStarSafety") === "on",
-        tag: normalizeCategoryTag(String(fd.get("tag") || "NONE")),
-        tagIds: fd.getAll("tagIds").map(String),
-        locationIds: fd.getAll("locationIds").map(String),
-        dailyRateCents: Math.round(rateDollars * 100),
-        oneWayEligible: fd.get("oneWayEligible") === "on",
-        active: fd.get("active") === "on",
-        images: createImages.filter((u): u is string => typeof u === "string" && u.trim().length > 0),
-        coverImage: createCover ?? createImages[0] ?? null,
-        description: String(fd.get("description") || "").trim() || null,
-      });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setShowCreate(false);
-      setCreateImages([]);
-      setCreateCover(null);
-      router.refresh();
-    });
-  }
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://rentzi.co.nz").replace(
+    /\/$/,
+    "",
+  );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <CategoryTagsCollapsible tags={tags} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex rounded-full border border-fog bg-white p-1 shadow-2xs"
-          role="tablist"
-        >
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-fog bg-white p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === "active"}
-            onClick={() => {
-              setTab("active");
-              setEditingId(null);
-            }}
+            onClick={() => setTab("active")}
             className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
               tab === "active"
-                ? "bg-rust text-white shadow-2xs"
-                : "text-stone hover:text-ink"
+                ? "bg-[#0B3048] text-white"
+                : "bg-bone text-stone hover:text-ink"
             }`}
           >
             Active ({activeCount})
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === "inactive"}
-            onClick={() => {
-              setTab("inactive");
-              setEditingId(null);
-            }}
+            onClick={() => setTab("inactive")}
             className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
               tab === "inactive"
-                ? "bg-rust text-white shadow-2xs"
-                : "text-stone hover:text-ink"
+                ? "bg-[#0B3048] text-white"
+                : "bg-bone text-stone hover:text-ink"
             }`}
           >
             Inactive ({inactiveCount})
           </button>
+          {canDragRows && (
+            <span className="hidden text-[11px] text-stone sm:inline">
+              · Drag rows to reorder storefront display
+            </span>
+          )}
         </div>
 
         <button
           type="button"
           onClick={() => {
             setError(null);
-            setEditingId(null);
-            setShowCreate((v) => !v);
+            setDrawer({ kind: "create" });
           }}
-          className="rounded-full bg-rust px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rust-dark"
+          className="rounded-full bg-[#0B3048] px-4 py-2 text-xs font-bold text-[#B9F12F] shadow-xs transition-transform hover:scale-[1.01]"
         >
-          {showCreate ? "Cancel" : "+ New category"}
+          + New Category
         </button>
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-fog bg-white p-4 shadow-2xs">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-2">
-            <label className="sr-only" htmlFor="cat-search">
-              Search categories
-            </label>
-            <input
-              id="cat-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search category name, type, fuel…"
-              className="w-full rounded-xl border border-fog bg-bone/60 px-3.5 py-2 text-xs text-ink focus:border-rust focus:bg-white focus:outline-none"
-            />
-          </div>
-          <div>
-            <select
-              aria-label="Filter by body type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full rounded-xl border border-fog bg-bone/60 px-3 py-2 text-xs text-ink focus:border-rust focus:bg-white focus:outline-none"
-            >
-              <option value="">All types</option>
-              <option value="Hatchback">Hatchback</option>
-              <option value="Sedan">Sedan</option>
-              <option value="SUV">SUV</option>
-              <option value="MPV">MPV</option>
-              <option value="Minibus">Minibus</option>
-              <option value="Cargo Van">Cargo Van</option>
-            </select>
-          </div>
-          <div>
-            <select
-              aria-label="Filter by transmission"
-              value={transmissionFilter}
-              onChange={(e) => setTransmissionFilter(e.target.value)}
-              className="w-full rounded-xl border border-fog bg-bone/60 px-3 py-2 text-xs text-ink focus:border-rust focus:bg-white focus:outline-none"
-            >
-              <option value="">All transmissions</option>
-              <option value="Automatic">Automatic</option>
-              <option value="Manual">Manual</option>
-            </select>
-          </div>
-          <div>
-            <select
-              aria-label="Filter by fuel type"
-              value={fuelFilter}
-              onChange={(e) => setFuelFilter(e.target.value)}
-              className="w-full rounded-xl border border-fog bg-bone/60 px-3 py-2 text-xs text-ink focus:border-rust focus:bg-white focus:outline-none"
-            >
-              <option value="">All fuels</option>
-              <option value="Hybrid">Hybrid</option>
-              <option value="Petrol">Petrol</option>
-              <option value="Diesel">Diesel</option>
-              <option value="Electric">Electric</option>
-            </select>
-          </div>
-          <div>
-            <select
-              aria-label="Filter by minimum seats"
-              value={seatsFilter}
-              onChange={(e) => setSeatsFilter(e.target.value)}
-              className="w-full rounded-xl border border-fog bg-bone/60 px-3 py-2 text-xs text-ink focus:border-rust focus:bg-white focus:outline-none"
-            >
-              <option value="">Any seats</option>
-              <option value="5">5+ seats</option>
-              <option value="7">7+ seats</option>
-              <option value="8">8+ seats</option>
-              <option value="10">10+ seats</option>
-            </select>
-          </div>
+      <div className="grid gap-3 rounded-2xl border border-fog bg-white p-4 sm:grid-cols-2 lg:grid-cols-12 [&>div>button]:h-9 [&>div>button]:rounded-xl [&>div>button]:border-fog [&>div>button]:bg-[#FAFBFD]">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, slug, fuel…"
+          className="h-9 rounded-xl border border-fog bg-[#FAFBFD] px-3.5 text-xs text-ink focus:border-[#0E5468] focus:bg-white focus:outline-none lg:col-span-3"
+        />
+        <div className="lg:col-span-2">
+          <CustomDropdown
+            ariaLabel="Filter by branch"
+            value={branchFilter}
+            onChange={setBranchFilter}
+            options={branchOptions}
+            placeholder="All branches"
+          
+                    size="sm"
+                  />
         </div>
-
-        {hasFilters && (
-          <div className="flex items-center justify-between border-t border-fog/70 pt-2.5 text-xs">
-            <span className="text-stone">
-              Showing <strong className="text-ink">{displayedCategories.length}</strong> filtered
-              {tab === "active" ? " (drag-and-drop pauses while filtered)" : ""}
-            </span>
+        <div className="lg:col-span-2">
+          <CustomDropdown
+            ariaLabel="Filter by type"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={typeOptions}
+            placeholder="All types"
+          
+                    size="sm"
+                  />
+        </div>
+        <div className="lg:col-span-2">
+          <CustomDropdown
+            ariaLabel="Filter by fuel"
+            value={fuelFilter}
+            onChange={setFuelFilter}
+            options={fuelFilterOptions}
+            placeholder="All fuels"
+          
+                    size="sm"
+                  />
+        </div>
+        <div className="flex gap-2 lg:col-span-3">
+          <div className="flex-1 [&>div>button]:h-9 [&>div>button]:rounded-xl [&>div>button]:border-fog [&>div>button]:bg-[#FAFBFD]">
+            <CustomDropdown
+              ariaLabel="Filter by gear"
+              value={transmissionFilter}
+              onChange={setTransmissionFilter}
+              options={gearFilterOptions}
+              placeholder="Gear"
+            
+                    size="sm"
+                  />
+          </div>
+          <div className="w-28 [&>div>button]:h-9 [&>div>button]:rounded-xl [&>div>button]:border-fog [&>div>button]:bg-[#FAFBFD]">
+            <CustomDropdown
+              ariaLabel="Filter by seats"
+              value={seatsFilter}
+              onChange={setSeatsFilter}
+              options={SEATS_FILTER_OPTIONS}
+              placeholder="Seats"
+            
+                    size="sm"
+                  />
+          </div>
+          {hasFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="rounded-full border border-fog bg-bone px-3.5 py-1 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust"
+              className="rounded-xl border border-fog px-2.5 text-xs font-semibold text-stone hover:text-ink"
             >
-              Reset filters
+              Reset
             </button>
-          </div>
-        )}
-      </div>
-
-      {reorderNotice && (
-        <div
-          role="status"
-          className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900"
-        >
-          {reorderNotice}
+          )}
         </div>
-      )}
+      </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-900"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
         >
           {error}
         </div>
       )}
-
-      {showCreate && (
-        <form
-          onSubmit={handleCreate}
-          className="grid gap-4 rounded-3xl border border-bush/30 bg-white p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-4"
+      {notice && !error && (
+        <div
+          role="status"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800"
         >
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Category name
-            </label>
-            <input
-              name="name"
-              required
-              placeholder="e.g. TOYOTA COROLLA"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm uppercase text-ink"
-            />
-          </div>
-          <input type="hidden" name="tag" value="NONE" />
-          {tags.length > 0 && (
-            <div className="sm:col-span-2 lg:col-span-3" data-testid="CreateMultiTagPicker">
-              <span className="mb-1 block text-[10px] font-semibold uppercase text-stone">Category tags (multi-select)</span>
-              <div className="flex flex-wrap gap-2">
-                {tags.filter((t) => t.active).map((t) => (
-                  <label key={t.id} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fog bg-white px-3 py-1 text-xs font-medium text-ink">
-                    <input type="checkbox" name="tagIds" value={t.id} />
-                    <span>{t.label}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Slug
-            </label>
-            <input
-              name="slug"
-              placeholder="auto-generated if blank"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 font-mono text-xs text-ink"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Daily rate (NZD $)
-            </label>
-            <input
-              name="dailyRate"
-              type="number"
-              step="0.01"
-              min="1"
-              required
-              defaultValue="65.00"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Body / Vehicle type
-            </label>
-            <select
-              name="vehicleType"
-              defaultValue="Sedan"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
-            >
-              <option value="Hatchback">Hatchback</option>
-              <option value="Sedan">Sedan</option>
-              <option value="SUV">SUV</option>
-              <option value="MPV">MPV</option>
-              <option value="Minibus">Minibus</option>
-              <option value="Cargo Van">Cargo Van</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Seats
-            </label>
-            <input
-              name="seats"
-              type="number"
-              min="1"
-              max="30"
-              defaultValue="5"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Transmission
-            </label>
-            <select
-              name="transmission"
-              defaultValue="Automatic"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
-            >
-              <option value="Automatic">Automatic</option>
-              <option value="Manual">Manual</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Fuel type
-            </label>
-            <select
-              name="fuelType"
-              defaultValue="Hybrid"
-              className="w-full rounded-xl border border-fog bg-bone/50 px-3 py-2 text-sm text-ink"
-            >
-              <option value="Hybrid">Hybrid</option>
-              <option value="Petrol">Petrol</option>
-              <option value="Diesel">Diesel</option>
-              <option value="Electric">Electric</option>
-            </select>
-          </div>
-          <div className="min-w-0">
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-stone">
-              Fuel average (optional)
-            </label>
-            <input
-              type="text"
-              name="fuelAverage"
-              maxLength={40}
-              placeholder="e.g. 5.4 L/100km"
-              className="h-10 w-full min-w-0 rounded-xl border border-fog bg-white px-3 text-xs text-ink outline-none transition-colors focus:border-[#0B3048]"
-            />
-          </div>
-          <div className="flex min-w-0 items-end pb-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
-              <input
-                type="checkbox"
-                name="fiveStarSafety"
-                className="h-4 w-4 rounded border-fog text-[#0B3048] focus:ring-[#0B3048]"
-              />
-              <span>5-Star Safety Rating</span>
-            </label>
-          </div>
-
-          <CategoryMediaEditor
-            images={createImages}
-            coverImage={createCover}
-            onChange={(nextImgs, nextCov) => {
-              setCreateImages(nextImgs);
-              setCreateCover(nextCov);
-            }}
-            onError={setError}
-          />
-
-          <div className="flex flex-wrap items-center gap-4 pt-2 sm:col-span-2">
-            <OneWayCheckbox name="oneWayEligible" defaultChecked />
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink">
-              <input type="checkbox" name="active" defaultChecked className="accent-rust" />
-              Active in catalog
-            </label>
-          </div>
-          <div className="sm:col-span-3">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-stone">
-                Assigned Branches (required):
-              </span>
-              {locations.map((loc) => (
-                <label key={loc.id} className="inline-flex items-center gap-1.5 text-xs text-ink">
-                  <input type="checkbox" name="locationIds" value={loc.id} defaultChecked className="accent-rust" />
-                  <span>{loc.name}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-end justify-end sm:col-span-2">
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-full bg-bush px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-bush/90 disabled:opacity-50"
-            >
-              {pending ? "Creating…" : "Create category"}
-            </button>
-          </div>
-        </form>
+          {notice}
+        </div>
       )}
 
-      <div className="overflow-x-auto rounded-3xl border border-fog bg-white shadow-xs">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-fog bg-bone/80 text-[11px] font-semibold uppercase tracking-wider text-stone">
-            <tr>
-              <th className="p-3.5">Order</th>
-              <th className="p-3.5">Category</th>
-              <th className="p-3.5">Type & Specs</th>
-              <th className="p-3.5 text-center">Seats</th>
-              <th className="p-3.5 text-center">Vehicles</th>
-              <th className="p-3.5 text-right">Daily rate (NZD)</th>
-              <th className="p-3.5 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-fog/70">
-            {displayedCategories.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="p-8 text-center text-xs text-stone">
-                  No categories match the current tab and filter criteria.
-                </td>
+      <div className="overflow-hidden rounded-3xl border border-[#0B3048]/12 bg-white shadow-[0_14px_38px_-22px_rgba(11,48,72,0.28)]">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-[#0B3048]/10 bg-[#F4F7FA] text-[10px] font-bold uppercase tracking-[0.12em] text-[#0B3048]/65">
+                <th className="w-16 px-4 py-3.5">#</th>
+                <th className="px-4 py-3.5">Category</th>
+                <th className="px-4 py-3.5">Branches</th>
+                <th className="px-4 py-3.5">Specs</th>
+                <th className="px-4 py-3.5 text-center">Vehicles</th>
+                <th className="px-4 py-3.5 text-right">Daily rate</th>
+                <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
-            ) : (
-              displayedCategories.map((cat, idx) => {
-                const isEditing = editingId === cat.id;
-                const isDragOver = dragOverId === cat.id && draggedId !== cat.id;
-                const thumb = cat.coverImage ?? cat.images?.[0] ?? null;
+            </thead>
+            <tbody className="divide-y divide-[#0B3048]/8">
+              {displayedCategories.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-14 text-center">
+                    <p className="text-sm font-semibold text-[#0B3048]">
+                      No matching categories
+                    </p>
+                    <p className="mt-1 text-xs text-stone">
+                      Try clearing a filter or switching tabs.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                displayedCategories.map((cat, idx) => {
+                  const isDragOver = dragOverId === cat.id && draggedId !== cat.id;
+                  const thumb = cat.coverImage ?? cat.images?.[0] ?? null;
 
-                return isEditing ? (
-                  <tr key={cat.id} className="bg-bone/50">
-                    <td colSpan={7} className="p-4">
-                      <EditCategoryRowForm tags={tags} cat={cat}
-                        onCancel={() => setEditingId(null)}
-                        onSaved={() => {
-                          setEditingId(null);
-                          router.refresh();
-                        }}
-                        onError={setError}
-                        locations={locations}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  <tr
-                    key={cat.id}
-                    draggable={canDragRows && !pending}
-                    onDragStart={() => {
-                      if (!canDragRows) return;
-                      setError(null);
-                      setDraggedId(cat.id);
-                    }}
-                    onDragOver={(e) => {
-                      if (!draggedId || draggedId === cat.id) return;
-                      e.preventDefault();
-                      if (dragOverId !== cat.id) setDragOverId(cat.id);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      handleDropOnRow(cat.id);
-                    }}
-                    onDragEnd={() => {
-                      setDraggedId(null);
-                      setDragOverId(null);
-                    }}
-                    className={`transition-colors ${
-                      isDragOver
-                        ? "bg-rust/10 ring-1 ring-inset ring-rust/40"
-                        : "hover:bg-bone/30"
-                    } ${draggedId === cat.id ? "opacity-60" : ""}`}
-                  >
-                    <td className="p-3.5 price-mono text-xs text-stone">
-                      <div className="inline-flex items-center gap-1.5">
-                        {canDragRows && (
-                          <span
-                            title="Drag row to reorder"
-                            aria-label={`Drag ${cat.name} to reorder`}
-                            className="cursor-grab rounded-lg px-1 py-0.5 text-sm font-bold text-stone hover:bg-bone hover:text-ink active:cursor-grabbing"
+                  return (
+                    <tr
+                      key={cat.id}
+                      draggable={canDragRows && !pending}
+                      onDragStart={() => {
+                        if (!canDragRows) return;
+                        setError(null);
+                        setDraggedId(cat.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (!draggedId || draggedId === cat.id) return;
+                        e.preventDefault();
+                        if (dragOverId !== cat.id) setDragOverId(cat.id);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropOnRow(cat.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedId(null);
+                        setDragOverId(null);
+                      }}
+                      className={`group transition-colors duration-150 ${
+                        isDragOver
+                          ? "bg-[#0E5468]/10 ring-1 ring-inset ring-[#0E5468]/40"
+                          : "hover:bg-[#F8FAFC]"
+                      } ${draggedId === cat.id ? "opacity-50" : ""}`}
+                    >
+                      <td className="px-4 py-4 text-xs font-medium tabular-nums text-[#0B3048]/50">
+                        <div className="inline-flex items-center gap-1.5">
+                          {canDragRows && (
+                            <span
+                              title="Drag row to reorder"
+                              aria-label={`Drag ${cat.name} to reorder`}
+                              className="cursor-grab rounded-md px-1 py-0.5 text-sm leading-none text-[#0B3048]/35 transition-colors hover:bg-[#0B3048]/8 hover:text-[#0B3048] active:cursor-grabbing"
+                            >
+                              &#8942;&#8942;
+                            </span>
+                          )}
+                          <span>{idx + 1}</span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-3.5">
+                          {thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumb}
+                              alt={cat.name}
+                              className="h-12 w-[4.75rem] shrink-0 rounded-xl border border-[#0B3048]/10 bg-[#F4F7FA] object-cover shadow-2xs transition-transform duration-150 group-hover:scale-[1.03]"
+                            />
+                          ) : (
+                            <div className="flex h-12 w-[4.75rem] shrink-0 items-center justify-center rounded-xl border border-dashed border-[#0B3048]/20 bg-[#F4F7FA] text-[10px] font-medium text-[#0B3048]/45">
+                              No photo
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-display text-[13px] font-bold tracking-tight text-[#0B3048]">
+                              {cat.name}
+                            </p>
+                            <p className="mt-0.5 font-mono text-[11px] text-[#0B3048]/50">
+                              {cat.slug}
+                            </p>
+                            {(cat.tags ?? []).length > 0 && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                {(cat.tags ?? []).map((t) => (
+                                  <span
+                                    key={t.id}
+                                    style={{
+                                      backgroundColor: t.bgColor,
+                                      color: t.textColor,
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.06em] shadow-2xs"
+                                  >
+                                    <span className="h-1 w-1 rounded-full bg-current opacity-75" />
+                                    {t.label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(cat.branchNames ?? []).length > 0 ? (
+                            cat.branchNames!.map((branch) => (
+                              <span
+                                key={branch}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#0B3048]/15 bg-[#F4F7FA] px-2.5 py-1 text-[11px] font-semibold text-[#0B3048]"
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#0E5468]" />
+                                {branch}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                              Unassigned
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="rounded-lg bg-[#0B3048]/6 px-2 py-0.5 font-semibold text-[#0B3048]">
+                            {cat.vehicleType}
+                          </span>
+                          <span className="rounded-lg border border-[#0B3048]/10 bg-white px-2 py-0.5 font-medium text-[#0B3048]/75">
+                            {cat.seats} seats
+                          </span>
+                          <span className="rounded-lg border border-[#0B3048]/10 bg-white px-2 py-0.5 font-medium text-[#0B3048]/75">
+                            {cat.transmission}
+                          </span>
+                          <span className="rounded-lg border border-[#0B3048]/10 bg-white px-2 py-0.5 font-medium text-[#0B3048]/75">
+                            {cat.fuelType}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-4 text-center">
+                        {cat.vehicleCount > 0 ? (
+                          <Link
+                            href={`/admin/vehicles?category=${cat.slug}`}
+                            className="inline-flex h-7 min-w-8 items-center justify-center rounded-full bg-[#0B3048]/8 px-2.5 text-xs font-bold tabular-nums text-[#0B3048] transition-colors hover:bg-[#0B3048] hover:text-[#B9F12F]"
                           >
-                            &#8942;&#8942;
+                            {cat.vehicleCount}
+                          </Link>
+                        ) : (
+                          <span className="inline-flex h-7 min-w-8 items-center justify-center rounded-full bg-[#F4F7FA] px-2.5 text-xs font-medium tabular-nums text-[#0B3048]/40">
+                            0
                           </span>
                         )}
-                        <span>{idx + 1}</span>
-                      </div>
-                    </td>
-                    <td className="p-3.5">
-                      <div className="flex items-center gap-3">
-                        {thumb && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={thumb}
-                            alt={cat.name}
-                            className="h-10 w-16 shrink-0 rounded-lg border border-fog object-cover"
-                          />
-                        )}
-                        <div>
-                          <p className="font-semibold text-ink">{cat.name}</p>
-                          <p className="font-mono text-[11px] text-stone">{cat.slug}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-3.5 text-xs text-stone">
-                      <span className="font-medium text-ink">{cat.vehicleType}</span> ·{" "}
-                      {cat.transmission} · {cat.fuelType}
-                    </td>
-                    <td className="p-3.5 text-center price-mono text-xs text-ink">
-                      {cat.seats}
-                    </td>
-                    <td className="p-3.5 text-center text-xs">
-                      {cat.vehicleCount > 0 ? (
-                        <Link
-                          href={`/admin/vehicles?category=${cat.slug}`}
-                          className="inline-flex items-center rounded-full bg-bone px-2.5 py-0.5 font-semibold text-rust transition-colors hover:bg-rust hover:text-white"
-                        >
-                          {cat.vehicleCount}
-                        </Link>
-                      ) : (
-                        <span className="rounded-full bg-fog/70 px-2.5 py-0.5 text-xs font-medium text-stone">
-                          0
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4 text-right">
+                        <span className="font-display text-[13px] font-bold tabular-nums text-[#0B3048]">
+                          {formatNZD(cat.defaultDailyRate)}
                         </span>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap p-3.5 text-right price-mono text-xs font-semibold text-ink">
-                      {formatNZD(cat.defaultDailyRate)}
-                    </td>
-                    <td className="whitespace-nowrap p-3.5 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setError(null);
-                            setShowCreate(false);
-                            setEditingId(cat.id);
-                          }}
-                          className="rounded-full border border-fog bg-white px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-rust hover:text-rust"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setError(null);
-                            setDeleteTarget(cat);
-                          }}
-                          className="rounded-full border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 transition-colors hover:border-red-400 hover:bg-red-50"
-                        >
-                          Delete
-                        </button>
-                        <a
-                          href={`${(process.env.NEXT_PUBLIC_APP_URL || "https://rentzi.co.nz").replace(/\/$/, "")}/fleet/${cat.slug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-full border border-fog bg-bone px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-white"
-                        >
-                          View public &rarr;
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                        <span className="block text-[10px] font-medium text-[#0B3048]/45">
+                          per day
+                        </span>
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setError(null);
+                              setDrawer({ kind: "edit", category: cat });
+                            }}
+                            className="inline-flex h-8 items-center rounded-full bg-[#0B3048] px-3.5 text-[11px] font-bold text-[#B9F12F] shadow-2xs transition-all hover:opacity-90"
+                          >
+                            Edit
+                          </button>
+                          <a
+                            href={`${baseUrl}/fleet/${cat.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-8 items-center rounded-full border border-[#0B3048]/15 bg-white px-3 text-[11px] font-semibold text-[#0B3048] transition-colors hover:border-[#0B3048]/40 hover:bg-[#F4F7FA]"
+                          >
+                            View &rarr;
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setError(null);
+                              setDeleteTarget(cat);
+                            }}
+                            className="inline-flex h-8 items-center rounded-full border border-rose-200 bg-rose-50/70 px-3 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#0B3048]/10 bg-[#F4F7FA] px-5 py-3 text-xs text-[#0B3048]/70">
+          <span>
+            Showing <strong className="font-semibold text-[#0B3048] tabular-nums">{displayedCategories.length}</strong>{" "}
+            {displayedCategories.length === 1 ? "category" : "categories"} in{" "}
+            <span className="font-semibold text-[#0B3048]">{tab}</span>
+          </span>
+          <span className="tabular-nums">
+            Total vehicles:{" "}
+            <strong className="font-semibold text-[#0B3048]">
+              {displayedCategories.reduce((sum, c) => sum + (c.vehicleCount ?? 0), 0)}
+            </strong>
+          </span>
+        </div>
       </div>
-          <ConfirmDialog
+
+      {drawer.kind !== "closed" && (
+        <CategoryDrawer
+          mode={drawer}
+          tags={tags}
+          locations={locations}
+          onClose={() => setDrawer({ kind: "closed" })}
+          onSaved={(msg) => {
+            setDrawer({ kind: "closed" });
+            setNotice(msg);
+            router.refresh();
+          }}
+        />
+      )}
+
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete category?"
         message={
@@ -1230,7 +1467,6 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
         }
         confirmLabel="Delete"
         destructive
-
         pending={pending}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
@@ -1244,10 +1480,11 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
               setError(res.error);
               return;
             }
+            setNotice("Category deleted.");
             router.refresh();
           });
         }}
       />
-</div>
+    </div>
   );
 }

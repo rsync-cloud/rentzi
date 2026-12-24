@@ -7,7 +7,6 @@ import { requireRole } from "@/lib/auth/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { z } from "zod";
 import {
-  normalizeCategoryTag,
   normalizeHexColor,
   normalizeTagKey,
   pickContrastingTextColor,
@@ -34,7 +33,6 @@ const categorySchema = z.object({
   active: z.boolean(),
   images: z.array(z.string().min(1)).max(MAX_CATEGORY_IMAGES),
   coverImage: z.string().nullable().optional(),
-  tag: z.string().optional().default("NONE"),
   tagIds: z.array(z.string().min(1)).max(MAX_CATEGORY_TAGS).optional().default([]),
   locationIds: z.array(z.string().min(1)).min(1, "Select at least one branch location."),
   description: z.string().max(500).optional().nullable(),
@@ -97,11 +95,6 @@ async function syncCategoryTags(categoryId: string, tagIds: string[]) {
       })),
     });
   }
-
-  await prisma.vehicleCategory.update({
-    where: { id: categoryId },
-    data: { tag: validTags[0]?.key ?? "NONE" },
-  });
 
   return validTags;
 }
@@ -224,15 +217,6 @@ export async function updateCategoryTagAction(
     await prisma.vehicleCategoryTag.deleteMany({ where: { tagId } });
 
     for (const categoryId of uniqueCategoryIds) {
-      const remainingActive = await prisma.vehicleCategoryTag.findFirst({
-        where: { categoryId, tag: { active: true } },
-        orderBy: { sortOrder: "asc" },
-        include: { tag: { select: { key: true } } },
-      });
-      await prisma.vehicleCategory.update({
-        where: { id: categoryId },
-        data: { tag: remainingActive?.tag.key ?? "NONE" },
-      });
     }
   }
 
@@ -279,15 +263,6 @@ export async function deleteCategoryTagAction(
   });
   await prisma.categoryTag.delete({ where: { id: tagId } });
    for (const link of affectedLinks) {
-    const remaining = await prisma.vehicleCategoryTag.findFirst({
-      where: { categoryId: link.categoryId },
-      orderBy: { sortOrder: "asc" },
-      include: { tag: { select: { key: true } } },
-    });
-    await prisma.vehicleCategory.update({
-      where: { id: link.categoryId },
-      data: { tag: remaining?.tag.key ?? "NONE" },
-    });
   }
 
   await writeAuditLog({
@@ -315,7 +290,6 @@ export async function createCategoryAction(
   const d = {
     ...parsed.data,
     name: formatCategoryNameAllCaps(parsed.data.name),
-    tag: normalizeCategoryTag(parsed.data.tag),
   };
   const media = sanitizeMedia(d.images, d.coverImage);
 
@@ -346,7 +320,6 @@ export async function createCategoryAction(
       images: serializeStringArray(media.images),
       coverImage: media.coverImage,
       sortOrder: nextSort,
-      tag: d.tag,
       description: d.description || null,
     },
   });
@@ -387,7 +360,6 @@ export async function updateCategorySpecsAction(
   const d = {
     ...parsed.data,
     name: formatCategoryNameAllCaps(parsed.data.name),
-    tag: normalizeCategoryTag(parsed.data.tag),
   };
   const media = sanitizeMedia(d.images, d.coverImage);
 
@@ -421,7 +393,6 @@ export async function updateCategorySpecsAction(
       active: d.active,
       images: serializeStringArray(media.images),
       coverImage: media.coverImage,
-      tag: d.tag,
       description: d.description || null,
     },
   });

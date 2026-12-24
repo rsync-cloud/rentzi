@@ -76,7 +76,6 @@ export async function getCatalogCategories() {
       oneWayEligible: cat.oneWayEligible,
       sortOrder: cat.sortOrder,
       samplePhoto,
-      tag: cat.tag ?? "NONE",
       tags: (cat.categoryTags ?? []).map((ct: { tag: CategoryTagDTO }) => ({
         id: ct.tag.id,
         key: ct.tag.key,
