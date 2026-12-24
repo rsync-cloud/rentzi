@@ -69,6 +69,12 @@ export function VehicleArchiveButton({
     };
   }, [tooltipCoords, open]);
 
+  useEffect(() => {
+    return () => {
+      setTooltipCoords(null); // unmount cleanup
+    };
+  }, []);
+
   const actionLabel = archived ? "Unarchive" : "Archive";
   const tooltipTitle = archived
     ? "Restore vehicle from archive"
@@ -114,6 +120,7 @@ export function VehicleArchiveButton({
           type="button"
           onClick={() => {
             setError(null);
+            setTooltipCoords(null);
             setOpen(true);
           }}
           ref={triggerRef}
@@ -121,6 +128,7 @@ export function VehicleArchiveButton({
           onMouseLeave={hideTooltip}
           onFocus={showTooltip}
           onBlur={hideTooltip}
+          onPointerCancel={hideTooltip}
           aria-describedby={`archive-tip-${vehicleId}`}
           className={
             compact
