@@ -537,23 +537,8 @@ function EditCategoryRowForm({ cat, tags = [], locations = [], onCancel, onSaved
         onError={onError}
       />
 
-      <div className="flex items-center justify-end gap-2 sm:col-span-2 lg:col-span-4">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={pending}
-          className="rounded-full border border-fog bg-white px-3.5 py-1.5 text-xs font-semibold text-stone hover:text-ink"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={pending || !isDirty}
-          className="rounded-full bg-rust px-4 py-1.5 text-xs font-semibold text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Saving…" : "Save changes"}
-        </button>
-        <div className="sm:col-span-2 lg:col-span-3">
+
+      <div className="border-t border-fog/60 pt-3">
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone">
             Assigned Branches (required)
           </p>
@@ -578,6 +563,23 @@ function EditCategoryRowForm({ cat, tags = [], locations = [], onCancel, onSaved
             })}
           </div>
         </div>
+
+      <div className="flex items-center justify-end gap-2 sm:col-span-2 lg:col-span-4">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={pending}
+          className="rounded-full border border-fog bg-white px-3.5 py-1.5 text-xs font-semibold text-stone hover:text-ink"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={pending || !isDirty}
+          className="rounded-full bg-rust px-4 py-1.5 text-xs font-semibold text-white hover:bg-rust-dark disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {pending ? "Saving…" : "Save changes"}
+        </button>
       </div>
     </form>
   );
@@ -1092,6 +1094,7 @@ export function CategoryCatalogManager({ categories, tags = [], locations = [], 
                           router.refresh();
                         }}
                         onError={setError}
+                        locations={locations}
                       />
                     </td>
                   </tr>
