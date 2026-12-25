@@ -15,6 +15,14 @@ export type ReservationVehicle = {
   locationName: string;
   dailyRate: number;
   status: string;
+  transmission: string;
+  fuelType: string;
+  seats: number;
+  doors: number;
+  colour: string | null;
+  odometer: number;
+  wofExpiry: string | null;
+  regoExpiry: string | null;
 };
 
 export type ReservationItem = {
@@ -33,8 +41,10 @@ export type ReservationItem = {
   customerPhone: string | null;
   pickupLocationId: string;
   pickupLocationName: string;
+  pickupLocationPostcode: string | null;
   returnLocationId: string;
   returnLocationName: string;
+  returnLocationPostcode: string | null;
   pickupDateIso: string;
   returnDateIso: string;
   pickupDateLabel: string;
@@ -57,6 +67,21 @@ export type ReservationBlock = {
   endDateIso: string;
   reason: string;
 };
+
+const NZ_POSTCODE_BY_BRANCH: Record<string, string> = {
+  hamilton: "3200",
+  auckland: "0610",
+};
+
+export function resolveBranchPostcode(name: string | null | undefined, postalCode?: string | null): string | null {
+  if (postalCode && postalCode.trim()) return postalCode.trim();
+  if (!name) return null;
+  const lower = name.toLowerCase();
+  for (const [key, code] of Object.entries(NZ_POSTCODE_BY_BRANCH)) {
+    if (lower.includes(key)) return code;
+  }
+  return null;
+}
 
 function toNzIsoDate(d: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -154,6 +179,14 @@ export async function getReservationsData(args: {
     locationName: v.location.name,
     dailyRate: v.category.defaultDailyRate,
     status: v.status,
+    transmission: v.transmission,
+    fuelType: v.fuelType,
+    seats: v.seats,
+    doors: v.doors,
+    colour: v.colour,
+    odometer: v.odometer,
+    wofExpiry: v.wofExpiry ? v.wofExpiry.toISOString().slice(0, 10) : null,
+    regoExpiry: v.regoExpiry ? v.regoExpiry.toISOString().slice(0, 10) : null,
   }));
 
   const mappedReservations: ReservationItem[] = bookings.map((b) => {
@@ -195,8 +228,10 @@ export async function getReservationsData(args: {
       customerPhone: b.guestPhone ?? b.customer?.phone ?? null,
       pickupLocationId: b.pickupLocationId,
       pickupLocationName: b.pickupLocation.name,
+      pickupLocationPostcode: resolveBranchPostcode(b.pickupLocation.name, (b.pickupLocation as { postcode?: string | null }).postcode),
       returnLocationId: b.returnLocationId,
       returnLocationName: b.returnLocation.name,
+      returnLocationPostcode: resolveBranchPostcode(b.returnLocation.name, (b.returnLocation as { postcode?: string | null }).postcode),
       pickupDateIso: toNzIsoDate(b.pickupDate),
       returnDateIso: toNzIsoDate(b.returnDate),
       pickupDateLabel: fmtNZ(b.pickupDate),

@@ -18,6 +18,7 @@ export async function GET(
   const docType: BookingPdfDocType = allowedDocs.includes(rawDoc as BookingPdfDocType)
     ? (rawDoc as BookingPdfDocType)
     : "confirmation";
+  const wantInline = url.searchParams.get("inline") === "1";
 
   let authorized = false;
 
@@ -64,7 +65,7 @@ export async function GET(
     return new NextResponse(new Uint8Array(result.buffer), {
       headers: {
         "content-type": "application/pdf",
-        "content-disposition": `attachment; filename="${prefix}-${result.reference}.pdf"`,
+        "content-disposition": `${wantInline ? "inline" : "attachment"}; filename="${prefix}-${result.reference}.pdf"`,
         "cache-control": "private, no-store",
       },
     });

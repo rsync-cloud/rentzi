@@ -211,7 +211,7 @@ export function BookingActions({
       {canWrite && (
         <div className="space-y-2.5 rounded-2xl border border-fog bg-bone/50 p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-stone">
-            Email PDF Document
+            PDF Documents (View / Email)
           </p>
           <div className="flex flex-col gap-2">
             <CustomDropdown
@@ -222,6 +222,14 @@ export function BookingActions({
                 setDocType(v as "invoice" | "receipt" | "agreement" | "bond")
               }
             />
+            <a
+              href={`/api/bookings/${bookingId}/pdf?docType=${docType}&inline=1`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#0B3048]/20 bg-white px-3 text-xs font-semibold text-[#0B3048] transition-colors hover:bg-[#F4F7FA]"
+            >
+              View PDF ↗
+            </a>
             <button
               type="button"
               disabled={docSending || pending}

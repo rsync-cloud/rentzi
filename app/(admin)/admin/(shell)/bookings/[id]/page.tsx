@@ -60,6 +60,9 @@ export default async function BookingDetailPage({
     },
   });
   if (!booking) notFound();
+  const insuranceTier = booking.insuranceTierId
+    ? await prisma.insuranceTier.findUnique({ where: { id: booking.insuranceTierId }, select: { name: true } })
+    : null;
   const [cancellationPolicy, categories] = await Promise.all([
     getCancellationPolicy(),
     prisma.vehicleCategory.findMany({
@@ -92,7 +95,7 @@ export default async function BookingDetailPage({
   const isOverdue = booking.status === "Hired" && booking.returnDate < new Date();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Link
         href="/admin/bookings"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone transition-colors hover:text-ink"
@@ -452,7 +455,7 @@ export default async function BookingDetailPage({
           <Section title="PRICE BREAKDOWN & PAYMENT STATUS">
             <div className="space-y-2 text-sm">
               <Line
-                label={`Base rate x ${days} day${days === 1 ? "" : "s"}`}
+                label={`Base rate (${formatNZD(Math.round(booking.baseAmount / Math.max(1, days)))}/day × ${days} day${days === 1 ? "" : "s"})`}
                 amount={booking.baseAmount}
               />
               {booking.appliedDiscountAmount > 0 && booking.appliedDiscountLabel && (
@@ -487,7 +490,10 @@ export default async function BookingDetailPage({
                 </div>
               )}
               {booking.insuranceAmount > 0 && (
-                <Line label="Insurance" amount={booking.insuranceAmount} />
+                <Line
+    label={insuranceTier?.name ? `Insurance (${insuranceTier.name})` : "Insurance"}
+    amount={booking.insuranceAmount}
+  />
               )}
               {booking.oneWayFee > 0 && <Line label="One-way fee" amount={booking.oneWayFee} />}
               {booking.outOfHoursFee > 0 && (

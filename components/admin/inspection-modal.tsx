@@ -63,6 +63,11 @@ export function InspectionModal({
 
   const [odometer, setOdometer] = useState(defaultOdometer);
   const [fuelLevel, setFuelLevel] = useState<FuelLevel>(defaultFuel);
+  const [actualTimestamp, setActualTimestamp] = useState(() => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
   const [notes, setNotes] = useState("");
   const [photoPaths, setPhotoPaths] = useState<string[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<{ path: string; signedReadUrl: string | null }[]>([]);
@@ -85,7 +90,7 @@ export function InspectionModal({
       : 0;
   const hoursPastDue =
     mode === "return"
-      ? Math.max(0, hoursLate(new Date(returnDateIso), new Date()))
+      ? Math.max(0, hoursLate(new Date(returnDateIso), actualTimestamp ? new Date(actualTimestamp) : new Date()))
       : 0;
   const lateDays = suggestedLateDays(hoursPastDue);
 
@@ -143,7 +148,7 @@ export function InspectionModal({
         bookingId,
         odometer: odometerNum,
         fuelLevel,
-        notes: notes.trim() || undefined,
+        notes: [actualTimestamp ? `[Actual ${mode === "pickup" ? "pickup" : "return"}: ${actualTimestamp.replace("T", " ")}]` : "", notes.trim()].filter(Boolean).join(" ") || undefined,
         photoPaths,
       };
       const res =
@@ -306,7 +311,18 @@ export function InspectionModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-stone">
+            <div className="space-y-1">
+            <label className="block text-xs font-medium text-ink">
+              Actual {mode === "pickup" ? "pickup" : "return"} date &amp; time <span className="font-normal text-stone">(internal audit)</span>
+            </label>
+            <input
+              type="datetime-local"
+              value={actualTimestamp}
+              onChange={(e) => setActualTimestamp(e.target.value)}
+              className="h-9 w-full rounded-xl border border-fog bg-white px-3 text-sm text-ink focus:border-ink focus:outline-none"
+            />
+          </div>
+          <label className="mb-1.5 block text-xs font-semibold text-stone">
               Notes <span className="text-stone/70">(optional)</span>
             </label>
             <textarea

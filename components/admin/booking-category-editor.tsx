@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatNZD } from "@/lib/format";
-import { updateBookingCategoryAndSendInvoice } from "@/app/(admin)/admin/(shell)/bookings/actions";
+import { updateBookingCategory } from "@/app/(admin)/admin/(shell)/bookings/actions";
 
 export type CategoryOption = {
   id: string;
@@ -73,10 +73,7 @@ export function BookingCategoryEditor({
     }
 
     startTransition(async () => {
-      const result = await updateBookingCategoryAndSendInvoice({
-        bookingId,
-        newCategoryId: selectedCategoryId,
-      });
+      const result = await updateBookingCategory({ bookingId, newCategoryId: selectedCategoryId });
       if (!result.ok) {
         setFeedback({
           type: "error",
@@ -87,9 +84,7 @@ export function BookingCategoryEditor({
 
       setFeedback({
         type: "success",
-        message: result.emailSent
-          ? "Category updated, rates recalculated, and updated PDF invoice emailed to customer."
-          : "Category updated and rates recalculated (no customer email in records).",
+        message: "Category updated. Review pricing/extras before sending an invoice.",
       });
       router.refresh();
     });
@@ -102,7 +97,7 @@ export function BookingCategoryEditor({
         Update booked category
       </h2>
       <p className="mt-1 text-xs text-stone">
-        Current: <strong className="text-ink">{currentCategoryName}</strong>. Switching categories recalculates rental rates and emails a new PDF invoice.
+        Current: <strong className="text-ink">{currentCategoryName}</strong>. Switching categories updates the rate estimate without emailing an invoice. Review extras and overrides first, then send the invoice separately.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-3">
@@ -170,10 +165,10 @@ export function BookingCategoryEditor({
           className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-rust px-4 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-rust-dark disabled:opacity-50"
         >
           {isPending
-            ? "Updating & sending invoice..."
+            ? "Updating category..."
             : isSameCategory
               ? "Category already selected"
-              : "Update category & send invoice"}
+              : "Update category"}
         </button>
 
         {feedback && (

@@ -12,7 +12,7 @@ import { createSignedR2ReadUrl, createSignedR2UploadUrl, extractR2KeyFromStoredV
 import { isFuelLevel } from "@/lib/booking-inspection";
 import { z } from "zod";
 import { nzDateTimeToUtc } from "@/lib/nz-time";
-import { getMaxBookingWindowDays } from "@/lib/settings";
+import {getMaxBookingWindowDays, getGstRate} from "@/lib/settings";
 import { findBookingConflict } from "@/lib/booking-conflicts";
 import { computePricing } from "@/lib/pricing";
 import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmation";
@@ -206,6 +206,22 @@ export async function markBookingClosed(bookingId: string): Promise<{ ok: true }
   if (!booking) return { ok: false, error: "Booking not found." };
   if (booking.status !== "Returned") {
     return { ok: false, error: `Booking is ${booking.status}, not Returned.` };
+  }
+
+  const bookingWithRefunds = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: { totalAmount: true, paidAmount: true, refunds: { select: { amount: true } } },
+  });
+  if (bookingWithRefunds) {
+    const refunded = bookingWithRefunds.refunds.reduce((s, r) => s + r.amount, 0);
+    const netPaid = Math.max(0, bookingWithRefunds.paidAmount - refunded);
+    const balanceDue = bookingWithRefunds.totalAmount - netPaid;
+    if (balanceDue > 0) {
+      return {
+        ok: false,
+        error: `Cannot close booking with an outstanding balance of NZD ${(balanceDue / 100).toFixed(2)}. Collect or settle the balance first.`,
+      };
+    }
   }
 
   await prisma.booking.update({
@@ -609,8 +625,23 @@ export async function extendBooking(input: {
     now: new Date(),
   });
 
+  const msPerDay = 86_400_000;
+  const originalDays = Math.max(1, Math.ceil((booking.returnDate.getTime() - booking.pickupDate.getTime()) / msPerDay));
+  const extendedDays = Math.max(1, Math.ceil((newReturnUtc.getTime() - booking.pickupDate.getTime()) / msPerDay));
+  const incrementalDays = Math.max(1, extendedDays - originalDays);
+  const extensionDailyRate = booking.vehicle.category.defaultDailyRate;
+  const incrementalBase = extensionDailyRate * incrementalDays;
+  const perDayInsurance = booking.insuranceTierId
+    ? Math.round((booking.insuranceAmount || 0) / originalDays)
+    : 0;
+  const incrementalInsurance = perDayInsurance * incrementalDays;
+  const incrementalSubtotal = incrementalBase + incrementalInsurance;
+  const gstRate = await getGstRate();
+  const incrementalGst = Math.round((incrementalSubtotal * gstRate) / (1 + gstRate));
+  const incrementalTotal = incrementalSubtotal + incrementalGst;
+
   const oldTotal = booking.totalAmount;
-  const newTotal = pricing.total;
+  const newTotal = oldTotal + incrementalTotal;
   const additionalCharge = newTotal - oldTotal;
 
   await prisma.booking.update({
@@ -618,18 +649,10 @@ export async function extendBooking(input: {
     data: {
       returnDate: newReturnUtc,
       returnTime: d.newReturnTime,
-      baseAmount: pricing.baseAmount,
-      lengthDiscount: pricing.lengthDiscount,
-      promoDiscount: pricing.promoDiscount,
-      appliedDiscountKind: pricing.appliedDiscountKind,
-      appliedDiscountLabel: pricing.appliedDiscountLabel,
-      appliedDiscountAmount: pricing.appliedDiscountAmount,
-      extrasAmount: pricing.extrasAmount,
-      insuranceAmount: pricing.insuranceAmount,
-      oneWayFee: pricing.oneWayFee,
-      outOfHoursFee: pricing.outOfHoursFee,
-      gstAmount: pricing.gstAmount,
-      totalAmount: pricing.total,
+      baseAmount: booking.baseAmount + incrementalBase,
+      insuranceAmount: booking.insuranceAmount + incrementalInsurance,
+      gstAmount: booking.gstAmount + incrementalGst,
+      totalAmount: newTotal,
     },
   });
 
@@ -961,4 +984,51 @@ export async function updateBookingCategoryAndSendInvoice(input: {
   revalidatePath("/account/bookings");
 
   return { ok: true, emailSent };
+}
+
+export async function updateBookingCategory(input: {
+  bookingId: string;
+  newCategoryId: string;
+}): Promise<{ ok: true; totalAmount: number } | { ok: false; error: string }> {
+  const auth = await requireWrite();
+  if (!auth.ok) return { ok: false, error: "Unauthorized." };
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: input.bookingId },
+    include: { pickupLocation: true, returnLocation: true, items: true },
+  });
+  if (!booking) return { ok: false, error: "Booking not found." };
+  if (booking.status === "Closed" || booking.status === "Cancelled") {
+    return { ok: false, error: `Cannot change category on a ${booking.status} booking.` };
+  }
+
+  const targetCategory = await prisma.vehicleCategory.findUnique({ where: { id: input.newCategoryId } });
+  if (!targetCategory) return { ok: false, error: "Target category not found." };
+
+  const days = Math.max(1, Math.ceil((booking.returnDate.getTime() - booking.pickupDate.getTime()) / 86_400_000));
+  const nextBase = targetCategory.defaultDailyRate * days;
+  const delta = nextBase - booking.baseAmount;
+  const nextTotal = Math.max(0, booking.totalAmount + delta);
+
+  await prisma.booking.update({
+    where: { id: booking.id },
+    data: {
+      categoryId: targetCategory.id,
+      baseAmount: nextBase,
+      totalAmount: nextTotal,
+    },
+  });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    action: "booking.category_updated",
+    entity: "Booking",
+    entityId: booking.id,
+    before: { categoryId: booking.categoryId, totalAmount: booking.totalAmount },
+    after: { categoryId: targetCategory.id, totalAmount: nextTotal },
+  });
+
+  revalidatePath(`/admin/bookings/${booking.id}`);
+  revalidatePath("/admin/reservations");
+  return { ok: true, totalAmount: nextTotal };
 }
