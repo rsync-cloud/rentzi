@@ -346,6 +346,20 @@ model Booking {
   cancellationReason   String?
   cancelledAt          DateTime?
   closedAt             DateTime?
+  originalVehicleId    String?
+  originalDailyRate    Int?
+  originalBaseAmount   Int?
+  priceOverrideEnabled Boolean    @default(false)
+  priceOverrideReason  String?
+  priceOverriddenAt    DateTime?
+  priceOverriddenBy    String?
+  driverAddress String?
+  driverDob String?
+  driverLicenceNumber String?
+  driverLicenceCountry String?
+  driverLicenceExpiry String?
+  customPriceJson      String?
+  additionalDriversJson String?
   guestName            String?
   guestEmail           String?
   guestPhone           String?

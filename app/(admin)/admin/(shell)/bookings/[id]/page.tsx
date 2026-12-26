@@ -7,6 +7,13 @@ import { prisma } from "@/lib/prisma";
 import { formatNZD } from "@/lib/format";
 import { fmtNZ, fmtNZTime } from "@/lib/nz-time";
 import { BookingActions } from "@/components/admin/booking-actions";
+import { SuperAdminBookingEditor } from "@/components/admin/super-admin-booking-editor";
+import { PickupCountdown } from "@/components/admin/pickup-countdown";
+import { PriceBreakdownInspectorButton } from "@/components/admin/price-breakdown-inspector";
+import { ReservationDatesInspectorButton } from "@/components/admin/reservation-dates-inspector";
+import { VehicleCategoryInspectorButton } from "@/components/admin/vehicle-category-inspector";
+import { VehicleInspectorButton } from "@/components/admin/vehicle-inspector-button";
+import { DriverInspectorButton, type DriverFormEntry } from "@/components/admin/driver-inspector-button";
 import { BookingNotesEditor } from "@/components/admin/booking-notes-editor";
 import { BookingCategoryEditor } from "@/components/admin/booking-category-editor";
 import { InspectionPhotoGallery } from "@/components/admin/inspection-photo-lightbox";
@@ -63,11 +70,27 @@ export default async function BookingDetailPage({
   const insuranceTier = booking.insuranceTierId
     ? await prisma.insuranceTier.findUnique({ where: { id: booking.insuranceTierId }, select: { name: true } })
     : null;
-  const [cancellationPolicy, categories] = await Promise.all([
+  const [cancellationPolicy, categories, vehicles, extras, insuranceTiers, locations] = await Promise.all([
     getCancellationPolicy(),
     prisma.vehicleCategory.findMany({
       orderBy: { name: "asc" },
       select: { id: true, name: true, defaultDailyRate: true },
+    }),
+    prisma.vehicle.findMany({
+      orderBy: [{ rego: "asc" }],
+      select: { id: true, rego: true, make: true, model: true, categoryId: true, category: { select: { defaultDailyRate: true } } },
+    }),
+    prisma.extra.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, pricePerDay: true, flatPrice: true },
+    }),
+    prisma.insuranceTier.findMany({
+      orderBy: { pricePerDay: "asc" },
+      select: { id: true, name: true, pricePerDay: true },
+    }),
+    prisma.location.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
     }),
   ]);
 
@@ -88,6 +111,84 @@ export default async function BookingDetailPage({
   const alreadyRefunded = booking.refunds.reduce((sum, r) => sum + r.amount, 0);
   const refundableAmount = booking.paidAmount - alreadyRefunded;
 
+  let parsedCustomPrice: { name: string; amountCents: number } | null = null;
+  if (booking.customPriceJson) {
+    try {
+      const raw = JSON.parse(booking.customPriceJson) as { name?: unknown; amountCents?: unknown };
+      const name = typeof raw?.name === "string" ? raw.name.trim() : "";
+      const amountCents =
+        typeof raw?.amountCents === "number" && Number.isFinite(raw.amountCents)
+          ? Math.round(raw.amountCents)
+          : 0;
+      if (name && amountCents > 0) parsedCustomPrice = { name, amountCents };
+    } catch {}
+  }
+  const activeNeighbors = vehicles.length
+    ? await prisma.booking.findMany({
+        where: {
+          vehicleId: { in: vehicles.map((v) => v.id) },
+          id: { not: booking.id },
+          status: { notIn: ["Cancelled"] },
+        },
+        select: { vehicleId: true, pickupDate: true, returnDate: true },
+      })
+    : [];
+  const lastDropByVehicle = new Map<string, Date>();
+  const nextPickupByVehicle = new Map<string, Date>();
+  for (const nb of activeNeighbors) {
+    if (!nb.vehicleId) continue;
+    if (nb.returnDate <= booking.pickupDate) {
+      const prev = lastDropByVehicle.get(nb.vehicleId);
+      if (!prev || nb.returnDate > prev) lastDropByVehicle.set(nb.vehicleId, nb.returnDate);
+    }
+    if (nb.pickupDate >= booking.returnDate) {
+      const prev = nextPickupByVehicle.get(nb.vehicleId);
+      if (!prev || nb.pickupDate < prev) nextPickupByVehicle.set(nb.vehicleId, nb.pickupDate);
+    }
+  }
+  let parsedAdditionalDrivers: DriverFormEntry[] = [];
+  const rawDriversJson = (booking as { additionalDriversJson?: string | null }).additionalDriversJson;
+  if (rawDriversJson) {
+    try {
+      const parsed = JSON.parse(rawDriversJson);
+      if (Array.isArray(parsed)) {
+        parsedAdditionalDrivers = parsed
+          .filter((d) => d && typeof d === "object")
+          .map((d) => ({
+            fullName: String((d as Record<string, unknown>).fullName ?? ""),
+            email: String((d as Record<string, unknown>).email ?? ""),
+            phone: String((d as Record<string, unknown>).phone ?? ""),
+            address: String((d as Record<string, unknown>).address ?? ""),
+            dateOfBirth: String((d as Record<string, unknown>).dateOfBirth ?? ""),
+            licenceNumber: String((d as Record<string, unknown>).licenceNumber ?? ""),
+            licenceCountry: String((d as Record<string, unknown>).licenceCountry ?? "New Zealand"),
+            licenceExpiry: String((d as Record<string, unknown>).licenceExpiry ?? ""),
+          }));
+      }
+    } catch {}
+  }
+  const legacyDriver2 = (booking as { driver2Json?: Record<string, unknown> | null }).driver2Json;
+  const effectiveAdditionalDrivers: DriverFormEntry[] =
+    parsedAdditionalDrivers.length > 0
+      ? parsedAdditionalDrivers
+      : legacyDriver2 && typeof legacyDriver2 === "object"
+        ? [
+            {
+              fullName: String(
+                legacyDriver2.fullName ??
+                  [legacyDriver2.firstName, legacyDriver2.lastName].filter(Boolean).join(" ") ??
+                  "",
+              ),
+              email: String(legacyDriver2.email ?? ""),
+              phone: String(legacyDriver2.phone ?? ""),
+              address: String(legacyDriver2.address ?? ""),
+              dateOfBirth: String(legacyDriver2.dateOfBirth ?? ""),
+              licenceNumber: String(legacyDriver2.licenceNumber ?? ""),
+              licenceCountry: String(legacyDriver2.licenceCountry ?? "New Zealand"),
+              licenceExpiry: String(legacyDriver2.licenceExpiry ?? ""),
+            },
+          ].filter((d) => d.fullName.trim().length > 0)
+        : [];
   const days = Math.max(
     1,
     Math.ceil((booking.returnDate.getTime() - booking.pickupDate.getTime()) / 86_400_000),
@@ -280,8 +381,22 @@ export default async function BookingDetailPage({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          <Section title="CUSTOMER">
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <Section
+            title="CUSTOMER"
+            action={
+              booking.customerId ? (
+                <Link
+                  href={`/admin/customers/${booking.customerId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex !h-7 !min-h-7 items-center justify-center whitespace-nowrap !rounded-lg bg-[#0B3048] !px-3 !py-0 text-xs font-semibold leading-none text-[#B9F12F] transition-colors hover:bg-[#0E5468] disabled:opacity-60"
+                >
+                  View customer &rarr;
+                </Link>
+              ) : null
+            }
+          >
+            <dl className="grid min-w-0 gap-2 text-xs sm:grid-cols-3 sm:text-sm">
               <Row
                 label="Name"
                 value={
@@ -292,35 +407,36 @@ export default async function BookingDetailPage({
               />
               <Row label="Email" value={booking.guestEmail ?? "-"} />
               <Row label="Phone" value={booking.guestPhone ?? "-"} />
-              {booking.customerId && (
-                <Row
-                  label="Account"
-                  value={
-                    <Link
-                      href={`/admin/customers/${booking.customerId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-[#0B3048] hover:underline"
-                    >
-                      View customer &rarr;
-                    </Link>
-                  }
-                />
-              )}
             </dl>
           </Section>
 
-          <Section title="DRIVERS">
+          <Section title="DRIVERS" action={<DriverInspectorButton
+      role={auth.role}
+      status={booking.status}
+      bookingId={booking.id}
+      updatedAtIso={booking.updatedAt.toISOString()}
+      initialPrimaryDriver={{
+        fullName: driver?.fullName || [driver?.firstName, driver?.lastName].filter(Boolean).join(" ") || booking.guestName || "",
+        email: driver?.email || booking.guestEmail || "",
+        phone: driver?.phone || booking.guestPhone || "",
+        address: String((driver as Record<string, unknown> | null)?.address ?? (booking as Record<string, unknown>).driverAddress ?? ""),
+        dateOfBirth: String((driver as Record<string, unknown> | null)?.dateOfBirth ?? (booking as Record<string, unknown>).driverDob ?? ""),
+        licenceNumber: String((driver as Record<string, unknown> | null)?.licenceNumber ?? (booking as Record<string, unknown>).driverLicenceNumber ?? ""),
+        licenceCountry: String((driver as Record<string, unknown> | null)?.licenceCountry ?? (booking as Record<string, unknown>).driverLicenceCountry ?? "New Zealand"),
+        licenceExpiry: String((driver as Record<string, unknown> | null)?.licenceExpiry ?? (booking as Record<string, unknown>).driverLicenceExpiry ?? ""),
+      }}
+      initialAdditionalDrivers={effectiveAdditionalDrivers}
+      label="Update Drivers"
+    />}>
             {driver?.firstName || driver?.fullName ? (
-              <details open className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_20px_-14px_rgba(11,48,72,0.22)]">
+              <details className="group rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                   <span className="eyebrow text-[#0B3048]">PRIMARY DRIVER</span>
-                  <svg className="h-4 w-4 text-[#0B3048] transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-                  </svg>
+                  <span className="rounded-lg bg-[#0B3048] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0E5468] group-open:hidden">View</span>
+                  <span className="hidden rounded-lg bg-[#0B3048] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0E5468] group-open:inline">Hide</span>
                 </summary>
-                <div className="mt-3">
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div className="mt-2">
+                <dl className="grid min-w-0 gap-1.5 text-xs sm:grid-cols-3">
                   <Row
                     label="Name"
                     value={`${driver.firstName ?? ""} ${driver.lastName ?? ""}`.trim() || driver.fullName || "-"}
@@ -356,17 +472,15 @@ export default async function BookingDetailPage({
                   {rawExtra.map((ex, idx) => (
                     <details
                       key={idx}
-                      open
-                      className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_20px_-14px_rgba(11,48,72,0.22)]"
+                      className="group rounded-xl border border-slate-200 bg-white p-3 shadow-2xs"
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                         <span className="eyebrow text-[#0B3048]">ADDITIONAL DRIVER {idx + 1}</span>
-                        <svg className="h-4 w-4 text-[#0B3048] transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-                        </svg>
+                        <span className="rounded-lg bg-[#0B3048] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0E5468] group-open:hidden">View</span>
+                        <span className="hidden rounded-lg bg-[#0B3048] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0E5468] group-open:inline">Hide</span>
                       </summary>
-                      <div className="mt-3">
-                      <dl className="grid gap-2.5 text-sm sm:grid-cols-2">
+                      <div className="mt-2">
+                      <dl className="grid min-w-0 gap-1.5 text-xs sm:grid-cols-3">
                         <Row
                           label="Name"
                           value={`${ex.firstName ?? ""} ${ex.lastName ?? ""}`.trim() || ex.fullName || "-"}
@@ -384,75 +498,183 @@ export default async function BookingDetailPage({
                 </div>
               );
             })()}
-          </Section>
-
-          <Section title="VEHICLE">
-            {booking.vehicle ? (
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <Row
-                  label="Vehicle"
-                  value={`${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.year})`}
-                />
-                <Row label="Rego" value={<span className="price-mono font-semibold">{booking.vehicle.rego}</span>} />
-                <Row label="Category" value={booking.vehicle.category.name} />
-                <Row
-                  label="Link"
-                  value={
-                    <Link
-                      href={`/admin/vehicles/${booking.vehicle.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-[#0B3048] hover:underline"
+          
+              {effectiveAdditionalDrivers.length > 0 && (
+                <div className="mt-3 space-y-2.5">
+                  {effectiveAdditionalDrivers.map((extra, idx) => (
+                    <details
+                      key={`${extra.fullName}-${idx}`}
+                      open
+                      className="group rounded-xl border border-slate-200 bg-white p-3 shadow-2xs"
                     >
-                      View vehicle &rarr;
-                    </Link>
-                  }
-                />
-              </dl>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
-                <span>Unallocated - no specific fleet vehicle assigned yet.</span>
-                <a
-                  href="/admin/bookings?filter=unallocated"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg bg-[#0B3048] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0E5468]"
-                >
-                  Allocate Vehicle
-                </a>
-              </div>
-            )}
-            {booking.vehicle && (
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  disabled
-                  className="cursor-not-allowed rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400"
-                >
-                  Allocate Vehicle
-                </button>
-              </div>
-            )}
-          </Section>
-
-          <Section title="DATES & LOCATIONS">
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <Row
-                label="Pickup"
-                value={`${fmtNZ(booking.pickupDate)} at ${fmtNZTime(booking.pickupDate)}`}
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                        <span className="eyebrow text-[#0B3048]">ADDITIONAL DRIVER #{idx + 1}</span>
+                        <span className="text-xs font-semibold text-stone group-open:hidden">View</span>
+                        <span className="hidden text-xs font-semibold text-stone group-open:inline">Hide</span>
+                      </summary>
+                      <dl className="mt-2.5 grid gap-2 border-t border-slate-100 pt-2.5 text-xs sm:grid-cols-2">
+                        <Row label="Full name" value={extra.fullName || "-"} />
+                        <Row label="Email" value={extra.email || "-"} />
+                        <Row label="Phone" value={extra.phone || "-"} />
+                        <Row label="Address" value={extra.address || "-"} />
+                        <Row label="Date of birth" value={extra.dateOfBirth || "-"} />
+                        <Row label="Licence no." value={extra.licenceNumber || "-"} />
+                        <Row label="Country" value={extra.licenceCountry || "-"} />
+                        <Row label="Licence expiry" value={extra.licenceExpiry || "-"} />
+                      </dl>
+                    </details>
+                  ))}
+                </div>
+              )}
+</Section>
+          <Section
+            title="VEHICLE & CATEGORY"
+            action={
+              <VehicleCategoryInspectorButton
+                role={auth.role}
+                status={booking.status}
+                bookingId={booking.id}
+                updatedAtIso={booking.updatedAt.toISOString()}
+                rentalDays={days}
+                categoryId={booking.categoryId}
+                vehicleId={booking.vehicleId}
+                baseAmount={booking.baseAmount}
+                totalAmount={booking.totalAmount}
+                priceOverrideEnabled={booking.priceOverrideEnabled}
+                categories={categories}
+                vehicles={vehicles.map((v) => {
+                  const ld = lastDropByVehicle.get(v.id);
+                  const np = nextPickupByVehicle.get(v.id);
+                  return {
+                    id: v.id,
+                    label: `${v.rego} · ${v.make} ${v.model}`,
+                    categoryId: v.categoryId,
+                    dailyRate: v.category.defaultDailyRate,
+                    lastDropLabel: ld ? `${fmtNZ(ld)} ${fmtNZTime(ld)}` : "—",
+                    nextPickupLabel: np ? `${fmtNZ(np)} ${fmtNZTime(np)}` : "—",
+                  };
+                })}
+                triggerLabel={booking.vehicle ? "Edit" : "Allocate Vehicle"}
               />
-              <Row label="Pickup location" value={booking.pickupLocation.name} />
+            }
+          >
+            <dl className="grid min-w-0 gap-2 text-xs sm:grid-cols-3 sm:text-sm">
               <Row
-                label="Return"
-                value={`${fmtNZ(booking.returnDate)} at ${fmtNZTime(booking.returnDate)}`}
+                label="Booked category"
+                value={`${booking.category.name} (${formatNZD(booking.category.defaultDailyRate)}/day)`}
               />
-              <Row label="Return location" value={booking.returnLocation.name} />
-              <Row label="Duration" value={`${days} day${days === 1 ? "" : "s"}`} />
-              <Row label="Source" value={booking.source} />
+              <Row
+                label="Assigned vehicle"
+                value={
+                  booking.vehicle
+                    ? `${booking.vehicle.rego} · ${booking.vehicle.make} ${booking.vehicle.model} (${formatNZD(booking.category.defaultDailyRate)}/day)`
+                    : "Unallocated"
+                }
+              />
+              <Row
+                label="Inspector"
+                value={
+                  booking.vehicle ? (
+                    <VehicleInspectorButton
+                      label="View Vehicle"
+                      vehicle={{
+                        id: booking.vehicle.id,
+                        rego: booking.vehicle.rego,
+                        make: booking.vehicle.make,
+                        model: booking.vehicle.model,
+                        year: booking.vehicle.year,
+                        categoryName: booking.vehicle.category?.name ?? booking.category.name,
+                        dailyRate: booking.category.defaultDailyRate,
+                        locationName: booking.pickupLocation.name,
+                        status: booking.vehicle.status,
+                        transmission: booking.vehicle.transmission,
+                        fuelType: booking.vehicle.fuelType,
+                        seats: booking.vehicle.seats,
+                        doors: booking.vehicle.doors,
+                        odometer: booking.vehicle.odometer,
+                        wofExpiry: booking.vehicle.wofExpiry ? booking.vehicle.wofExpiry.toISOString().slice(0, 10) : null,
+                        regoExpiry: booking.vehicle.regoExpiry ? booking.vehicle.regoExpiry.toISOString().slice(0, 10) : null,
+                        colour: booking.vehicle.colour,
+                        vin: booking.vehicle.vin,
+                        fuelLevel: booking.vehicle.fuelLevel,
+                        serviceDueDate: booking.vehicle.serviceDueDate ? booking.vehicle.serviceDueDate.toISOString().slice(0, 10) : null,
+                        internalNotes: booking.vehicle.internalNotes,
+                      }}
+                    />
+                  ) : (
+                    "-"
+                  )
+                }
+              />
             </dl>
           </Section>
+<Section
+            title="DATES & LOCATIONS"
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <PickupCountdown pickupDateIso={booking.pickupDate.toISOString()} />
+                <ReservationDatesInspectorButton
+                  role={auth.role}
+                  status={booking.status}
+                  bookingId={booking.id}
+                  updatedAtIso={booking.updatedAt.toISOString()}
+                  pickupDateIso={booking.pickupDate.toISOString()}
+                  pickupTime={booking.pickupTime}
+                  returnDateIso={booking.returnDate.toISOString()}
+                  returnTime={booking.returnTime}
+                  pickupLocationId={booking.pickupLocationId}
+                  returnLocationId={booking.returnLocationId}
+                  locations={locations}
+                />
+              </div>
+            }
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm font-medium text-[#0B3048]">
+                {days} day{days === 1 ? "" : "s"} &ndash; {booking.pickupLocation.name} {fmtNZ(booking.pickupDate)} ({fmtNZTime(booking.pickupDate)}) &rarr; {booking.returnLocation.name} {fmtNZ(booking.returnDate)} ({fmtNZTime(booking.returnDate)})
+              </p>
+              <span className="shrink-0 text-xs font-semibold text-slate-500">
+                Source: <span className="text-[#0B3048]">{booking.source}</span>
+              </span>
+            </div>
+          </Section>
 
-          <Section title="PRICE BREAKDOWN & PAYMENT STATUS">
+          <Section
+            title="PRICE BREAKDOWN & PAYMENT STATUS"
+            action={
+              <PriceBreakdownInspectorButton
+                role={auth.role}
+                status={booking.status}
+                bookingId={booking.id}
+                updatedAtIso={booking.updatedAt.toISOString()}
+                rentalDays={days}
+                baseAmount={booking.baseAmount}
+                appliedDiscountAmount={booking.appliedDiscountAmount}
+                oneWayFee={booking.oneWayFee}
+                outOfHoursFee={booking.outOfHoursFee}
+                extrasAmount={booking.extrasAmount}
+                insuranceAmount={booking.insuranceAmount}
+                totalAmount={booking.totalAmount}
+                insuranceTierId={booking.insuranceTierId}
+                hasSecondDriver={booking.hasSecondDriver}
+                priceOverrideReason={booking.priceOverrideReason}
+                customItemName={parsedCustomPrice?.name ?? ""}
+                customItemAmountCents={parsedCustomPrice?.amountCents ?? 0}
+                extras={extras.map((e) => ({
+                  id: e.id,
+                  name: e.name,
+                  price: e.pricePerDay ?? e.flatPrice ?? 0,
+                  pricingType: e.pricePerDay != null ? "per_day" : "flat",
+                }))}
+                insuranceTiers={insuranceTiers.map((t) => ({
+                  id: t.id,
+                  name: t.name,
+                  dailyRate: t.pricePerDay,
+                }))}
+                initialExtraQuantities={Object.fromEntries(booking.items.map((i) => [i.extraId, i.quantity]))}
+              />
+            }
+          >
             <div className="space-y-2 text-sm">
               <Line
                 label={`Base rate (${formatNZD(Math.round(booking.baseAmount / Math.max(1, days)))}/day × ${days} day${days === 1 ? "" : "s"})`}
@@ -489,11 +711,17 @@ export default async function BookingDetailPage({
                   )}
                 </div>
               )}
-              {booking.insuranceAmount > 0 && (
+              {(booking.insuranceAmount > 0 || insuranceTier?.name) && (
                 <Line
-    label={insuranceTier?.name ? `Insurance (${insuranceTier.name})` : "Insurance"}
-    amount={booking.insuranceAmount}
-  />
+                  label={insuranceTier?.name ? `Insurance cover: ${insuranceTier.name}` : "Insurance cover"}
+                  amount={booking.insuranceAmount}
+                />
+              )}
+              {parsedCustomPrice && (
+                <Line
+                  label={parsedCustomPrice.name}
+                  amount={parsedCustomPrice.amountCents}
+                />
               )}
               {booking.oneWayFee > 0 && <Line label="One-way fee" amount={booking.oneWayFee} />}
               {booking.outOfHoursFee > 0 && (
@@ -768,7 +996,7 @@ export default async function BookingDetailPage({
             </Section>
           )}
 
-          <Section title="ACTIVITY">
+          <Section title="ACTIVITY" collapsible defaultOpen={false}>
             {auditEntries.length === 0 ? (
               <p className="text-sm text-stone">No activity yet.</p>
             ) : (
@@ -813,17 +1041,6 @@ export default async function BookingDetailPage({
             pickupDateIso={booking.pickupDate.toISOString()}
             returnDateIso={booking.returnDate.toISOString()}
           />
-          <BookingCategoryEditor
-            bookingId={booking.id}
-            currentCategoryId={booking.categoryId ?? booking.vehicle?.categoryId ?? null}
-            currentCategoryName={
-              booking.category?.name ?? booking.vehicle?.category?.name ?? "Unassigned"
-            }
-            currentTotalAmount={booking.totalAmount}
-            rentalDays={days}
-            categories={categories}
-            canWrite={auth.role !== "read_only"}
-          />
           <BookingNotesEditor
             bookingId={booking.id}
             checkoutCustomerNotes={booking.customerNotes ?? ""}
@@ -837,13 +1054,49 @@ export default async function BookingDetailPage({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  action,
+  collapsible = false,
+  defaultOpen = true,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  if (collapsible) {
+    return (
+      <details
+        open={defaultOpen}
+        className="group overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_30px_-18px_rgba(11,48,72,0.28)]"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 bg-gradient-to-r from-[#f8fafc] to-white px-5 py-3.5 group-open:border-b group-open:border-slate-200/80 [&::-webkit-details-marker]:hidden">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048]">
+            {title}
+          </h2>
+          <div className="flex items-center gap-2">
+            {action}
+            <span className="inline-flex h-7 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0B3048] transition-colors hover:bg-slate-50">
+              <span className="group-open:hidden">View</span>
+              <span className="hidden group-open:inline">Hide</span>
+            </span>
+          </div>
+        </summary>
+        <div className="p-5">{children}</div>
+      </details>
+    );
+  }
+
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_30px_-18px_rgba(11,48,72,0.28)]">
-      <div className="flex items-center justify-between border-b border-slate-200/80 bg-gradient-to-r from-[#f8fafc] to-white px-5 py-3.5">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-gradient-to-r from-[#f8fafc] to-white px-5 py-3.5">
         <h2 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0B3048]">
           {title}
         </h2>
+        {action}
       </div>
       <div className="p-5">{children}</div>
     </section>
@@ -852,9 +1105,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-xl border border-slate-100 bg-[#f8fafc]/80 px-3.5 py-2.5">
-      <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</dt>
-      <dd className="text-sm font-medium text-[#0B3048] break-words">{value}</dd>
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-slate-100 bg-[#f8fafc]/80 px-2.5 py-1.5">
+      <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</dt>
+      <dd className="min-w-0 break-words text-xs font-medium text-[#0B3048] sm:text-sm">{value}</dd>
     </div>
   );
 }
